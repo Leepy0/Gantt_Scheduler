@@ -2121,8 +2121,11 @@ function patchPanes(anyPage) {
             await page.waitForSelector(SHEET + ' textarea[name=text]');
             await page.fill(SHEET + ' textarea[name=text]', text);
             await page.click(SHEET + ' button[type=submit]');
-            const ask = page.locator('dialog[open] [data-yes]');
-            if (await ask.count()) await ask.click();       // 고친 표를 바꿀지 묻는다
+            // 고친 표가 있으면 서버 확인 뒤 바꿀지 묻는다
+            const asked = await Promise.race([
+                page.waitForSelector('dialog[open] [data-yes]').then(() => true),
+                page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' }).then(() => false)]);
+            if (asked) await page.click('dialog[open] [data-yes]');
             await page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' });
         }
         await pasteRows(sample + '교육,,,,' + lastTarget + ',,,동시\n');
@@ -2140,6 +2143,8 @@ function patchPanes(anyPage) {
         const pasteError = await sheetError(page);
         assert(pasteError.includes(lines.length + 1 + '번째 줄'), '틀린 줄 번호를 알리지 않음: ' + pasteError);
         await page.click(SHEET + ' [data-close]');
+        await page.click('dialog[open] [data-yes]');          // 입력한 글을 버릴지 묻는다
+        await page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' });
         // 표에서 틀리게 고친 줄은 그 줄 아래에 문제를 적고 등록을 막는다
         const firstWork = page.locator('#tree-body tr.tree-work').first();
         await firstWork.locator('[data-f=end]').fill('2020-01-01');
