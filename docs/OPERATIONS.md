@@ -118,7 +118,8 @@ sqlcmd -S <서버> -E -Q "ALTER DATABASE [GanttScheduler] SET SINGLE_USER WITH R
 - 주소(과제 번호는 과제 상세 주소의 `id`):
   - 간트 + 이번 주 변경: `http://<서버>:<포트>/Embed/Gantt?project=<번호>`
   - 전체 일정 표: `http://<서버>:<포트>/Embed/Schedule?project=<번호>`
-- 넣을 사이트의 출처를 `appsettings.json` 에 적고 서비스를 다시 시작한다. 적지 않으면 다른 사이트의 iframe 에서는 브라우저가 막는다.
+- 넣을 사이트의 출처를 프로그램 폴더의 `appsettings.Production.json` 에 적고 서비스를 다시 시작한다(`appsettings.json` 은 업데이트 때 바뀐다). 적지 않으면 다른 사이트의 iframe 에서는 브라우저가 막는다.
+- 넣는 사이트가 https 이면 과제 스케줄러도 https 여야 한다(https 페이지 안의 http iframe 은 브라우저가 막는다 — README 의 HTTPS 설정).
   ```json
   "Embed": { "FrameAncestors": [ "http://weekly.사내도메인", "http://10.0.0.5:8080" ] }
   ```
