@@ -49,6 +49,9 @@ builder.Services.AddSingleton<IClock, KoreaClock>();
 // TV 상황판(/Board): 과제 그래프가 저장될 때마다 오르는 데이터 버전(AppDb.SaveChangesAsync 가 올린다)과 상황판 요약
 builder.Services.AddSingleton<DataVersion>();
 builder.Services.AddScoped<BoardService>();
+// 임베드 화면(/Embed — 주간 업무 사이트의 iframe): 넣을 수 있는 사이트(Embed:FrameAncestors)와 간트·일정 표 값
+builder.Services.AddSingleton(sp => EmbedOptions.From(sp.GetRequiredService<IConfiguration>()));
+builder.Services.AddScoped<EmbedService>();
 // 접속 제어(허용 대역·첫 관리자·IP 재확인). 테스트가 바꾼 설정도 보이도록 서비스가 처음 쓰일 때 읽는다
 builder.Services.AddSingleton(sp => AccessOptions.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddScoped<CurrentUser>();
@@ -142,6 +145,8 @@ var app = builder.Build();
 
 // 설정의 허용 대역을 잘못 쓰면 '모두 허용'으로 지나가지 않고 시작할 때 멈춘다
 app.Services.GetRequiredService<AccessOptions>();
+// 허용 출처 형식이 틀리면 첫 요청이 아니라 시작할 때 알린다
+app.Services.GetRequiredService<EmbedOptions>();
 var updates = app.Services.GetRequiredService<UpdateService>();
 
 // 모든 응답에 보안 헤더 (nosniff, 같은 출처에서만 틀 안에 표시, 다른 사이트로 주소를 넘기지 않음)

@@ -1,0 +1,13 @@
+@model bool
+@* 임베드 공통 범례. 모델 true = 간트(목표를 넘긴 부분을 '지연분'으로, 주말·공휴일 음영과 이번 주 변경 테두리를 더 적는다) *@
+<ul class="embed-legend" aria-label="범례">
+    <li><i class="sw t-done"></i>완료</li>
+    <li><i class="sw t-current"></i>진행 중</li>
+    <li><i class="sw t-late"></i>@(Model ? "지연분" : "지연")</li>
+    <li><i class="sw t-planned"></i>예정</li>
+    @if (Model)
+    {
+        <li><i class="sw sw-off"></i>주말·공휴일</li>
+        <li><i class="sw sw-changed"></i>이번 주 변경</li>
+    }
+</ul>
