@@ -13,6 +13,8 @@
         @* 관심 과제: 담당이 아니어도 내 할 일의 새 소식과 알림을 받는다 (collab.js 가 누름을 처리한다) *@
         <button type="button" class="btn icon watch" id="watch-btn" data-watch="@Model.Project.Id" aria-pressed="@(Model.Watched ? "true" : "false")"
                 aria-label="@(Model.Watched ? "관심 과제에서 빼기" : "관심 과제로 두기")" title="@(Model.Watched ? "관심 과제에서 빼기" : "관심 과제로 두기")"><svg class="ic"><use href="#i-star" /></svg></button>
+        @* 주간 업무 사이트 등에 넣을 임베드 주소: 고르는 창에서 화면을 미리 보고 주소·iframe 태그를 복사한다(embed-share.js) *@
+        <button type="button" class="btn small" id="embed-btn" data-embed-project="@Model.Project.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
     </div>
 
     @* 다른 사용자가 이 과제를 바꿨거나 삭제했을 때의 안내 (자동으로 새로 고치지 않는다) *@
@@ -144,4 +146,5 @@
     <script src="~/js/works-paste.js" asp-append-version="true"></script>
     <script src="~/js/location-picker.js" asp-append-version="true"></script>
     <script src="~/js/detail.js" asp-append-version="true"></script>
+    <script src="~/js/embed-share.js" asp-append-version="true"></script>
 }

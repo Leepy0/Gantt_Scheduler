@@ -137,3 +137,4 @@ sqlcmd -S <서버> -E -Q "ALTER DATABASE [GanttScheduler] SET SINGLE_USER WITH R
   </script>
   ```
 - 편집 내용은 30초 안에 반영된다(바뀐 것이 있을 때만 다시 받는다). 이름·막대를 누르면 과제 화면이 새 탭으로 열린다.
+- 과제 상세 제목 옆 **임베드 주소** 단추 → 화면(프로젝트 일정 / 전체 일정)을 고르고 **태그 복사**를 누르면 위 iframe 과 높이 자동 맞춤 스크립트가 한 덩어리로 복사된다(기본 높이 포함 — 스크립트를 지우는 에디터에서도 그 높이로 보인다). 태그에는 `sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"`(넣은 사이트를 다른 곳으로 옮기지 못하게, 갱신·새 탭은 허용)·`referrerpolicy="no-referrer"`·`loading="lazy"`·`title` 이 들어 있다.
