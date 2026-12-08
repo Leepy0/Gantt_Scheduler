@@ -79,8 +79,9 @@ public class UsabilityRulesTests
     public void 삭제_권한은_담당자_등록자_관리자_첨부는_올린_사람_과제_담당자_관리자()
     {
         var p = new Project { OwnerId = 1, CreatedById = 2 };
-        Assert.True(Rules.CanDeleteProject(p, 1, false));
-        Assert.True(Rules.CanDeleteProject(p, 2, false));
+        // 담당자·등록자라도 관리자가 아니면 지울 수 없다 (중단만)
+        Assert.False(Rules.CanDeleteProject(p, 1, false));
+        Assert.False(Rules.CanDeleteProject(p, 2, false));
         Assert.True(Rules.CanDeleteProject(p, 9, true));
         Assert.False(Rules.CanDeleteProject(p, 3, false));
         Assert.False(Rules.CanDeleteProject(p, null, false));
@@ -206,7 +207,7 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
         }
 
         var owner = await ViewAsync(id, "담당자갑");
-        Assert.True(owner.CanDelete);
+        Assert.False(owner.CanDelete);      // 과제 삭제는 관리자만 (담당자는 중단)
         Assert.True(owner.Attachments!.Single(a => a.Id == fileId).CanDelete);
 
         var other = await ViewAsync(id, "다른사람을");

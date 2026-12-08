@@ -139,7 +139,7 @@
 
         <section class="card help-sec" id="trash">
             <h2>휴지통</h2>
-            <p>과제 상세 맨 위의 '삭제'(수정 화면 아래에도 있습니다)로 과제를 지우면(담당자·등록자·관리자) 바로 없어지지 않고 휴지통으로 갑니다. 지운 과제는 모든 화면에서 빠지고, 관리자가 관리 &gt; 휴지통에서 그대로 되살릴 수 있습니다.@if (Model.TrashKeepDays > 0) { <text> @(Model.TrashKeepDays)일이 지나면 자동으로 영구 삭제됩니다.</text> }</p>
+            <p>과제 상세 맨 위의 '삭제'(수정 화면 아래에도 있습니다)로 과제를 지우면(관리자만 — 담당자는 '상태 변경 > 중단'으로 접습니다) 바로 없어지지 않고 휴지통으로 갑니다. 지운 과제는 모든 화면에서 빠지고, 관리자가 관리 &gt; 휴지통에서 그대로 되살릴 수 있습니다.@if (Model.TrashKeepDays > 0) { <text> @(Model.TrashKeepDays)일이 지나면 자동으로 영구 삭제됩니다.</text> }</p>
         </section>
 
         <section class="card help-sec" id="board">
