@@ -36,6 +36,15 @@ function kstToday(offset = 0) {
     return new Date(Date.now() + 9 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10);
 }
 
+// 오늘+offset 이후 첫 평일(1월 1일 제외). 실행하는 날에 따라 주말·신정에 걸리면 근무일 계산이 달라져 점검이 흔들린다
+function kstWorkday(offset = 0, from = null) {
+    let d = from ? new Date(from + 'T00:00:00Z') : new Date(Date.now() + 9 * 3600e3 + offset * 86400e3);
+    if (from) d = new Date(d.getTime() + offset * 86400e3);
+    const day = () => d.toISOString().slice(0, 10);
+    while ([0, 6].includes(d.getUTCDay()) || day().endsWith('-01-01')) d = new Date(d.getTime() + 86400e3);
+    return day();
+}
+
 async function step(name, fn) {
     if (ONLY.length && !SETUP.some((x) => name.startsWith(x)) && !ONLY.some((x) => name.includes(x))) {
         results.push({ name, skipped: true });
@@ -603,8 +612,9 @@ function patchPanes(anyPage) {
         await page.locator(SHEET + ' button[type=submit]').click();
         assert((await sheetError(page)).includes('이후에 시작해야'), '선행 관계 거절 메시지가 아님');
         await shot(page, 'd07-work-sheet-predecessor', false);
-        await page.fill(SHEET + ' input[name=planStart]', kstToday(25));
-        await page.fill(SHEET + ' input[name=planEnd]', kstToday(27));
+        const linkStart = kstWorkday(25);
+        await page.fill(SHEET + ' input[name=planStart]', linkStart);
+        await page.fill(SHEET + ' input[name=planEnd]', kstWorkday(2, linkStart));
         await page.fill(SHEET + ' textarea[name=reason]', '선행 작업 종료 이후로 조정');
         await submitSheet(page);
         assert((await page.locator('#gantt .g-links svg > path').count()) === links + 1, '의존선이 추가되지 않음');
@@ -1667,6 +1677,8 @@ function patchPanes(anyPage) {
         await page.route(slow, async (r) => { await new Promise((res) => setTimeout(res, 600)); await r.continue(); });
         try {
             await workRow(page, '주행 시험').locator('.g-name').click();
+            // 시트는 마지막으로 본 탭을 기억한다 — 앞 단계가 다른 탭을 열어 두었을 수 있으므로 진행 탭을 고른다
+            await page.click(SHEET + ' [data-pane-tab=progress]');
             await page.waitForSelector(SHEET + ' [data-work-more] button');
             const items = () => page.locator(SHEET + ' [data-feed] > li:not([data-work-more])').count();
             assert((await items()) === 50, '처음에 50건이 아님: ' + (await items()));
