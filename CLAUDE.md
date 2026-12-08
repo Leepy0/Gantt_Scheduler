@@ -23,7 +23,7 @@ src/GanttScheduler/
                Migrations(SQL Server), Migrations/Sqlite(SQLite), MigrationInfo(빌드의 구조 이름)
   Services/    ProjectService(+ .Schedule: 단계 일정 표·등록 초안, .Plan: 저장 전 미리보기·재계획, .Links: 과제 간 단계 연결, .Collab: 새 소식·관심 과제·댓글 수정, .Trash: 휴지통 목록·복원·영구 삭제, .Baselines: 기준선 차수 이력, .Progress: 빠른 갱신, .Risk: 조기 경보 조회, .Analytics: 사유 분류·진척 값 기록, .Works: 작업 여러 개 추가, .Import: Excel 가져오기, .Paste: 등록 화면 단계·작업 CSV 붙여넣기·샘플), Trash(TrashService·TrashWorker 자동 정리), Dashboard, Insights(리드타임·기간 보고·변경 이력·내 할 일), Analytics(추세·변경 분석·부하·법인 × 기기 — 집계는 Reporting.Analytics), Snapshots(일별 진척 스냅샷 SnapshotWorker), AttachmentService,
                MasterService(관리, + .Paste: 기준 정보 CSV 일괄 입력·샘플), Identity(IP 사용자), ExcelExporter, PdfExporter,
-               Updates·UpdateService(새 버전 확인·받기·적용 판단), UpdateKey(배포 파일 서명 확인),
+               Updates·UpdateService(새 버전 확인·받기·적용 판단), UpdateNetwork(업데이트 프록시 선택 UpdateRoute·실패 설명 UpdateFailure), UpdateKey(배포 파일 서명 확인),
                UpdateApplier(파일 교체 도우미 모드 — 새 버전 시작 확인·자동 되돌리기 포함),
                ServiceInstaller(Windows 서비스 등록·제거 명령), WindowsServiceSupport(서비스 호스팅),
                BackupService(DB 백업·파일 묶음·야간 백업), OpsChecks(서버 점검·첫 설정·첨부 대조·관리자 알림 OpsAlerts),

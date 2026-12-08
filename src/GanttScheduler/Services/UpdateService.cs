@@ -275,14 +275,8 @@ public class UpdateService
         }
     }
 
-    private static (string Message, string Fix) Explain(Exception ex) => ex switch
-    {
-        UpdateException u => (u.Message, u.Fix),
-        OperationCanceledException => ("업데이트 서버가 응답하지 않습니다.", "서버에서 인터넷(또는 지정한 주소)에 접속할 수 있는지 확인하세요. 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다."),
-        HttpRequestException h => ($"업데이트 서버에 연결하지 못했습니다 ({(h.StatusCode == null ? "연결 실패" : ((int)h.StatusCode).ToString())}).",
-            "서버의 프록시·방화벽 설정을 확인하세요. 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다."),
-        _ => ("업데이트를 처리하지 못했습니다: " + ex.Message, "잠시 후 다시 시도하세요."),
-    };
+    // 어느 주소에서 왜 막혔는지(DNS·프록시 인증·인증서·응답 없음)와 실제로 거친 프록시를 함께 보인다 — UpdateFailure
+    private (string Message, string Fix) Explain(Exception ex) => UpdateFailure.Explain(ex, _source.Host, _source.Route);
 
     // ── 받기 ─────────────────────────────────────────────────────────────
     // 받기는 오래 걸리므로 요청과 분리해 돌린다. 진행 상황은 Status() 로 본다
@@ -828,7 +822,7 @@ public class UpdateService
             {
                 $"지금 버전: v{_build.VersionText} (빌드 {_build.Id}, {_build.ChannelName}, DB 구조 {(_build.Schema.Length == 0 ? "-" : _build.Schema)})",
                 $"실행 방식: {(_paths.ServiceName != null ? $"Windows 서비스 ({_paths.ServiceName})" : UnderIis ? "IIS" : "직접 실행")} · 프로그램 폴더 {_paths.AppDir}",
-                $"받아 오는 곳: {_source.Describe} · 프록시 {(_source.Proxy?.Describe ?? "시스템 설정")} · 서명 검증 {(_source.Key != null ? "켜짐 " + _source.Key.Id : "꺼짐")}",
+                $"받아 오는 곳: {_source.Describe} · 프록시 {_source.Route.Describe} · 실행 계정 {Environment.UserDomainName}\\{Environment.UserName} · 서명 검증 {(_source.Key != null ? "켜짐 " + _source.Key.Id : "꺼짐")}",
                 $"지금 단계: {_phase}" + (_error == null ? "" : $" · 마지막 오류 {_error}"),
                 $"마지막 확인: {T(s.CheckedAt)}" + (s.CheckedAt == null ? "" : s.CheckError == null ? " (성공)" : $" (실패: {s.CheckError})")
                     + $" · 마지막 성공 {T(s.LastCheckOkAt)}" + (s.CheckFailedSince == null ? "" : $" · 실패 시작 {T(s.CheckFailedSince)}"),

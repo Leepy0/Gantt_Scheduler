@@ -104,13 +104,13 @@ public class UpdateState
 }
 
 // ── 새 버전을 어디서 찾을지 (Update:Source) ──────────────────────────────
-//   github:<owner>/<repo>   GitHub 릴리스. 사내망에서 api.github.com 은 막혀 있어 github.com 주소를 먼저 쓴다
+//   github:<owner>/<repo>   GitHub 릴리스. github.com 주소만 쓴다 (사내망에서 막히는 api.github.com 은 쓰지 않는다 — ASH 와 같다)
 //   https://…               그 주소 아래의 GanttScheduler.json 과 패키지 (사내 서버)
 //   폴더 경로               그 폴더의 GanttScheduler.json 과 패키지 (공유 폴더, 인터넷이 없는 서버)
 // 빌드에 공개키(update-key.pub)가 들어 있으면 매니페스트 옆의 GanttScheduler.json.sig 로 서명을 확인하고, 맞지 않으면 받지 않는다
 // ── 업데이트 확인에 쓰는 프록시 (Update:Proxy) ──────────────────────────────
-//   Address 가 비어 있으면 시스템 프록시(Windows 인터넷 설정)를 쓴다. 서비스 계정(NT SERVICE\…)에는 사용자 프록시 설정이
-//   없어 사내망에서는 주소를 직접 적어야 하는 경우가 많다. User 가 비어 있으면 Windows 로그인(서비스 계정)으로 인증한다
+//   Address 가 비어 있으면 시스템 프록시 → 서버 공용 WinHTTP 프록시 순서로 찾는다(UpdateRoute). 서비스 계정(NT SERVICE\…)에는
+//   사용자 프록시 설정이 없어 사내망에서는 주소를 직접 적거나 netsh winhttp 로 넣어 둬야 한다. User 가 비어 있으면 Windows 로그인(서비스 계정)으로 인증한다
 public sealed record UpdateProxy(Uri Address, string? User, string? Password)
 {
     public static UpdateProxy? From(IConfiguration config)
@@ -151,11 +151,15 @@ public class UpdateSource
         _source = (source ?? "").Trim();
         Key = key;
         Proxy = proxy;
-        // 프록시: 설정(Update:Proxy)이 있으면 그 주소, 없으면 시스템 프록시. 사내 프록시가 Windows 로그인 인증을 요구해도 통과하게 한다
+        // 프록시: 설정(Update:Proxy) → 시스템 프록시 → 서버 공용 WinHTTP 프록시. 사내 프록시가 Windows 로그인 인증을 요구해도 통과하게 한다
+        // 시험(handler 를 넣은 경우)은 이 서버의 실제 설정을 읽지 않는다
+        Route = handler == null ? UpdateRoute.ForServer(proxy, new Uri("https://github.com/"))
+            : proxy != null ? new UpdateRoute(proxy.ToWebProxy(), "설정 Update:Proxy " + proxy.Describe, false)
+            : new UpdateRoute(null, "없음 — 직접 연결", true);
         handler ??= new HttpClientHandler
         {
             UseProxy = true,
-            Proxy = proxy?.ToWebProxy(),
+            Proxy = Route.Proxy,
             DefaultProxyCredentials = CredentialCache.DefaultCredentials,
             AutomaticDecompression = DecompressionMethods.All,
         };
@@ -169,8 +173,14 @@ public class UpdateSource
     // 서명 확인에 쓰는 공개키. null 이면 이 빌드는 서명을 확인하지 않는다(키를 만들기 전 빌드)
     public UpdateKey? Key { get; }
 
-    // api.github.com 단계의 시간 제한. 사내망은 이 주소가 막혀 응답 없이 시간만 끄는 경우가 많아, 전체 제한(30초)을 다 쓰지 않게 따로 둔다
-    internal TimeSpan ApiTimeout { get; init; } = TimeSpan.FromSeconds(8);
+    // 실제로 거치는 프록시와 그 설명 (화면·진단·오류 문구)
+    public UpdateRoute Route { get; }
+
+    // 받아 오는 곳의 호스트 (응답 없음 오류에 보인다)
+    public string Host => IsGitHub ? "github.com" : IsHttp && Uri.TryCreate(_source, UriKind.Absolute, out var u) ? u.Host : _source;
+
+    // 배포 파일 받기가 이 시간 동안 한 바이트도 오지 않으면 끊는다. 전체 제한(30분)만 있으면 멈춘 전송이 30분 동안 "받는 중"에 머문다
+    internal TimeSpan IdleTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
     public bool Configured => _source.Length > 0;
     private bool IsGitHub => _source.StartsWith("github:", StringComparison.OrdinalIgnoreCase);
@@ -190,11 +200,11 @@ public class UpdateSource
             throw new UpdateException("업데이트를 받아 올 위치가 지정되지 않았습니다.", "설정 Update:Source 를 지정하거나, 배포 파일(zip)을 직접 올려 적용하세요.");
         if (!IsGitHub) return await ManifestAsync(ManifestLocation(null), ct);
 
-        // 매니페스트 → 리다이렉트 → API 순서로 찾는다. 앞 단계가 "없음(404)"으로 끝났으면 그것이 대표 원인이다:
-        // 뒤 단계(사내망에서 막힌 api.github.com)의 시간 초과가 '응답 없음'으로 바뀌어 진짜 원인을 가리지 않게 한다
+        // 매니페스트 → 리다이렉트(매니페스트가 없는 옛 릴리스) 순서로 찾는다. 둘 다 github.com 이다.
+        // api.github.com 은 쓰지 않는다: 사내망에서 막혀 시간만 끌고, 그 시간 초과가 진짜 원인을 가린다
         Exception? first = null;
         var notFound = false;
-        foreach (var source in new Func<CancellationToken, Task<ReleaseInfo?>>[] { c => ManifestAsync(ManifestLocation(null), c), FromRedirectAsync, FromApiAsync })
+        foreach (var source in new Func<CancellationToken, Task<ReleaseInfo?>>[] { c => ManifestAsync(ManifestLocation(null), c), FromRedirectAsync })
         {
             try
             {
@@ -273,41 +283,14 @@ public class UpdateSource
     // 매니페스트가 없는 릴리스: releases/latest → releases/tag/vX.Y.Z 로 넘어가는 주소에서 버전만 읽는다
     private async Task<ReleaseInfo?> FromRedirectAsync(CancellationToken ct)
     {
-        using var res = await _http.GetAsync($"{ReleasesPage}/latest", HttpCompletionOption.ResponseHeadersRead, ct);
+        var url = $"{ReleasesPage}/latest";
+        using var res = await Send(url, HttpCompletionOption.ResponseHeadersRead, ct);
         if (res.StatusCode == HttpStatusCode.NotFound) return null;
-        res.EnsureSuccessStatusCode();
         var final = res.RequestMessage?.RequestUri?.AbsolutePath ?? "";
         var i = final.LastIndexOf("/tag/", StringComparison.Ordinal);
         if (i < 0 || !AppBuild.TryParseVersion(Uri.UnescapeDataString(final[(i + 5)..]), out var version)) return null;
         if (Key != null) return await SignedOf(version.ToString(3), ct);
         return new ReleaseInfo(version.ToString(3), AssetName, null, 0, null, $"{ReleasesPage}/tag/v{version.ToString(3)}", "", "", "");
-    }
-
-    // GitHub API (사외망). 막힌 곳에서 오래 기다리지 않도록 짧게 끊는다
-    private async Task<ReleaseInfo?> FromApiAsync(CancellationToken ct)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(ApiTimeout);
-        using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repo}/releases/latest");
-        req.Headers.Accept.ParseAdd("application/vnd.github+json");
-        using var res = await _http.SendAsync(req, limit.Token);
-        if (res.StatusCode == HttpStatusCode.NotFound) return null;
-        res.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(limit.Token));
-        var r = doc.RootElement;
-        if (!AppBuild.TryParseVersion(Str(r, "tag_name"), out var version)) return null;
-        if (Key != null) return await SignedOf(version.ToString(3), ct);
-        foreach (var a in r.GetProperty("assets").EnumerateArray())
-        {
-            if (!Str(a, "name").Equals(AssetName, StringComparison.OrdinalIgnoreCase)) continue;
-            var digest = Str(a, "digest");
-            return new ReleaseInfo(version.ToString(3), AssetName,
-                digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null,
-                a.TryGetProperty("size", out var s) ? s.GetInt64() : 0,
-                DateTime.TryParse(Str(r, "published_at"), null, System.Globalization.DateTimeStyles.AdjustToUniversal, out var p) ? p : null,
-                Str(r, "html_url"), Str(r, "body"), "", "");
-        }
-        return null;
     }
 
     // 서명을 확인하는 빌드: 버전만 알아낸 경우에도 그 릴리스의 서명된 매니페스트가 있어야 받는다
@@ -327,10 +310,39 @@ public class UpdateSource
             await CopyAsync(src, target, src.Length, progress, ct);
             return;
         }
-        using var res = await _http.GetAsync(AssetUrl(r, r.File), HttpCompletionOption.ResponseHeadersRead, ct);
-        res.EnsureSuccessStatusCode();
-        await using var body = await res.Content.ReadAsStreamAsync(ct);
-        await CopyAsync(body, target, res.Content.Headers.ContentLength ?? r.Size, progress, ct);
+        // 한 번 읽을 때마다 무응답 제한을 다시 건다 (ASH 와 같다) — 전체 제한은 부르는 쪽(30분)
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try
+        {
+            idle.CancelAfter(IdleTimeout);
+            using var res = await Send(AssetUrl(r, r.File), HttpCompletionOption.ResponseHeadersRead, idle.Token);
+            if (res.StatusCode == HttpStatusCode.NotFound)
+                throw new UpdateException($"릴리스 v{r.Version} 에 배포 파일 {r.File} 이 없습니다.", "릴리스 화면에서 파일이 올라가 있는지 확인하세요.");
+            await using var body = await res.Content.ReadAsStreamAsync(idle.Token);
+            await CopyAsync(body, target, res.Content.Headers.ContentLength ?? r.Size, progress, idle.Token, () => idle.CancelAfter(IdleTimeout));
+        }
+        catch (OperationCanceledException) when (idle.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new UpdateException($"배포 파일 받기가 {IdleTimeout.TotalSeconds:0}초 동안 멈춰 중단했습니다 (프록시: {Route.Describe}).",
+                "네트워크·프록시 상태를 확인하고 다시 받으세요. zip 은 release-assets.githubusercontent.com(또는 objects.githubusercontent.com)에서 받아지므로 허용 목록에 있어야 합니다. 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다.");
+        }
+    }
+
+    // 보낸 주소와 함께 실패를 알린다. 상태 코드 실패(404 제외)도 여기서 연결 실패로 바꾼다
+    private async Task<HttpResponseMessage> Send(string url, HttpCompletionOption option, CancellationToken ct)
+    {
+        HttpResponseMessage? res = null;
+        try
+        {
+            res = await _http.GetAsync(url, option, ct);
+            if (res.StatusCode != HttpStatusCode.NotFound) res.EnsureSuccessStatusCode();
+            return res;
+        }
+        catch (HttpRequestException ex)
+        {
+            res?.Dispose();
+            throw new UpdateConnectionException(url, ex);
+        }
     }
 
     // 매니페스트에 해시가 없을 때: 패키지 옆의 "<파일>.sha256" ("해시  파일명")
@@ -352,9 +364,8 @@ public class UpdateSource
 
     private async Task<string?> GetTextAsync(string url, CancellationToken ct)
     {
-        using var res = await _http.GetAsync(url, ct);
+        using var res = await Send(url, HttpCompletionOption.ResponseContentRead, ct);
         if (res.StatusCode == HttpStatusCode.NotFound) return null;
-        res.EnsureSuccessStatusCode();
         return await res.Content.ReadAsStringAsync(ct);
     }
 
@@ -362,13 +373,12 @@ public class UpdateSource
     private async Task<byte[]?> GetBytesAsync(string location, CancellationToken ct)
     {
         if (!IsGitHub && !IsHttp) return File.Exists(location) ? await File.ReadAllBytesAsync(location, ct) : null;
-        using var res = await _http.GetAsync(location, ct);
+        using var res = await Send(location, HttpCompletionOption.ResponseContentRead, ct);
         if (res.StatusCode == HttpStatusCode.NotFound) return null;
-        res.EnsureSuccessStatusCode();
         return await res.Content.ReadAsByteArrayAsync(ct);
     }
 
-    private static async Task CopyAsync(Stream src, string target, long total, Action<int> progress, CancellationToken ct)
+    private static async Task CopyAsync(Stream src, string target, long total, Action<int> progress, CancellationToken ct, Action? onRead = null)
     {
         await using var dst = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         var buf = new byte[81920];
@@ -377,6 +387,7 @@ public class UpdateSource
         int n;
         while ((n = await src.ReadAsync(buf, ct)) > 0)
         {
+            onRead?.Invoke();
             await dst.WriteAsync(buf.AsMemory(0, n), ct);
             done += n;
             var pct = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0;

@@ -232,7 +232,7 @@ public partial class UpdateTests
     private (UpdateService Svc, FakeHttp Http) Remote(string source, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer, UpdateKey? key = null)
     {
         var http = new FakeHttp(answer);
-        var src = new UpdateSource(source, Release, key, http) { ApiTimeout = TimeSpan.FromMilliseconds(300) };
+        var src = new UpdateSource(source, Release, key, http) { IdleTimeout = TimeSpan.FromMilliseconds(500) };
         return (Service(source: src), http);
     }
 
@@ -291,9 +291,9 @@ public partial class UpdateTests
     }
 
     [Fact]
-    public async Task 매니페스트가_404_면_API_시간_초과가_원인을_가리지_않는다()
+    public async Task 매니페스트가_404_면_없다고_알리고_api_github_com_은_부르지_않는다()
     {
-        // 사내망: github.com 은 열려 있지만 릴리스에 매니페스트가 없고, api.github.com 은 막혀 응답이 없다
+        // 사내망: github.com 은 열려 있지만 릴리스에 매니페스트가 없고, api.github.com 은 막혀 응답이 없다 (ASH 처럼 아예 쓰지 않는다)
         var (svc, http) = Remote("github:acme/releases", async (req, ct) =>
         {
             if (req.RequestUri!.Host == "api.github.com") await Task.Delay(Timeout.Infinite, ct);
@@ -301,24 +301,84 @@ public partial class UpdateTests
         });
         var watch = Stopwatch.StartNew();
         await svc.CheckAsync(CancellationToken.None);
-        var st = svc.Status();
-        Assert.Equal("배포된 버전 정보를 찾지 못했습니다.", st.CheckError);
-        Assert.DoesNotContain("응답하지", st.CheckError);
-        // API 단계는 짧게 끊는다 (전체 제한 30초를 다 쓰지 않는다)
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
-        Assert.Contains(http.Requests, u => u.StartsWith("https://api.github.com/repos/acme/releases/releases/latest", StringComparison.Ordinal));
+        Assert.Equal("배포된 버전 정보를 찾지 못했습니다.", svc.Status().CheckError);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        Assert.DoesNotContain(http.Requests, u => u.Contains("api.github.com", StringComparison.Ordinal));
+        Assert.All(http.Requests, u => Assert.StartsWith("https://github.com/", u));
     }
 
     [Fact]
     public async Task 첫_단계가_연결_실패면_그것을_원인으로_알린다()
     {
-        var (svc, _) = Remote("github:acme/releases", async (req, ct) =>
-        {
-            if (req.RequestUri!.Host == "api.github.com") await Task.Delay(Timeout.Infinite, ct);
-            throw new HttpRequestException("연결 거부");
-        });
+        var (svc, _) = Remote("github:acme/releases", (req, ct) => throw new HttpRequestException("연결 거부"));
         await svc.CheckAsync(CancellationToken.None);
-        Assert.Contains("연결하지 못했습니다", svc.Status().CheckError);
+        Assert.Contains("github.com 에 연결하지 못했습니다", svc.Status().CheckError);
+        Assert.Contains("연결 거부", svc.Status().CheckError);
+        Assert.Contains("직접 연결", svc.Status().CheckError);   // 어떤 경로로 나갔는지 보인다
+        Assert.Contains("Update:Proxy:Address", svc.Status().CheckFix);
+    }
+
+    [Fact]
+    public async Task 이름_조회_실패와_프록시_인증_거절과_인증서_문제를_구분해_알린다()
+    {
+        var (dns, _) = Remote("github:acme/releases", (req, ct) => throw new HttpRequestException(HttpRequestError.NameResolutionError, "no such host"));
+        await dns.CheckAsync(CancellationToken.None);
+        Assert.Contains("주소를 찾지 못했습니다 (DNS)", dns.Status().CheckError);
+
+        var (auth, _) = Remote("github:acme/releases", (req, ct) => Task.FromResult(FakeHttp.Status(HttpStatusCode.ProxyAuthenticationRequired)));
+        await auth.CheckAsync(CancellationToken.None);
+        Assert.Contains("407", auth.Status().CheckError);
+        Assert.Contains("Update:Proxy:User", auth.Status().CheckFix);
+
+        var (tls, _) = Remote("github:acme/releases", (req, ct) => throw new HttpRequestException(HttpRequestError.SecureConnectionError, "ssl", new System.Security.Authentication.AuthenticationException("인증서 체인을 믿을 수 없음")));
+        await tls.CheckAsync(CancellationToken.None);
+        Assert.Contains("보안 연결(TLS)", tls.Status().CheckError);
+        Assert.Contains("인증서 체인을 믿을 수 없음", tls.Status().CheckError);
+        Assert.Contains("루트 인증서", tls.Status().CheckFix);
+    }
+
+    [Fact]
+    public async Task 배포_파일_받기가_멈추면_전체_제한까지_기다리지_않고_끊는다()
+    {
+        var zip = MakePackage("0.3.1");
+        var manifest = File.ReadAllBytes(ManifestPath);
+        var (svc, _) = Remote("github:acme/releases", (req, ct) => Task.FromResult(req.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream(File.ReadAllBytes(zip)[..100])) }
+            : FakeHttp.Status(HttpStatusCode.NotFound)));
+        var watch = Stopwatch.StartNew();
+        await svc.DownloadAsync(UpdateSource.ParseManifest(manifest)!, "테스터", CancellationToken.None);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
+        Assert.Contains("멈춰 중단했습니다", svc.Status().Error);
+        Assert.Null(svc.Status().Staged);
+    }
+
+    // 앞부분만 주고 그다음부터는 영원히 기다리는 응답 본문 (멈춘 전송)
+    private sealed class StallingStream(byte[] head) : Stream
+    {
+        private int _pos;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (_pos < head.Length)
+            {
+                var n = Math.Min(buffer.Length, head.Length - _pos);
+                head.AsMemory(_pos, n).CopyTo(buffer);
+                _pos += n;
+                return n;
+            }
+            await Task.Delay(Timeout.Infinite, ct);
+            return 0;
+        }
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count, CancellationToken.None).GetAwaiter().GetResult();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _pos; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     [Fact]

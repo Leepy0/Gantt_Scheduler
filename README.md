@@ -144,11 +144,19 @@ http://localhost:5080 — 처음 접속하면 이름을 등록한다. 개발 환
 - 바뀌는 것은 배포 패키지에 든 파일뿐이다. `App_Data`, 서버에서 고친 `appsettings.Production.json`·`web.config`, 폴더에 직접 넣어 둔 파일은 그대로 둔다.
 - 문제가 생기면 업데이트 화면 아래의 **진단 정보**를 연다(관리자). 서버의 `App_Data/updates/apply.log` 끝 60줄, `App_Data/startup-error.log`(서버가 시작하다 죽은 이유), 상태 요약을 보여 주고 텍스트 파일 하나로 내려받을 수 있다. 실패한 이력 줄의 '진단 정보' 단추로도 연다.
 
+**사내망에서 GitHub 에 접속이 안 될 때**
+
+- 서버가 HTTPS 로 나갈 수 있어야 하는 주소: `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` (zip 은 뒤의 두 주소로 넘어가서 받아진다). 방화벽·프록시 허용 목록에 넣는다.
+- 프록시는 이 순서로 고른다: 설정 `Update:Proxy` → 서버 계정의 시스템 프록시 → 서버 공용 WinHTTP 프록시(`netsh winhttp`) → 직접 연결. 서비스 계정(`NT SERVICE\GanttScheduler`)에는 사람 계정의 인터넷 설정이 없으므로, 사내망이면 `Update:Proxy:Address` 를 적거나 관리자 명령 창에서 `netsh winhttp import proxy source=ie`(지금 로그인한 사람의 설정을 서버 공용으로 복사) 또는 `netsh winhttp set proxy proxy.corp:8080` 을 실행한다. 자동 구성 스크립트(PAC)만 쓰는 회사는 프록시 주소를 직접 적는다.
+- 프록시가 로그인 인증을 요구하면 서비스 계정은 서버 컴퓨터 계정으로 인증돼 거절(407)되기 쉽다. `Update:Proxy:User`·`Password` 에 프록시 계정을 적는다.
+- 회사 프록시가 HTTPS 를 검사하면 회사 루트 인증서를 서버의 **로컬 컴퓨터** 인증서 저장소(신뢰할 수 있는 루트 인증 기관)에 넣는다.
+- 업데이트 화면의 오류 줄에 막힌 주소, 이유(DNS·연결·TLS·407·응답 없음), 실제로 거친 프록시가 보인다. 진단 정보의 "받아 오는 곳" 줄에는 프록시와 실행 계정이 보인다.
+
 `Update:Source` 에 쓸 수 있는 값:
 
 | 값 | 뜻 |
 |---|---|
-| `github:Leepy0/Gantt_Scheduler_Release` (기본) | 공개 배포 레포의 GitHub 릴리스. 사내망에서 막힌 `api.github.com` 대신 `github.com` 주소(`releases/latest/download/GanttScheduler.json`)로 확인한다 |
+| `github:Leepy0/Gantt_Scheduler_Release` (기본) | 공개 배포 레포의 GitHub 릴리스. `github.com` 주소(`releases/latest/download/GanttScheduler.json`)만 쓰고, 사내망에서 막히는 `api.github.com` 은 쓰지 않는다 |
 | `https://사내서버/경로` | 그 주소 아래의 `GanttScheduler.json` 과 zip |
 | `\\서버\공유\폴더` 또는 `D:\updates` | 그 폴더의 `GanttScheduler.json` 과 zip. 릴리스의 두 파일을 그대로 복사해 넣으면 된다 |
 
@@ -207,7 +215,7 @@ main 에 push 해 CI 가 통과할 때마다 만들어지는 `dev` 릴리스는 
 | `Pdf:Font`, `Pdf:FontBold` | 맑은 고딕 / 나눔고딕 자동 탐색 | PDF 에 쓸 한글 TTF 글꼴 파일 경로 |
 | `Storage:KeyPath` | `App_Data/keys` | 위조 방지 토큰의 암호화 키. 지우지 않으면 서버가 다시 시작돼도 열려 있던 화면의 저장이 그대로 된다 |
 | `Update:Source` | `github:Leepy0/Gantt_Scheduler_Release` | 새 버전을 받아 올 곳 (위 "업데이트" 참고). 비우면 파일로 올리는 방식만 쓴다 |
-| `Update:Proxy:Address` | 없음 | 새 버전을 확인할 때 거칠 프록시(예: `http://proxy.corp:8080`). 비우면 Windows 인터넷 설정의 시스템 프록시를 쓴다 — 서비스 계정(`NT SERVICE\GanttScheduler`)에는 사용자 프록시 설정이 없으므로 사내망에서는 여기에 적는다 |
+| `Update:Proxy:Address` | 없음 | 새 버전을 확인할 때 거칠 프록시(예: `http://proxy.corp:8080`). 비우면 시스템 프록시 → 서버 공용 WinHTTP 프록시(`netsh winhttp`) 순서로 찾는다 — 서비스 계정(`NT SERVICE\GanttScheduler`)에는 사용자 프록시 설정이 없으므로 사내망에서는 여기에 적거나 `netsh winhttp` 로 넣어 둔다 |
 | `Update:Proxy:User`, `Update:Proxy:Password` | 없음 | 프록시 계정. 비우면 Windows 로그인(서비스 계정)으로 인증한다 |
 | `Update:Path` | `App_Data/updates` | 받아 둔 새 버전, 되돌리기용 이전 버전, 상태·기록 |
 | `Update:CheckHours` | `6` | 새 버전 확인 주기(시간) |
