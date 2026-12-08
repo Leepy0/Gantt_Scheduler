@@ -82,6 +82,8 @@ public class Location
     public string Name { get; set; } = "";
     public string? Country { get; set; }      // 법인(1레벨)만 사용
     public int OceanLeadDays { get; set; }    // 법인(1레벨)만 사용 — 해상 운송 소요일
+    // 과제명 규칙의 {법인} 등에 쓰는 약칭(예: 한국 → 본사). 비우면 이름을 쓴다
+    public string? ShortName { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -94,6 +96,10 @@ public class Category
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
     public List<StageTemplate> StageTemplates { get; set; } = new();
+    // 과제명 규칙(예: "{법인} {제품군} {라인} {기기} {구분}") — 등록 화면이 이 규칙으로 이름을 채운다. 비우면 ProjectTitle.DefaultRule
+    public string? TitleRule { get; set; }
+    // 단계·작업 템플릿 묶음 — 기본 단계(StageTemplates) 외에 고를 수 있는 다른 구성
+    public List<TemplateSet> TemplateSets { get; set; } = new();
 }
 
 // 유형별 기본 단계 — 과제 생성 시점에 Stage 로 복사(스냅샷)된다
@@ -498,6 +504,28 @@ public class ProjectSnapshot
     public int CorporationId { get; set; }
     public int OwnerId { get; set; }
     public int? OrgUnitId { get; set; }             // 담당자의 그날 소속
+}
+
+// 과제 구분(도입·증설·교체 …) — 과제명 규칙의 {구분} 후보. 과제에는 저장하지 않는다(이름에만 들어간다)
+public class ProjectPurpose
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// 유형의 단계·작업 템플릿 묶음(예: 물류 자동화 · AGV 증설). 기본 단계(StageTemplate)와 따로, 상대 일정(근무일)으로 적은 글 한 벌을 둔다.
+// 형식·해석은 Domain/TemplateSetText. 등록할 때 착수일에서 날짜로 펼쳐 단계·작업 표에 채운다(등록 시점 복사 — 규칙 9)
+public class TemplateSet
+{
+    public int Id { get; set; }
+    public int CategoryId { get; set; }
+    public Category? Category { get; set; }
+    public string Name { get; set; } = "";
+    public string Body { get; set; } = "";
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 // 지연(일정 변경) 사유 분류 — 기준 정보. 다른 기준 정보처럼 지우지 않고 사용 중지한다(옛 활동의 ReasonCode 가 가리킨다)

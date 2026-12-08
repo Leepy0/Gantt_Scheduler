@@ -45,6 +45,8 @@ public class AppDb : DbContext
     public DbSet<TemplateWork> TemplateWorks => Set<TemplateWork>();
     public DbSet<ProjectSnapshot> ProjectSnapshots => Set<ProjectSnapshot>();
     public DbSet<DelayReason> DelayReasons => Set<DelayReason>();
+    public DbSet<ProjectPurpose> ProjectPurposes => Set<ProjectPurpose>();
+    public DbSet<TemplateSet> TemplateSets => Set<TemplateSet>();
     public DbSet<MasterChange> MasterChanges => Set<MasterChange>();
 
     // 휴지통에 있지 않은 과제와 그 활동. 지운 과제는 모든 조회에서 이것으로 뺀다 — 전역 필터(HasQueryFilter)는 섀도 빌드의 가짜 EF 에 없어
@@ -124,6 +126,7 @@ public class AppDb : DbContext
         {
             e.Property(x => x.Name).HasMaxLength(Limits.LocationName).IsRequired();
             e.Property(x => x.Country).HasMaxLength(Limits.Country);
+            e.Property(x => x.ShortName).HasMaxLength(Limits.LocationName);
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -131,6 +134,14 @@ public class AppDb : DbContext
         {
             e.Property(x => x.Name).HasMaxLength(Limits.CategoryName).IsRequired();
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.TitleRule).HasMaxLength(Limits.TitleRule);
+        });
+
+        b.Entity<TemplateSet>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Limits.TemplateSetName).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(Limits.TemplateSetBody).IsRequired();
+            e.HasOne(x => x.Category).WithMany(c => c.TemplateSets).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<StageTemplate>(e =>
@@ -347,6 +358,7 @@ public class AppDb : DbContext
         });
 
         b.Entity<DelayReason>(e => e.Property(x => x.Name).HasMaxLength(Limits.DelayReasonName).IsRequired());
+        b.Entity<ProjectPurpose>(e => e.Property(x => x.Name).HasMaxLength(Limits.PurposeName).IsRequired());
 
         // ── 과제 종료일 (완료·중단 연도 조건) ──
         b.Entity<Project>(e => e.HasIndex(x => x.ClosedOn));

@@ -22,6 +22,10 @@ public static class Limits
     public const int VendorName = 100;         // 협력사 기준 정보와 과제의 협력사
     public const int HolidayName = 50;
     public const int DelayReasonName = 50;     // 지연 사유 분류 (S10)
+    public const int PurposeName = 50;         // 과제 구분 (도입·증설 …)
+    public const int TitleRule = 200;          // 유형의 과제명 규칙
+    public const int TemplateSetName = 100;    // 템플릿 묶음 이름
+    public const int TemplateSetBody = 20000;  // 템플릿 묶음 내용(상대 일정 CSV)
 
     // 과제·작업
     public const int ProjectTitle = 200;

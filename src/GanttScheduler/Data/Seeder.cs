@@ -138,6 +138,10 @@ public static class Seeder
             Works(container, "검토", ("현장 실사", 0, 3, null), ("용기 사양 검토", 3, 5, "현장 실사"));
             Works(container, "제작", ("시제품 제작", 0, 10, null), ("시제품 검증", 10, 5, "시제품 제작"));
 
+            // 과제명 규칙 — 등록 화면이 고른 기본 정보로 이름을 채운다(비운 유형은 ProjectTitle.DefaultRule)
+            automation.TitleRule = "{법인} {제품군} {라인} {기기} {차수} {구분}";
+            container.TitleRule = "{법인} {제품군} {용기} {구분}";
+
             db.Categories.AddRange(automation, general, container, simulation);
         }
 
@@ -161,6 +165,14 @@ public static class Seeder
             var order = 0;
             foreach (var name in new[] { "파렛트", "대차", "플라스틱 박스", "철제 랙" })
                 db.ContainerTypes.Add(new ContainerType { Name = name, SortOrder = ++order });
+        }
+
+        // 과제 구분 — 과제명 규칙의 {구분} 후보
+        if (!await db.ProjectPurposes.AnyAsync())
+        {
+            var order = 0;
+            foreach (var name in new[] { "도입", "증설", "교체", "개선", "검토", "표준화" })
+                db.ProjectPurposes.Add(new ProjectPurpose { Name = name, SortOrder = ++order });
         }
 
         // 지연 사유 분류 — 일정 변경 사유 시트의 '분류' 선택과 변경 분석의 원인 파레토(S10)
@@ -285,6 +297,7 @@ public static class Seeder
         }
 
         var hq = Corp("한국", "대한민국", 0, 1);
+        hq.ShortName = "본사";     // 과제명 규칙의 {법인}은 약칭을 쓴다
         var regionA = Corp("동남아", "동남아", 12, 2);
         var regionB = Corp("미주", "미주", 35, 3);
         var regionC = Corp("유럽", "유럽", 45, 4);
@@ -311,6 +324,22 @@ public static class Seeder
 
         // 컬렉션 두 겹(템플릿 → 체크 항목)은 나눠 읽는 방식을 정해 둔다 (정하지 않으면 EF 가 시작할 때마다 경고한다)
         var cats = await db.Categories.Include(c => c.StageTemplates).ThenInclude(t => t.CheckItems).AsSplitQuery().ToListAsync();
+
+        // 템플릿 묶음 견본 — 기본 단계 대신 고를 수 있는 다른 구성(증설은 검토·품의를 줄이고 설치·안정화 위주)
+        if (cats.FirstOrDefault(c => c.Name == "물류 자동화") is { } autoCat && !await db.TemplateSets.AnyAsync())
+        {
+            db.TemplateSets.Add(new TemplateSet
+            {
+                CategoryId = autoCat.Id, Name = "AGV 증설", SortOrder = 1,
+                Body = string.Join("\n",
+                    TemplateSetText.Header,
+                    "검토,,,5,,", "검토,현장 실사,0,2,,", "검토,추가 대수 산정,2,3,현장 실사,",
+                    "발주,,,5,,", "제작,,,20,,", "제작,제작,0,15,,", "제작,FAT,15,5,제작,",
+                    "입고,,,,,", "설치,,,5,,", "설치,기계 설치,0,3,,", "설치,시운전,3,2,기계 설치,",
+                    "안정화,,,10,,") + "\n",
+            });
+            await db.SaveChangesAsync();
+        }
         var cal = new WorkCalendar((await db.Holidays.ToListAsync()).Select(h => h.Date));
         var equip = await db.EquipmentTypes.Include(e => e.Parent).ToListAsync();
         var cont = await db.ContainerTypes.ToListAsync();

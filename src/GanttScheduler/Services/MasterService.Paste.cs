@@ -30,6 +30,7 @@ public partial class MasterService
         "user" => new[] { "이름", "그룹", "파트", "메일" },
         "holiday" => new[] { "날짜", "이름" },
         "reason" => new[] { "지연 사유" },
+        "purpose" => new[] { "과제 구분" },
         _ => throw new RuleException("CSV 로 넣을 수 없는 항목입니다."),
     };
 
@@ -53,6 +54,7 @@ public partial class MasterService
             "user" => new[] { "김물류,물류기술그룹,자동화파트,kim@company.com", "이설비,물류기술그룹,설비파트," },
             "holiday" => new[] { $"{y}-01-01,신정", $"{y}-03-01,삼일절", $"{y}-05-05,어린이날" },
             "reason" => new[] { "자재·납품 지연", "설계·사양 변경" },
+            "purpose" => new[] { "도입", "증설", "교체" },
             _ => throw new RuleException("CSV 로 넣을 수 없는 항목입니다."),
         };
         return string.Join(",", PasteColumns(kind)) + "\n" + string.Join("\n", rows) + "\n";
@@ -100,6 +102,7 @@ public partial class MasterService
             case "container": await PasteNamesAsync(lines, rows, added, _db.ContainerTypes, c => c.Name, c => c.SortOrder, (n, o) => new ContainerType { Name = n, SortOrder = o }, Limits.ContainerName); break;
             case "vendor": await PasteNamesAsync(lines, rows, added, _db.Vendors, c => c.Name, c => c.SortOrder, (n, o) => new Vendor { Name = n, SortOrder = o }, Limits.VendorName); break;
             case "reason": await PasteNamesAsync(lines, rows, added, _db.DelayReasons, c => c.Name, c => c.SortOrder, (n, o) => new DelayReason { Name = n, SortOrder = o }, Limits.DelayReasonName); break;
+            case "purpose": await PasteNamesAsync(lines, rows, added, _db.ProjectPurposes, c => c.Name, c => c.SortOrder, (n, o) => new ProjectPurpose { Name = n, SortOrder = o }, Limits.PurposeName); break;
             case "org": await PasteOrgsAsync(lines, rows, added); break;
             case "user": await PasteUsersAsync(lines, rows, added); break;
             case "holiday": await PasteHolidayRowsAsync(lines, rows, added); break;

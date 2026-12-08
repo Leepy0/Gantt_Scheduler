@@ -13,7 +13,8 @@ public record MasterNode(
     DateOnly? LastSeen = null, List<UserIpView>? Addresses = null,
     int? DefaultWorkDays = null, StageLeadHint? Lead = null, string? Email = null,
     int? OffsetWorkDays = null, int? DurationWorkDays = null, int? PredecessorId = null,
-    int? Uses = null, int? OpenProjects = null, int? OpenWorks = null, bool? Parallel = null);
+    int? Uses = null, int? OpenProjects = null, int? OpenWorks = null, bool? Parallel = null,
+    string? ShortName = null, string? TitleRule = null);
 
 // Uses: 그 항목을 쓰는 수(계층·유형·기기·용기·협력사는 과제 수, 조직은 사용자 수, 지연 사유는 기록 수 — 휴지통 과제 제외).
 // OpenProjects·OpenWorks: 사용자가 맡은 진행 과제·미완료 작업 수(UserAdminService.LoadsAsync)
@@ -28,7 +29,8 @@ public record MasterSave(
     string Kind, int Level, int? Id, int? ParentId, string? Name,
     string? Country, int? OceanLeadDays, string? SubKind, int? OrgUnitId, bool? IsAdmin, DateOnly? Date,
     int? DefaultWorkDays = null, string? Email = null,
-    int? OffsetWorkDays = null, int? DurationWorkDays = null, int? PredecessorId = null, bool? Parallel = null);
+    int? OffsetWorkDays = null, int? DurationWorkDays = null, int? PredecessorId = null, bool? Parallel = null,
+    string? ShortName = null, string? TitleRule = null);
 
 // Active: 사용 중지/다시 사용에서 원하는 상태. 서버는 뒤집지 않고 이 값으로 맞춘다(같으면 아무 일도 하지 않는다) —
 // 두 번 누르거나 오래 열어 둔 화면에서 눌러도 반대로 동작하지 않게(퇴사자 사용 중지가 풀리는 일 등)
@@ -144,7 +146,8 @@ public partial class MasterService
                 return (await _db.Locations.AsNoTracking().ToListAsync())
                     .OrderBy(l => l.Level).ThenBy(l => l.SortOrder).ThenBy(l => l.Id)
                     .Select(l => new MasterNode(l.Id, l.ParentId, l.Level, l.Name, l.IsActive, l.SortOrder,
-                        Country: l.Level == 1 ? l.Country : null, OceanLeadDays: l.Level == 1 ? l.OceanLeadDays : null))
+                        Country: l.Level == 1 ? l.Country : null, OceanLeadDays: l.Level == 1 ? l.OceanLeadDays : null,
+                        ShortName: l.Level == 1 ? l.ShortName : null))
                     .ToList();
 
             case "category":
@@ -155,7 +158,7 @@ public partial class MasterService
                 var nodes = new List<MasterNode>();
                 foreach (var c in cats.OrderBy(c => c.SortOrder).ThenBy(c => c.Id))
                 {
-                    nodes.Add(new MasterNode(c.Id, null, 1, c.Name, c.IsActive, c.SortOrder, Kind: Views.Key(c.Kind)));
+                    nodes.Add(new MasterNode(c.Id, null, 1, c.Name, c.IsActive, c.SortOrder, Kind: Views.Key(c.Kind), TitleRule: c.TitleRule));
                     foreach (var t in c.StageTemplates.OrderBy(t => t.SortOrder).ThenBy(t => t.Id))
                     {
                         nodes.Add(new MasterNode(t.Id, c.Id, 2, t.Name, true, t.SortOrder, Kind: Views.Key(t.Kind),
@@ -188,6 +191,11 @@ public partial class MasterService
 
             case "reason":
                 return (await _db.DelayReasons.AsNoTracking().ToListAsync())
+                    .OrderBy(e => e.SortOrder).ThenBy(e => e.Id)
+                    .Select(e => new MasterNode(e.Id, null, 1, e.Name, e.IsActive, e.SortOrder)).ToList();
+
+            case "purpose":
+                return (await _db.ProjectPurposes.AsNoTracking().ToListAsync())
                     .OrderBy(e => e.SortOrder).ThenBy(e => e.Id)
                     .Select(e => new MasterNode(e.Id, null, 1, e.Name, e.IsActive, e.SortOrder)).ToList();
 
@@ -232,10 +240,11 @@ public partial class MasterService
         "user" => Limits.UserName,
         "holiday" => Limits.HolidayName,
         "reason" => Limits.DelayReasonName,
+        "purpose" => Limits.PurposeName,
         _ => Limits.CategoryName,
     };
 
-    public static readonly string[] Kinds = { "location", "category", "equipment", "container", "vendor", "org", "user", "holiday", "reason" };
+    public static readonly string[] Kinds = { "location", "category", "equipment", "container", "vendor", "org", "user", "holiday", "reason", "purpose" };
 
     public async Task SaveAsync(MasterSave input)
     {
@@ -283,6 +292,14 @@ public partial class MasterService
                     Diff("해상 운송 소요일", e.Id == 0 ? null : e.OceanLeadDays, lead);
                     e.Country = country;
                     e.OceanLeadDays = lead;
+                    // 약칭: 과제명 규칙의 {법인}. 값이 없으면(옛 화면) 그대로 둔다, 빈 값은 지움
+                    if (input.ShortName != null)
+                    {
+                        var shortName = input.ShortName.Trim().Length == 0 ? null : input.ShortName.Trim();
+                        if (shortName?.Length > Limits.LocationName) throw new RuleException($"약칭은 {Limits.LocationName}자 이내로 입력해 주세요.", "shortName");
+                        Diff("약칭", e.ShortName, shortName);
+                        e.ShortName = shortName;
+                    }
                 }
                 LogSave("location", e, () => e.Id, LocationLevels[e.Level - 1], name);
                 break;
@@ -307,6 +324,14 @@ public partial class MasterService
                     throw new RuleException("이 유형을 쓰는 과제가 있어 내역 입력 방식을 바꿀 수 없습니다. 새 유형을 만들어 주세요.", "subKind");
                 Diff("내역 입력", e.Id == 0 ? null : Views.Key(e.Kind), Views.Key(kind));
                 e.Kind = kind;
+                // 과제명 규칙: 값이 없으면(이름만 고침) 그대로, 빈 값은 기본 규칙. 이미 등록된 과제의 이름은 바꾸지 않는다
+                if (input.TitleRule != null)
+                {
+                    ProjectTitle.Validate(input.TitleRule);
+                    var rule = input.TitleRule.Trim().Length == 0 ? null : input.TitleRule.Trim();
+                    Diff("과제명 규칙", e.TitleRule, rule);
+                    e.TitleRule = rule;
+                }
                 LogSave("category", e, () => e.Id, "유형", name);
                 break;
             }
@@ -427,6 +452,24 @@ public partial class MasterService
                 Diff("이름", e.Name, name);
                 e.Name = name;
                 LogSave("reason", e, () => e.Id, "지연 사유", name);
+                break;
+            }
+
+            case "purpose":
+            {
+                ProjectPurpose e;
+                if (input.Id == null)
+                {
+                    var all = await _db.ProjectPurposes.ToListAsync();
+                    if (all.Any(x => string.Equals(x.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+                        throw new RuleException("이미 있는 구분입니다.", "name");
+                    e = new ProjectPurpose { SortOrder = NextSort(all.Select(s => s.SortOrder)) };
+                    _db.ProjectPurposes.Add(e);
+                }
+                else e = await _db.ProjectPurposes.FirstOrDefaultAsync(t => t.Id == input.Id.Value) ?? throw NotFound();
+                Diff("이름", e.Name, name);
+                e.Name = name;
+                LogSave("purpose", e, () => e.Id, "과제 구분", name);
                 break;
             }
 
@@ -620,6 +663,14 @@ public partial class MasterService
                 var was = e.IsActive;
                 e.IsActive = Wanted();
                 LogToggle("reason", e.Id, "지연 사유", e.Name, was, e.IsActive);
+                break;
+            }
+            case "purpose":
+            {
+                var e = await _db.ProjectPurposes.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
+                var was = e.IsActive;
+                e.IsActive = Wanted();
+                LogToggle("purpose", e.Id, "과제 구분", e.Name, was, e.IsActive);
                 break;
             }
             case "holiday":
@@ -839,6 +890,13 @@ public partial class MasterService
                 var all = await _db.DelayReasons.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
                 if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("reason", e.Id, "지연 사유", e.Name, r.Dir);
+                break;
+            }
+            case "purpose":
+            {
+                var all = await _db.ProjectPurposes.ToListAsync();
+                var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("purpose", e.Id, "과제 구분", e.Name, r.Dir);
                 break;
             }
             default:

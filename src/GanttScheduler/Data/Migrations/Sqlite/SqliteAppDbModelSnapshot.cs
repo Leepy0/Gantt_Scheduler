@@ -269,6 +269,10 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("TitleRule")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("Categories");
@@ -468,6 +472,10 @@ namespace GanttScheduler.Data.Migrations.Sqlite
 
                     b.Property<int?>("ParentId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
@@ -749,6 +757,28 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.ToTable("ProjectEquipments");
                 });
 
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectPurpose", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ProjectPurposes");
+                });
+
             modelBuilder.Entity("GanttScheduler.Domain.ProjectSnapshot", b =>
                 {
                     b.Property<int>("Id")
@@ -993,6 +1023,38 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("StageTemplateId");
 
                     b.ToTable("TemplateCheckItems");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.TemplateSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("TemplateSets");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.TemplateWork", b =>
@@ -1537,6 +1599,17 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Navigation("StageTemplate");
                 });
 
+            modelBuilder.Entity("GanttScheduler.Domain.TemplateSet", b =>
+                {
+                    b.HasOne("GanttScheduler.Domain.Category", "Category")
+                        .WithMany("TemplateSets")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("GanttScheduler.Domain.TemplateWork", b =>
                 {
                     b.HasOne("GanttScheduler.Domain.TemplateWork", "PredecessorTemplateWork")
@@ -1636,6 +1709,8 @@ namespace GanttScheduler.Data.Migrations.Sqlite
             modelBuilder.Entity("GanttScheduler.Domain.Category", b =>
                 {
                     b.Navigation("StageTemplates");
+
+                    b.Navigation("TemplateSets");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.Project", b =>

@@ -93,6 +93,49 @@ public class IndexModel : PageModel
         }
     }
 
+    // ── 유형의 과제명 규칙 미리보기·템플릿 묶음 ──
+    public record TitleRuleInput(int CategoryId, string? Rule);
+    public record SetRef(int Id, int CategoryId, bool? Active, int Dir);
+    public record SetBody(string? Body);
+
+    // 규칙을 이 유형의 최근 과제에 적용해 본다(저장하지 않는다)
+    public Task<IActionResult> OnPostTitlePreviewAsync([FromBody] TitleRuleInput input) =>
+        Json(async () => new
+        {
+            ok = true,
+            rows = await HttpContext.RequestServices.GetRequiredService<ProjectService>().TitlePreviewAsync(input.CategoryId, input.Rule),
+            tokens = ProjectTitle.Tokens,
+            defaultRule = ProjectTitle.DefaultRule,
+        });
+
+    public Task<IActionResult> OnGetTemplateSetsAsync(int categoryId) =>
+        Json(async () => new { ok = true, sets = await _masters.TemplateSetsAsync(categoryId) });
+
+    public Task<IActionResult> OnGetTemplateSetStarterAsync(int categoryId) =>
+        Json(async () => new { ok = true, text = await _masters.TemplateSetStarterAsync(categoryId) });
+
+    public Task<IActionResult> OnPostTemplateSetPreviewAsync([FromBody] SetBody input) =>
+        Json(() => Task.FromResult<object>(new { ok = true, preview = MasterService.PreviewTemplateSet(input.Body) }));
+
+    public Task<IActionResult> OnPostTemplateSetSaveAsync([FromBody] TemplateSetSave input) =>
+        Json(async () => { await _masters.SaveTemplateSetAsync(input); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    // Active 가 없으면 삭제
+    public Task<IActionResult> OnPostTemplateSetToggleAsync([FromBody] SetRef input) =>
+        Json(async () => { await _masters.ToggleTemplateSetAsync(input.Id, input.Active); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    public Task<IActionResult> OnPostTemplateSetMoveAsync([FromBody] SetRef input) =>
+        Json(async () => { await _masters.MoveTemplateSetAsync(input.Id, input.Dir); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    private static async Task<IActionResult> Json(Func<Task<object>> work)
+    {
+        try { return new JsonResult(await work()); }
+        catch (RuleException ex)
+        {
+            return new JsonResult(new { ok = false, error = ex.Message, field = ex.Field }) { StatusCode = StatusCodes.Status400BadRequest };
+        }
+    }
+
     // ── 사용자 정리·관리 변경 이력·사용 현황 (UserAdminService·MasterLog) ──
     // 서비스는 요청에서 꺼낸다 — 이 페이지를 쓰는 다른 핸들러의 생성자를 늘리지 않으려고
     private UserAdminService People => HttpContext.RequestServices.GetRequiredService<UserAdminService>();

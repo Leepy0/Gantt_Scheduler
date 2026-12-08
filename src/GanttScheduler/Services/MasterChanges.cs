@@ -36,6 +36,8 @@ public sealed class MasterLog : ISaveHook
         ["ip"] = "IP 연결",
         ["holiday"] = "공휴일",
         ["reason"] = "지연 사유",
+        ["purpose"] = "과제 구분",
+        ["template-set"] = "템플릿 묶음",
         ["update"] = "업데이트",
         ["backup"] = "백업",
     };

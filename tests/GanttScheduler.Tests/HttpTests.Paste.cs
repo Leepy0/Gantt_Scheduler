@@ -22,7 +22,7 @@ public partial class HttpTests
         var client = await RegisteredClientAsync();
         var html = await client.GetStringAsync("/Projects/Edit");
         Assert.Contains("id=\"paste-text\"", html);
-        Assert.Contains("샘플 CSV 복사", html);
+        Assert.Contains("id=\"tree-body\"", html);       // 단계·작업 표(register.js) — 등록할 때 표를 붙여넣기 글로 보낸다
         var token = TokenOf(html);
         int catId, corpId;
         using (var s = _factory.Db.NewScope())

@@ -299,7 +299,7 @@ public partial class ProjectService
         {
             var (plans, _) = await BuildPastedStagesAsync(p, category, input.PasteText, apply: true);
             await ApplyItemsAsync(p, category.Kind, input);
-            p.Activities.Add(NewActivity(ActivityType.Created, createdText + " (단계·작업 CSV 붙여넣기)"));
+            p.Activities.Add(NewActivity(ActivityType.Created, createdText + " (단계·작업 표)"));
             var pasteBatch = Guid.NewGuid();
             foreach (var x in plans.Where(x => x.Stage!.TargetDate != null))
                 p.Activities.Add(NewActivity(ActivityType.Edited, $"[{x.Name}] 목표일 설정 {Fmt(x.Stage!.TargetDate)}" + (x.Stage.AutoTarget ? " (작업 일정에 맞춤)" : ""),

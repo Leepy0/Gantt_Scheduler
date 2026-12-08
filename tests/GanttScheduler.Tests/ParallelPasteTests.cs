@@ -291,7 +291,7 @@ public class ParallelPasteServiceTests : IClassFixture<TestDb>
         Assert.Equal("테스터", v.Stages[1].Works[0].Owner);
         Assert.Equal("김물류", v.Stages[0].Works.Single(w => w.Title == "현장 실사").Owner);
         var acts = await ActivitiesAsync(id);
-        Assert.Contains(acts, a => a.Type == ActivityType.Created && a.Text.Contains("CSV 붙여넣기"));
+        Assert.Contains(acts, a => a.Type == ActivityType.Created && a.Text.Contains("단계·작업 표"));
         Assert.Contains(acts, a => a.Text.Contains("[검수] 목표일 설정 2026-10-21 (작업 일정에 맞춤)"));
         Assert.Equal(3, acts.Count(a => a.Type == ActivityType.WorkAdded));
     }

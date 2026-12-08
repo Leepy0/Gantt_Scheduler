@@ -1217,9 +1217,8 @@ function patchPanes(anyPage) {
         assert((await page.locator('#summary .summary-chips').innerText()).includes('보류'), '보류로 바뀌지 않음');
     });
 
-    await step('과제 등록 — 위치 연쇄 선택, 기기 내역', async () => {
+    await step('과제 등록 — 위치 연쇄 선택, 기기 내역, 과제명 자동 완성, 단계·작업 표', async () => {
         await page.goto(BASE + '/Projects/Edit');
-        await page.fill('input[name="Form.Title"]', '동남아 A제품 1라인 컨베이어 개선');
         await page.locator('.choice', { hasText: '물류 자동화' }).click();
         await page.locator('#cascade select[data-level="1"]').selectOption({ label: '동남아' });
         await page.locator('#cascade select[data-level="2"]').selectOption({ label: 'A제품' });
@@ -1227,51 +1226,70 @@ function patchPanes(anyPage) {
         assert((await page.locator('#cascade select[data-level="3"]').inputValue()) !== '', '라인이 자동 선택되지 않음');
         await page.locator('#items .item-row select').first().selectOption({ label: '컨베이어' });
         await page.locator('#items .item-row input[data-k=Quantity]').first().fill('3');
+        // 과제명: 유형 규칙({법인} {제품군} {라인} {기기} {차수} {구분})으로 입력칸에 바로 채운다
+        await page.click('#purpose-chips [data-purpose="개선"]');
+        await page.waitForFunction(() => document.getElementById('Form_Title').value === '동남아 A제품 1라인 컨베이어 개선');
+        assert((await page.locator('#title-hint').innerText()).includes('자동 완성'), '자동 완성 안내가 없음');
+        // 사람이 고치면 덮어쓰지 않고, 규칙대로 되돌릴 수 있다
+        await page.fill('#Form_Title', '동남아 컨베이어 임시');
+        await page.click('#purpose-chips [data-purpose="교체"]');
+        await page.waitForSelector('#title-hint [data-title-reset]');
+        assert((await page.inputValue('#Form_Title')) === '동남아 컨베이어 임시', '고친 과제명을 덮어씀');
+        await page.click('#purpose-chips [data-purpose="개선"]');
+        await page.waitForFunction(() => (document.querySelector('#title-hint [data-title-reset]') || {}).innerText?.includes('컨베이어 개선'));
+        await page.click('#title-hint [data-title-reset]');
+        await page.waitForFunction(() => document.getElementById('Form_Title').value === '동남아 A제품 1라인 컨베이어 개선');
         await shot(page, 'd13-edit-form');
 
-        // 단계 목표일 초안: 유형의 기본 기간으로 채워지고, 기본 기간이 없는 입고는 비어 있으며 법인(동남아, 해상 12일)의 추천 입고일을 보인다
-        await page.waitForSelector('#draft .sched-row [data-apply-hint]');
-        const draftRows = page.locator('#draft .sched-row');
-        assert((await draftRows.count()) === 8, '초안 표가 8줄이 아님');
-        assert(/^\d{4}-\d{2}-\d{2}$/.test(await draftRows.nth(0).locator('input').inputValue()), '첫 단계 초안이 비어 있음');
-        assert((await draftRows.nth(0).locator('.sched-gap').innerText()).includes('+10근무일'), '간격이 기본 기간과 다름');
-        const inbound = draftRows.filter({ hasText: '입고' });
-        assert((await inbound.locator('input').inputValue()) === '', '기본 기간이 없는 입고가 채워짐');
-        const hint = (await inbound.locator('.sched-hint b').innerText()).trim();
-        await inbound.locator('[data-apply-hint]').click();
-        await page.waitForFunction((h) => [...document.querySelectorAll('#draft .sched-row')]
-            .some((r) => r.innerText.includes('입고') && r.querySelector('input').value === h && r.classList.contains('changed')), hint);
-        // 사람이 고친 날짜 뒤 단계(설치)는 고친 날짜부터 다시 센다
-        const before = await draftRows.nth(6).locator('input').inputValue();
-        const approval = await draftRows.nth(1).locator('input').inputValue();
-        await draftRows.nth(0).locator('input').fill(kstToday(30));
-        await page.waitForFunction((b) => document.querySelectorAll('#draft .sched-row')[1].querySelector('input').value !== b, approval);
-        assert((await draftRows.nth(6).locator('input').inputValue()) === before, '사람이 정한 입고 뒤의 설치가 움직임');
-        const firstTarget = await draftRows.nth(0).locator('input').inputValue();
-        await shot(page, 'd13b-edit-draft');
-        // 고친 날짜가 범위 밖이면 표는 그대로 두고 위에 이유만 보이며 그 칸을 가리킨다 (표를 지우면 고친 날짜가 등록할 때 빠진다)
-        const orderInput = draftRows.nth(2).locator('input');
-        const orderDate = await orderInput.inputValue();
-        await orderInput.fill('2099-12-31');
-        await page.waitForSelector('#draft [data-draft-error]');
-        assert((await draftRows.count()) === 8, '초안을 받지 못하자 표가 사라짐');
-        assert((await page.locator('#draft [data-draft-error]').innerText()).includes('사이로'), '범위 밖 이유가 보이지 않음');
-        assert((await draftRows.nth(2).locator('.field.invalid').count()) === 1, '범위 밖 칸을 가리키지 않음');
-        await shot(page, 'd13c-edit-draft-error', false);
-        await orderInput.fill(orderDate);
-        await page.waitForSelector('#draft [data-draft-error]', { state: 'detached' });
-        assert((await draftRows.nth(2).locator('.field.invalid').count()) === 0, '고친 뒤에도 오류 표시가 남음');
+        // 단계·작업 표: 유형의 기본 단계로 채워지고(서버 미리보기가 간격을 준다), 기본 기간이 없는 입고는 법인(동남아, 해상 12일)의 추천 입고일
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        const stages = page.locator('#tree-body tr.tree-stage');
+        assert((await stages.count()) === 8, '기본 단계 8줄이 아님');
+        assert(/^\d{4}-\d{2}-\d{2}$/.test(await stages.nth(0).locator('[data-f=end]').inputValue()), '첫 단계 목표일이 비어 있음');
+        assert((await stages.nth(0).locator('td.tree-calc').innerText()).includes('+10'), '간격이 기본 기간과 다름');
+        const inspection = await stages.nth(4).locator('[data-f=end]').inputValue();
+        const inboundDate = await stages.nth(5).locator('[data-f=end]').inputValue();
+        assert(inboundDate !== '' && inboundDate > inspection, '추천 입고일이 채워지지 않음: ' + inboundDate);
+        // 첫 단계 목표일을 고치면 서버가 다시 확인한다
+        await stages.nth(0).locator('[data-f=end]').fill(kstWorkday(30));
+        await stages.nth(0).locator('[data-f=end]').dispatchEvent('change');
+        const firstTarget = await stages.nth(0).locator('[data-f=end]').inputValue();
+        // 범위 밖 날짜는 그 줄 아래에 이유를 적고 등록을 막는다
+        const order = stages.nth(2).locator('[data-f=end]');
+        const orderDate = await order.inputValue();
+        await order.fill('2099-12-31');
+        await order.dispatchEvent('change');
+        await page.waitForSelector('#tree-body tr.row-bad');
+        assert((await page.locator('#tree-body tr.row-bad-detail').innerText()).includes('사이로'), '범위 밖 이유가 보이지 않음');
+        await page.click('#edit-form button[type=submit]');
+        assert(page.url().includes('/Projects/Edit'), '문제가 있는데 등록됨');
+        await shot(page, 'd13c-edit-tree-error', false);
+        await order.fill(orderDate);
+        await order.dispatchEvent('change');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        // 첫 단계에서 Enter: 그 단계의 첫 작업 줄. 시작과 근무일을 넣으면 종료는 서버가 정한다
+        await stages.nth(0).locator('[data-f=name]').press('Enter');
+        const work = page.locator('#tree-body tr.tree-work').first();
+        await page.keyboard.type('현장 실사');
+        await work.locator('[data-f=start]').fill(kstWorkday(1));
+        await work.locator('[data-f=start]').dispatchEvent('change');
+        await work.locator('[data-f=days]').fill('3');
+        await work.locator('[data-f=days]').dispatchEvent('change');
+        await page.waitForFunction(() => document.querySelector('#tree-body tr.tree-work [data-f=end]').value !== '');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        await shot(page, 'd13b-edit-tree');
 
         await page.click('#edit-form button[type=submit]');
         await page.waitForSelector('#summary .summary-meta');
-        assert((await page.locator('#stepper .step').count()) === 8, '기본 단계 8개가 만들어지지 않음');
+        assert((await page.locator('#stepper .step').count()) === 8, '단계 8개가 만들어지지 않음');
         assert((await page.locator('#summary').innerText()).includes('동남아 · A제품 · 1라인'), '위치가 저장되지 않음');
         assert((await page.locator('#stepper .step').nth(4).innerText()).includes('체크 0/3'), '체크리스트 템플릿이 복사되지 않음');
-        assert((await page.locator('#stepper .step').nth(0).innerText()).includes('목표 ' + firstTarget.slice(5)), '초안 목표일로 등록되지 않음');
-        assert((await page.locator('#stepper .step').nth(5).innerText()).includes('목표 ' + hint.slice(5)), '추천 입고일이 등록되지 않음');
+        assert((await page.locator('#stepper .step').nth(0).innerText()).includes('목표 ' + firstTarget.slice(5)), '고친 목표일로 등록되지 않음');
+        assert((await page.locator('#stepper .step').nth(5).innerText()).includes('목표 ' + inboundDate.slice(5)), '추천 입고일이 등록되지 않음');
         await page.click('.tabs [data-tab=activity]');
         assert((await page.locator('#feed').innerText()).includes('[검토] 목표일 설정 ' + firstTarget), '목표일 설정 이력이 없음');
         await page.click('.tabs [data-tab=schedule]');
+        assert((await page.locator('#schedule-gantt').innerText()).includes('현장 실사'), '표에서 넣은 작업이 없음');
     });
 
     await step('과제 수정 화면에 기존 값 표시', async () => {
@@ -1316,14 +1334,14 @@ function patchPanes(anyPage) {
     });
 
     await step('단계 일정 편집 — 한 시트에서 여러 단계, 기존 목표일을 바꾸면 사유 한 번, 동시 수정 뒤 같은 시트에서 다시 저장', async () => {
-        // 앞 단계가 등록한 '동남아 A제품 1라인 컨베이어 개선'(목표일 초안으로 등록)의 상세에 있다 (정보 탭이 열려 있다)
+        // 앞 단계가 등록한 '동남아 A제품 1라인 컨베이어 개선'(단계·작업 표로 등록)의 상세에 있다 (정보 탭이 열려 있다)
         await page.click('.tabs [data-tab=schedule]');
         const url = page.url().split('#')[0];
         await page.click('#edit-schedule');
         await page.waitForSelector(SHEET + ' .sched-row');
         const rows = page.locator(SHEET + ' .sched-row');
         assert((await rows.count()) === 8, '단계 일정 표가 8줄이 아님');
-        assert((await rows.nth(1).locator('[data-gap]').innerText()).includes('+10근무일'), '간격(서버 계산)이 보이지 않음');
+        assert(/\+\d+근무일/.test(await rows.nth(2).locator('[data-gap]').innerText()), '간격(서버 계산)이 보이지 않음');
 
         // 다른 화면이 같은 표로 검토·품의 목표일을 먼저 바꾼다
         const other = active = await desktop.newPage();
@@ -2010,12 +2028,11 @@ function patchPanes(anyPage) {
         await submitSheet(page);
         await page.waitForFunction(() => document.querySelectorAll('.column')[1].innerText.includes('기본 12근무일'));
 
-        // 등록 화면 초안에 바로 쓰인다
+        // 등록 화면의 단계·작업 표에 바로 쓰인다(서버 미리보기의 간격)
         await page.goto(BASE + '/Projects/Edit');
         await page.locator('.choice', { hasText: 'Simulation' }).click();
-        await page.waitForSelector('#draft .sched-row');
-        await page.waitForFunction(() => document.querySelector('#draft').innerText.includes('기본 12근무일'));
-        assert((await page.locator('#draft .sched-row').nth(2).locator('.sched-gap').innerText()).includes('+12근무일'), '바꾼 기본 기간이 초안에 쓰이지 않음');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        assert((await page.locator('#tree-body tr.tree-stage').nth(2).locator('td.tree-calc').innerText()).includes('+12'), '바꾼 기본 기간이 표에 쓰이지 않음');
     });
 
     await step('관리 — 사용자 메일 주소(관리자만 정함), 메일 서버가 없으면 시험 메일은 이유를 알림', async () => {
@@ -2083,12 +2100,12 @@ function patchPanes(anyPage) {
         assert(!(await page.locator('.columns').innerText()).includes('e2e 임시 공휴일'), '지운 공휴일이 남음');
     });
 
-    await step('과제 등록 — 단계·작업 CSV 붙여넣기: 샘플 → 미리보기(동시 진행·작업 기준 목표일) → 등록', async () => {
+    await step('과제 등록 — 단계·작업 표 붙여넣기: 샘플 → 표로 가져오기(동시 진행·작업 기준 목표일) → 등록', async () => {
         await page.goto(BASE + '/Projects/Edit');
-        await page.fill('input[name="Form.Title"]', 'CSV 붙여넣기 과제');
         await page.locator('.choice', { hasText: /^\s*물류\s*$/ }).click();     // '물류 자동화'가 아닌 '물류'(검토·보고·적용)
         await page.locator('#cascade select[data-level="1"]').selectOption({ index: 1 });
-        await page.waitForSelector('#draft .sched-row');
+        await page.fill('input[name="Form.Title"]', 'CSV 붙여넣기 과제');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
         // 샘플 CSV 를 서버에서 받아(복사 단추가 받는 것과 같은 글) 붙여 넣는다 — 클립보드는 자동 점검에서 쓸 수 없다
         const sample = await page.evaluate(async () => {
             const cat = document.querySelector('input[name="Form.CategoryId"]:checked').value;
@@ -2099,30 +2116,51 @@ function patchPanes(anyPage) {
         assert(sample.startsWith('단계,작업명,담당,목표 시작,목표 종료,선행 단계,선행 작업명,동시\n'), '샘플 CSV 머리글이 다름: ' + sample.slice(0, 60));
         const lines = sample.trim().split('\n');
         const lastTarget = lines[lines.length - 1].split(',')[4] || lines[1].split(',')[4];
-        await page.fill('#paste-text', sample + '교육,,,,' + lastTarget + ',,,동시\n');
-        await page.waitForSelector('#paste-preview table[data-paste-stages]');
-        // 붙여 넣은 글이 있으면 기본 단계 초안·템플릿 작업은 숨긴다
-        assert(await page.locator('#draft-field').isHidden(), '초안 표가 숨겨지지 않음');
-        const stagesText = await page.locator('#paste-preview table[data-paste-stages]').innerText();
-        assert(stagesText.includes('동시'), '동시 진행 표시가 미리보기에 없음');
-        assert((await page.locator('#paste-preview table[data-paste-works] tbody tr:not(.row-bad-detail)').count()) === 2, '샘플의 작업 두 줄이 보이지 않음');
-        assert((await page.locator('#paste-preview [data-paste-summary]').innerText()).includes('붙여 넣은 단계 4개'), '요약이 다름');
-        await shot(page, 'd60-edit-paste-preview');
-        // 틀린 줄은 그 줄 아래에 문제를 적고 등록을 막는다
-        await page.fill('#paste-text', sample + '교육,,,,2099-13-01,,,동시\n');
-        await page.waitForSelector('#paste-preview .row-bad');
+        async function pasteRows(text) {
+            await page.click('#tree-paste');
+            await page.waitForSelector(SHEET + ' textarea[name=text]');
+            await page.fill(SHEET + ' textarea[name=text]', text);
+            await page.click(SHEET + ' button[type=submit]');
+            // 고친 표가 있으면 서버 확인 뒤 바꿀지 묻는다
+            const asked = await Promise.race([
+                page.waitForSelector('dialog[open] [data-yes]').then(() => true),
+                page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' }).then(() => false)]);
+            if (asked) await page.click('dialog[open] [data-yes]');
+            await page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' });
+        }
+        await pasteRows(sample + '교육,,,,' + lastTarget + ',,,동시\n');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        const stages = page.locator('#tree-body tr.tree-stage');
+        assert((await stages.count()) === 4, '붙여 넣은 단계 4개가 표에 없음');
+        assert(await stages.nth(3).locator('[data-f=par]').isChecked(), '동시 진행이 표에 없음');
+        assert((await page.locator('#tree-body tr.tree-work').count()) === 2, '샘플의 작업 두 줄이 표에 없음');
+        await shot(page, 'd60-edit-paste-tree');
+        // 읽지 못하는 값은 붙여넣기 창에서 줄 번호와 함께 알리고 표로 옮기지 않는다
+        await page.click('#tree-paste');
+        await page.waitForSelector(SHEET + ' textarea[name=text]');
+        await page.fill(SHEET + ' textarea[name=text]', sample + '교육,,,,2099-13-01,,,동시\n');
+        await page.click(SHEET + ' button[type=submit]');
+        const pasteError = await sheetError(page);
+        assert(pasteError.includes(lines.length + 1 + '번째 줄'), '틀린 줄 번호를 알리지 않음: ' + pasteError);
+        await page.click(SHEET + ' [data-close]');
+        await page.click('dialog[open] [data-yes]');          // 입력한 글을 버릴지 묻는다
+        await page.waitForSelector(SHEET + ' textarea[name=text]', { state: 'detached' });
+        // 표에서 틀리게 고친 줄은 그 줄 아래에 문제를 적고 등록을 막는다
+        const firstWork = page.locator('#tree-body tr.tree-work').first();
+        await firstWork.locator('[data-f=end]').fill('2020-01-01');
+        await page.waitForSelector('#tree-body tr.row-bad');
+        await page.waitForSelector('#tree-status [data-tree-errors]');
         await page.click('#edit-form button[type=submit]');
         assert(page.url().includes('/Projects/Edit'), '문제가 있는데 등록됨');
-        await page.fill('#paste-text', sample + '교육,,,,' + lastTarget + ',,,동시\n');
-        await page.waitForSelector('#paste-preview table[data-paste-stages]');
-        await page.waitForFunction(() => !document.querySelector('#paste-preview .row-bad'));
+        await pasteRows(sample + '교육,,,,' + lastTarget + ',,,동시\n');
+        await page.waitForSelector('#tree-status [data-tree-ok]');
         await page.click('#edit-form button[type=submit]');
         await page.waitForSelector('#summary .summary-meta');
         assert((await page.locator('#stepper .step').count()) === 4, '붙여 넣은 단계 4개로 등록되지 않음');
         const gantt = await page.locator('#schedule-gantt').innerText();
         assert(gantt.includes('앞 단계와 동시'), '간트에 동시 진행 표시가 없음');
         await page.click('.tabs [data-tab=activity]');
-        assert((await page.locator('#feed').innerText()).includes('CSV 붙여넣기'), '등록 활동에 출처가 없음');
+        assert((await page.locator('#feed').innerText()).includes('단계·작업 표'), '등록 활동에 출처가 없음');
         await page.click('.tabs [data-tab=schedule]');
         await shot(page, 'd61-paste-project');
     });
@@ -2170,6 +2208,29 @@ function patchPanes(anyPage) {
         await page.click('.tabs [data-tab=activity]');
         await shot(page, 'd63-comment-image', false);
         await page.click('.tabs [data-tab=schedule]');
+    });
+
+    await step('과제 등록 — 템플릿 묶음·비슷한 과제에서 채우기', async () => {
+        await page.goto(BASE + '/Projects/Edit');
+        await page.locator('.choice', { hasText: '물류 자동화' }).click();
+        await page.locator('#cascade select[data-level="1"]').selectOption({ label: '한국' });
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        const setValue = await page.$eval('#tree-template', (sel) => [...sel.options].find((o) => o.textContent.includes('AGV 증설')).value);
+        await page.selectOption('#tree-template', setValue);
+        await page.click('#tree-fill');
+        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('AGV 증설'));
+        assert((await page.locator('#tree-body tr.tree-stage').count()) === 6, '묶음의 단계 6개가 아님');
+        await page.click('#tree-similar');
+        await page.waitForSelector(SHEET + ' [data-source]');
+        await page.fill(SHEET + ' input[name=q]', '본사 A제품 3라인');
+        await page.waitForFunction(() => [...document.querySelectorAll('dialog[open] [data-source]')].every((b) => b.innerText.includes('본사 A제품 3라인')));
+        await shot(page, 'd62-edit-similar', false);
+        await page.locator(SHEET + ' [data-source]').first().click();
+        const ask = page.locator('dialog[open] [data-yes]');
+        if (await ask.count()) await ask.click();
+        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('가져옴'));
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        assert((await page.locator('#tree-body tr.tree-work').count()) > 0, '비슷한 과제의 작업을 가져오지 못함');
     });
 
     await step('관리 — CSV 붙여넣기: 미리보기(추가·이미 있음·문제) 뒤 문제가 없을 때만 한 번에 추가', async () => {
@@ -2703,11 +2764,15 @@ function patchPanes(anyPage) {
         await shot(page, 'd62-admin-template-works');
         await page.goto(BASE + '/Projects/Edit');
         await page.locator('.choice').filter({ has: page.getByText('물류', { exact: true }) }).click();
-        await page.waitForSelector('#template-works-field:not([hidden])');
-        assert((await page.locator('#template-works-label').innerText()) === '템플릿 작업 2개 함께 만들기', '템플릿 작업 수 안내가 다름');
-        assert(await page.isChecked('#template-works'), '템플릿 작업 함께 만들기가 기본으로 켜져 있지 않음');
+        await page.locator('#cascade select[data-level="1"]').selectOption({ index: 1 });
+        // 등록 화면의 단계·작업 표는 기본 단계에 작업 템플릿을 함께 채운다
+        await page.waitForFunction(() => document.querySelectorAll('#tree-body tr.tree-work').length === 2);
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        assert((await page.locator('#tree-template option').first().innerText()).includes('작업 2'), '템플릿 목록에 작업 수가 없음');
+        const workNames = await page.$$eval('#tree-body tr.tree-work [data-f=name]', (els) => els.map((e) => e.value));
+        assert(workNames.join(',') === '현장 조사,개선안 작성', '템플릿 작업이 표에 없음: ' + workNames.join(','));
         await page.locator('.choice', { hasText: 'Simulation' }).click();
-        assert(await page.locator('#template-works-field').isHidden(), '템플릿 작업이 없는 유형인데 보임');
+        await page.waitForFunction(() => document.querySelectorAll('#tree-body tr.tree-work').length === 0);
     });
 
     await step('과제 복제 — 위치(법인 → 하위)와 담당을 정함', async () => {
@@ -3075,13 +3140,16 @@ function patchPanes(anyPage) {
         await discardSheet(m);
     });
 
-    await step('모바일 과제 등록 — 단계 목표일 초안', async () => {
+    await step('모바일 과제 등록 — 과제명 자동 완성, 단계·작업 표가 줄마다 카드로 쌓임', async () => {
         await m.goto(BASE + '/Projects/Edit');
         await m.locator('.choice', { hasText: '물류 자동화' }).click();
-        await m.waitForSelector('#draft .sched-row');
-        await noOverflow('과제 등록 초안');
-        await m.locator('#draft-field').scrollIntoViewIfNeeded();
-        await shot(m, 'm11e-edit-draft');
+        await m.locator('#cascade select[data-level="1"]').selectOption({ label: '한국' });
+        await m.locator('.purpose-chip', { hasText: '도입' }).click();
+        await m.waitForFunction(() => document.getElementById('Form_Title').value.includes('도입'));
+        await m.waitForSelector('#tree-status [data-tree-ok]');
+        await noOverflow('과제 등록 단계·작업 표');
+        await m.locator('#tree-field').scrollIntoViewIfNeeded();
+        await shot(m, 'm11e-edit-tree');
         await openProject(m, '동남아 C제품 2라인 AMR 확대');     // 다음 단계(자료 탭)는 원래 과제에서 본다
     });
 

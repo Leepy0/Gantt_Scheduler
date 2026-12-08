@@ -40,6 +40,7 @@
     <button type="button" role="tab" data-kind="user">사용자</button>
     <button type="button" role="tab" data-kind="holiday">공휴일</button>
     <button type="button" role="tab" data-kind="reason">지연 사유</button>
+    <button type="button" role="tab" data-kind="purpose">과제 구분</button>
     <button type="button" role="tab" data-kind="usage">사용 현황</button>
     @if (Model.IsAdmin)
     {
@@ -52,5 +53,6 @@
 @section Scripts {
     <script src="~/js/org.js" asp-append-version="true"></script>
     <script src="~/js/admin-people.js" asp-append-version="true"></script>
+    <script src="~/js/admin-templates.js" asp-append-version="true"></script>
     <script src="~/js/admin.js" asp-append-version="true"></script>
 }

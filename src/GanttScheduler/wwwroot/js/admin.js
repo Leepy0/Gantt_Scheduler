@@ -26,6 +26,7 @@
         user: { levels: ['사용자'], fixedOrder: true },
         holiday: { levels: ['공휴일'], fixedOrder: true, removable: [1] },
         reason: { levels: ['지연 사유 분류'] },
+        purpose: { levels: ['과제 구분'] },
         // 열 탐색이 아닌 탭 — admin-people.js 가 그린다
         changes: { custom: true },
         usage: { custom: true }
@@ -108,7 +109,7 @@
     }
 
     function extraText(n) {
-        if (kind === 'location' && n.level === 1) return [n.country, '해상 ' + (n.oceanLeadDays || 0) + '일', usesText(n)].filter(Boolean).join(' · ');
+        if (kind === 'location' && n.level === 1) return [n.shortName ? '약칭 ' + n.shortName : '', n.country, '해상 ' + (n.oceanLeadDays || 0) + '일', usesText(n)].filter(Boolean).join(' · ');
         if (kind === 'category' && n.level === 1) return [n.kind === 'automation' ? '기기 내역' : n.kind === 'container' ? '용기 내역' : '', usesText(n)].filter(Boolean).join(' · ');
         if (kind === 'category' && n.level === 2) {
             return [n.kind === 'inspection' ? '검수' : n.kind === 'inbound' ? '입고' : '', n.parallel ? '앞 단계와 동시' : '',
@@ -280,8 +281,10 @@
             parentId = selected[level];
         }
         html += '</div>';
-        if (kind === 'category') html += templateWorksHtml();
+        if (kind === 'category') html += templateWorksHtml() + '<section class="column tw-panel" data-template-sets></section>';
         body.innerHTML = html;
+        // 템플릿 묶음: 고른 유형의 묶음 목록(따로 받는다 — admin-templates.js)
+        if (kind === 'category' && selected[1]) AdminTemplates.render(body.querySelector('[data-template-sets]'), find(1, selected[1]), isAdmin, url);
     }
 
     // ── 유형 > 단계 아래의 작업 템플릿 (서버 노드 level 4) ──
@@ -440,10 +443,15 @@
         var html = field('name', '이름', '<input name="name" maxlength="' + maxLen(level) + '" required value="' + esc(n.name) + '"' + (isAdmin ? '' : ' disabled') + ' />');
         if (kind === 'location' && level === 1) {
             html += field('country', '국가', '<input name="country" maxlength="' + (fieldLimits.country || '') + '" value="' + esc(n.country || '') + '" />') +
+                field('shortName', '약칭 <span class="opt">선택</span>', '<input name="shortName" maxlength="' + maxLen(1) + '" value="' + esc(n.shortName || '') + '" placeholder="예: 본사" />') +
+                '<span class="hint">과제명 규칙의 {법인} 자리에 이름 대신 씁니다. 비우면 이름을 씁니다.</span>' +
                 field('oceanLeadDays', '해상 운송 소요일', '<input name="oceanLeadDays" type="number" min="0" max="365" inputmode="numeric" value="' + (n.oceanLeadDays || 0) + '" />') +
                 '<span class="hint">입고 단계의 추천일(검수일 + 소요일) 계산에 사용합니다. 국내는 0.</span>';
         }
-        if (kind === 'category' && level === 1) html += field('subKind', '내역 입력', '<select name="subKind">' + options(CATEGORY_KINDS, n.kind) + '</select>');
+        if (kind === 'category' && level === 1) {
+            html += field('subKind', '내역 입력', '<select name="subKind">' + options(CATEGORY_KINDS, n.kind) + '</select>') +
+                AdminTemplates.titleRuleHtml(n, isAdmin);
+        }
         if (kind === 'category' && level === 2) {
             html += field('subKind', '단계 성격', '<select name="subKind">' + options(STAGE_KINDS, n.kind) + '</select>') +
                 field('defaultWorkDays', '기본 기간(근무일) <span class="opt">선택</span>',
@@ -506,6 +514,7 @@
                 }
             },
             onOpen: function (form, sheet) {
+                if (kind === 'category' && level === 1) AdminTemplates.bindTitleRule(form, n, url);
                 var lead = form.querySelector('[data-apply-lead]');
                 if (lead) lead.addEventListener('click', function () {
                     form.elements.defaultWorkDays.value = lead.dataset.applyLead;
@@ -551,7 +560,9 @@
                     date: f.date ? f.date.value : null,
                     defaultWorkDays: days === '' ? null : +days,
                     email: f.email ? f.email.value : null,
-                    parallel: f.parallel ? f.parallel.checked : null
+                    parallel: f.parallel ? f.parallel.checked : null,
+                    shortName: f.shortName ? f.shortName.value : null,
+                    titleRule: f.titleRule ? f.titleRule.value : null
                 });
                 if (!saved.notice) App.toast('저장했습니다.');
             }
