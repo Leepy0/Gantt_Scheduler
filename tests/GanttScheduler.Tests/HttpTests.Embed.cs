@@ -1,0 +1,76 @@
+using System.Net;
+using GanttScheduler.Data;
+using GanttScheduler.Domain;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GanttScheduler.Tests;
+
+// 임베드 화면: 이름 등록 없이 열리고, 설정한 출처만 iframe 에 넣을 수 있고, 이번 주 변경을 보인다
+public partial class HttpTests
+{
+    [Fact]
+    public async Task 임베드_화면은_등록_없이_열리고_설정한_출처만_넣을_수_있다()
+    {
+        using var fresh = new AppFactory(new() { ["Embed:FrameAncestors:0"] = "https://weekly.example.local" });
+        var client = fresh.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        int users, projectId;
+        using (var db = fresh.Db.Open())
+        {
+            users = await db.Users.CountAsync();
+            projectId = await db.Projects.OrderBy(p => p.Id).Select(p => p.Id).FirstAsync();
+        }
+        // 이번 주 변경이 하나 있게 (서비스가 남기는 문구 그대로)
+        using (var scope = fresh.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var work = await db.WorkItems.Include(w => w.Stage).Where(w => w.Stage!.ProjectId == projectId).OrderBy(w => w.Id).FirstAsync();
+            db.Activities.Add(new Activity
+            {
+                ProjectId = projectId, StageId = work.StageId, WorkItemId = work.Id, Type = ActivityType.WorkPlanChanged,
+                Text = $"[{work.Title}] 목표 일정 2026-12-01~2026-12-10 → 2026-12-01~2026-12-12",
+                OldValue = "2026-12-01~2026-12-10", NewValue = "2026-12-01~2026-12-12",
+                UserId = await db.Users.Select(u => u.Id).FirstAsync(), At = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var gantt = await client.GetAsync($"/Embed/Gantt?project={projectId}");
+        Assert.Equal(HttpStatusCode.OK, gantt.StatusCode);
+        Assert.Equal("frame-ancestors 'self' https://weekly.example.local", gantt.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.False(gantt.Headers.Contains("X-Frame-Options"));
+        var html = WebUtility.HtmlDecode(await gantt.Content.ReadAsStringAsync());
+        Assert.Contains("data-embed-gantt", html);
+        Assert.Contains("이번 주 변경", html);
+        Assert.Contains(": 종료 12/10 → 12/12", html);
+        Assert.Contains("eg-bar", html);
+        // 날짜 줄의 월요일 글자에 ISO 주차
+        Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);
+        Assert.Contains("changed", html);
+        Assert.Contains($"href=\"/Projects/Detail?id={projectId}\" target=\"_blank\"", html);
+        // 메뉴·사용자 이름이 없는 화면
+        Assert.DoesNotContain("사용자 바꾸기", html);
+
+        var schedule = await client.GetAsync($"/Embed/Schedule?project={projectId}");
+        Assert.Equal(HttpStatusCode.OK, schedule.StatusCode);
+        html = WebUtility.HtmlDecode(await schedule.Content.ReadAsStringAsync());
+        Assert.Contains("data-embed-schedule", html);
+        Assert.Contains("계획 일정", html);
+        Assert.Contains("완료 일자", html);
+        Assert.Contains("t-done", html);
+
+        // 없는 과제는 404, 확인값은 상황판과 같은 데이터 버전
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Embed/Gantt?project=999999")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Embed/Schedule")).StatusCode);
+        var stamp = await client.GetStringAsync("/Embed/Gantt?handler=Stamp");
+        Assert.Contains("\"stamp\"", stamp);
+
+        // 사용자를 만들지 않고, 다른 화면은 여전히 SAMEORIGIN·이름 등록
+        using (var db = fresh.Db.Open()) Assert.Equal(users, await db.Users.CountAsync());
+        var other = await client.GetAsync("/Welcome");
+        Assert.Equal("SAMEORIGIN", other.Headers.GetValues("X-Frame-Options").Single());
+        Assert.False(other.Headers.Contains("Content-Security-Policy"));
+        Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync($"/Projects/Detail?id={projectId}")).StatusCode);
+    }
+}

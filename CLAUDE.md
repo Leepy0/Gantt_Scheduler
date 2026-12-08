@@ -18,7 +18,7 @@
 
 ```
 src/GanttScheduler/
-  Domain/      엔티티, 규칙(Rules), 화면용 모델(Views), 입력 해석(InputText), 댓글 이미지 참조(CommentText) — DB 접근 없음
+  Domain/      엔티티, 규칙(Rules), 화면용 모델(Views), 입력 해석(InputText), 이번 주 변경 문구(ChangeText), 댓글 이미지 참조(CommentText) — DB 접근 없음
   Data/        AppDb(EF 모델), SqliteAppDb(SQLite 컨텍스트 — 자기 마이그레이션을 고르게 하는 파생형), DbSetup(연결·등록), Seeder(기준 정보·샘플, DbInitializer),
                Migrations(SQL Server), Migrations/Sqlite(SQLite), MigrationInfo(빌드의 구조 이름)
   Services/    ProjectService(+ .Schedule: 단계 일정 표·등록 초안, .Plan: 저장 전 미리보기·재계획, .Links: 과제 간 단계 연결, .Collab: 새 소식·관심 과제·댓글 수정, .Trash: 휴지통 목록·복원·영구 삭제, .Baselines: 기준선 차수 이력, .Progress: 빠른 갱신, .Risk: 조기 경보 조회, .Analytics: 사유 분류·진척 값 기록, .Works: 작업 여러 개 추가, .Import: Excel 가져오기, .Paste: 등록 화면 단계·작업 CSV 붙여넣기·샘플), Trash(TrashService·TrashWorker 자동 정리), Dashboard, Insights(리드타임·기간 보고·변경 이력·내 할 일), Analytics(추세·변경 분석·부하·법인 × 기기 — 집계는 Reporting.Analytics), Snapshots(일별 진척 스냅샷 SnapshotWorker), AttachmentService,
@@ -29,10 +29,10 @@ src/GanttScheduler/
                BackupService(DB 백업·파일 묶음·야간 백업), OpsChecks(서버 점검·첫 설정·첨부 대조·관리자 알림 OpsAlerts),
                FileLog(파일 로그·최근 경고), RequestDiagnostics(느린 요청·오류 번호), PdfFonts(PDF 글꼴 탐색),
                Notifications(ActivityLog — 활동 기록과 알림 계산, 저장 훅), Notify(메일 요약 NotifyWorker·SMTP),
-               Board(TV 상황판·데이터 버전), ClosedDates(과제 종료일 채우기), MasterChanges(관리 변경 이력), UserAdminService(사용자 병합·이관·사용 현황)
+               Board(TV 상황판·데이터 버전), Embed(주간 업무 사이트 iframe 용 간트·일정 표·허용 출처 EmbedOptions), ClosedDates(과제 종료일 채우기), MasterChanges(관리 변경 이력), UserAdminService(사용자 병합·이관·사용 현황)
   Pages/       Index(대시보드), My/{Index,Notifications}, Projects/{Index,Edit,Detail,Files,Import}, Insights/{LeadTime,Weekly,Trend,Changes,Load,History},
-               Admin/{Index,Update,Status,Trash}, Board(상황판), Help(도움말), Welcome
-  wwwroot/     css/site.css, js/{app,gantt,dashboard,detail,schedule,plan-preview,collab,notifications,trash,quick,my,edit,stage-draft,project-paste,admin,org,update,status,works-paste,location-picker,import,board,admin-people}.js
+               Admin/{Index,Update,Status,Trash}, Board(상황판), Embed/{Gantt,Schedule}(iframe 임베드), Help(도움말), Welcome
+  wwwroot/     css/site.css, js/{app,gantt,dashboard,detail,schedule,plan-preview,collab,notifications,trash,quick,my,edit,stage-draft,project-paste,admin,org,update,status,works-paste,location-picker,import,board,embed,admin-people}.js
 tests/GanttScheduler.Tests/   규칙 단위 테스트, DB 서비스 테스트, HTTP 통합 테스트
 e2e/run.cjs                   화면 점검(Playwright): 데스크톱·모바일 흐름 + 캡처
 tools/shadow/                 NuGet 없이 빌드하기 위한 가짜 EF·가짜 내보내기 (아래 참고)

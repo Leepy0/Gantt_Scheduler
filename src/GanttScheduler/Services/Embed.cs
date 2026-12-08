@@ -1,0 +1,188 @@
+using GanttScheduler.Data;
+using GanttScheduler.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace GanttScheduler.Services;
+
+// 임베드 화면(/Embed/Gantt·/Embed/Schedule)을 다른 사내 사이트의 iframe 에 넣도록 허용할 출처.
+// 기본은 이 서버 자신만('self') — 출처를 적지 않으면 다른 사이트에 넣을 수 없다. 다른 화면은 이 설정과 관계없다
+public sealed class EmbedOptions
+{
+    public IReadOnlyList<string> FrameAncestors { get; init; } = Array.Empty<string>();
+
+    // CSP frame-ancestors 값. 출처는 "https://weekly.example.local" 처럼 scheme://host[:port], 또는 "*"(모두 허용)
+    public string Csp => "frame-ancestors " + string.Join(' ', FrameAncestors.Prepend("'self'"));
+
+    public static EmbedOptions From(IConfiguration cfg)
+    {
+        // 목록은 JSON 배열로도, 환경 변수 한 줄(쉼표·공백 구분)로도 받는다(Access:AllowedNetworks 와 같은 방식)
+        var raw = cfg.GetSection("Embed:FrameAncestors");
+        var items = raw.GetChildren().Select(c => c.Value ?? "").Append(raw.Value ?? "")
+            .SelectMany(v => v.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var o in items)
+            if (!IsOrigin(o))
+                throw new InvalidOperationException($"Embed:FrameAncestors 의 '{o}' 는 출처 형식이 아닙니다. 예: https://weekly.example.local, http://10.0.0.5:8080, *");
+        return new EmbedOptions { FrameAncestors = items };
+    }
+
+    // 헤더에 그대로 들어가므로 출처 모양만 받는다(따옴표·세미콜론으로 다른 지시문을 끼워 넣지 못하게)
+    public static bool IsOrigin(string s)
+    {
+        if (s == "*") return true;
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var u)) return false;
+        if (u.Scheme is not ("http" or "https")) return false;
+        // 경로·쿼리 없이 출처만 (끝의 / 하나는 봐준다)
+        return u.PathAndQuery == "/" && !s.TrimEnd('/').EndsWith('?') && u.UserInfo.Length == 0 && !s.Contains('#');
+    }
+}
+
+// 임베드 화면에 보내는 값
+public record EmbedStageCol(int Id, string Name, DateOnly? Target, DateOnly? Completed, Rules.Tone Tone);
+
+public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 칸 번호(0부터)와 칸 수
+
+public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, bool Changed, string Tip);
+
+// Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
+public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
+
+public record EmbedChangeDay(DateOnly Date, List<string> Lines);
+
+public record EmbedSchedule(int ProjectId, string Title, string Stamp, string AsOf, List<EmbedStageCol> Stages);
+
+public record EmbedGantt(int ProjectId, string Title, string Stamp, string AsOf, DateOnly WeekFrom, DateOnly WeekTo,
+    List<EmbedDay> Days, List<EmbedRow> Rows, List<EmbedChangeDay> Changes, int MoreChanges);
+
+// 주간 업무 사이트에 iframe 으로 넣는 읽기 전용 화면(과제 하나). 계산은 상세와 같은 Views·Rules 를 쓰고, 여기서는 칸 위치만 정한다
+public class EmbedService
+{
+    public const int ChangesMax = 40;       // '이번 주 변경' 최대 줄 수 — 연쇄 이동처럼 한 번에 수십 건이 생겨도 화면이 길어지지 않게
+
+    private readonly ProjectService _projects;
+    private readonly AppDb _db;
+    private readonly IClock _clock;
+    private readonly BoardService _board;
+
+    public EmbedService(ProjectService projects, AppDb db, IClock clock, BoardService board)
+    {
+        _projects = projects;
+        _db = db;
+        _clock = clock;
+        _board = board;
+    }
+
+    // 상황판과 같은 데이터 버전 — 과제 그래프가 저장될 때만 바뀌므로 1분 확인이 가볍다
+    public string Stamp() => _board.Stamp();
+
+    private string AsOf() => KoreaClock.ToKst(_clock.UtcNow).ToString("MM-dd HH:mm");
+
+    private async Task<(Project Project, ProjectView View, WorkCalendar Calendar)?> LoadAsync(int id)
+    {
+        var p = (await _projects.AllAsync(q => q.Where(x => x.Id == id))).FirstOrDefault();
+        if (p == null) return null;
+        var cal = await _projects.CalendarAsync();
+        var view = Views.Project(p, _clock.Today, await _projects.LocationsAsync(), detail: false, withWorks: true, calendar: cal);
+        return (p, view, cal);
+    }
+
+    public async Task<EmbedSchedule?> ScheduleAsync(int id)
+    {
+        var stamp = Stamp();
+        var loaded = await LoadAsync(id);
+        if (loaded == null) return null;
+        var v = loaded.Value.View;
+        var cols = v.Stages.Select(s => new EmbedStageCol(s.Id, s.Name, s.TargetDate, s.CompletedDate, ToneOf(s))).ToList();
+        return new EmbedSchedule(v.Id, v.Title, stamp, AsOf(), cols);
+    }
+
+    public async Task<EmbedGantt?> GanttAsync(int id)
+    {
+        var stamp = Stamp();
+        var loaded = await LoadAsync(id);
+        if (loaded == null) return null;
+        var (_, v, cal) = loaded.Value;
+        var today = _clock.Today;
+        var (weekFrom, weekTo) = Reporting.WeekOf(today);
+
+        // 이번 주(월~일, 한국 날짜) 활동
+        var fromUtc = KoreaClock.StartOfDayUtc(weekFrom);
+        var acts = await _db.LiveActivities.AsNoTracking()
+            .Where(a => a.ProjectId == id && a.At >= fromUtc)
+            .OrderBy(a => a.At).ThenBy(a => a.Id)
+            .Select(a => new { a.Type, a.Text, a.OldValue, a.NewValue, a.StageId, a.WorkItemId, a.At })
+            .ToListAsync();
+        var changedWorks = acts.Where(a => a.WorkItemId != null && ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) != null)
+            .Select(a => a.WorkItemId!.Value).ToHashSet();
+        var changedStages = acts.Where(a => a.WorkItemId == null && a.StageId != null && ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) != null)
+            .Select(a => a.StageId!.Value).ToHashSet();
+
+        // 줄: 단계마다 머리 줄 하나, 그 아래 작업. 작업이 없는 단계는 머리 줄에 단계 막대를 그린다
+        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, bool Changed, string Tip)>();
+        foreach (var s in v.Stages)
+        {
+            var tone = ToneOf(s);
+            if (s.Works.Count == 0)
+            {
+                var parts = new List<Rules.BarPart>();
+                if (s.TargetDate != null)
+                {
+                    var from = s.PlanFrom ?? s.TargetDate.Value;
+                    parts = Rules.Bar(from, s.TargetDate.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
+                }
+                bars.Add((s.Name, true, tone, parts, changedStages.Contains(s.Id), StageTip(s)));
+                continue;
+            }
+            bars.Add((s.Name, true, tone, new(), changedStages.Contains(s.Id), StageTip(s)));
+            foreach (var w in s.Works)
+            {
+                var doneOn = w.ActualEnd ?? w.ClosedOn;
+                var parts = Rules.Bar(w.PlanStart, w.PlanEnd, doneOn, w.ActualStart != null, today);
+                bars.Add((w.Title, false, parts.Any(x => x.Tone == Rules.Tone.Late) ? Rules.Tone.Late : parts[0].Tone,
+                    parts, changedWorks.Contains(w.Id), WorkTip(w)));
+            }
+        }
+
+        // 기간: 막대 전체와 이번 주를 덮고, 월요일에 시작해 일요일에 끝나게(주 경계 선·날짜 글자가 월요일에 맞게)
+        var dates = bars.SelectMany(b => b.Parts).SelectMany(x => new[] { x.From, x.To }).Append(weekFrom).Append(weekTo).ToList();
+        var start = Reporting.WeekOf(dates.Min()).From;
+        var end = Reporting.WeekOf(dates.Max()).To;
+        var days = new List<EmbedDay>();
+        for (var d = start; d <= end; d = d.AddDays(1))
+            days.Add(new EmbedDay(d, !cal.IsWorkingDay(d), d.DayOfWeek == DayOfWeek.Monday, d == today, System.Globalization.ISOWeek.GetWeekOfYear(d.ToDateTime(TimeOnly.MinValue))));
+
+        var rows = bars.Select(b => new EmbedRow(b.Name, b.IsStage, b.Tone,
+            b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
+            b.Changed, b.Tip)).ToList();
+
+        // 이번 주 변경: 날짜별(최근 날 먼저), 같은 날 같은 문구는 한 번
+        var lines = acts
+            .Select(a => (Day: KoreaClock.KstDate(DateTime.SpecifyKind(a.At, DateTimeKind.Utc)), Text: ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue)))
+            .Where(x => x.Text != null)
+            .Distinct()
+            .ToList();
+        var more = Math.Max(0, lines.Count - ChangesMax);
+        var changes = lines.TakeLast(ChangesMax)
+            .GroupBy(x => x.Day)
+            .OrderByDescending(g => g.Key)
+            .Select(g => new EmbedChangeDay(g.Key, g.Select(x => x.Text!).ToList()))
+            .ToList();
+
+        return new EmbedGantt(v.Id, v.Title, stamp, AsOf(), weekFrom, weekTo, days, rows, changes, more);
+    }
+
+    public static Rules.Tone ToneOf(StageView s) => Rules.ToneOf(Enum.TryParse<StageStatus>(s.Status, true, out var st) ? st : StageStatus.Planned);
+
+    private static string M(DateOnly? d) => d?.ToString("MM/dd") ?? "–";
+
+    private static string StageTip(StageView s) =>
+        $"{s.Name} · 목표 {M(s.TargetDate)}" + (s.CompletedDate != null ? $" · 완료 {M(s.CompletedDate)}" : "") + (s.LateDays > 0 ? $" · 지연 {s.LateDays}일" : "");
+
+    private static string WorkTip(WorkView w) =>
+        $"{w.Title} · 목표 {M(w.PlanStart)}~{M(w.PlanEnd)}"
+        + (w.ActualStart != null ? $" · 착수 {M(w.ActualStart)}" : "")
+        + (w.ActualEnd != null ? $" · 완료 {M(w.ActualEnd)}" : w.ClosedOn != null ? $" · 완료(단계) {M(w.ClosedOn)}" : "")
+        + (w.Owner != null ? $" · {w.Owner}" : "")
+        + (w.LateDays > 0 ? $" · 지연 {w.LateDays}일" : "");
+}

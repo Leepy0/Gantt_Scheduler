@@ -122,7 +122,12 @@ public static class SecurityHeaders
         {
             var h = ctx.Response.Headers;
             h.TryAdd("X-Content-Type-Options", "nosniff");
-            h.TryAdd("X-Frame-Options", "SAMEORIGIN");
+            // 임베드 화면(/Embed)만 설정한 사이트(Embed:FrameAncestors)의 iframe 에 들어갈 수 있다. X-Frame-Options 는 출처 목록을 못 적으므로
+            // 그 화면에는 붙이지 않고 CSP frame-ancestors 로만 정한다(둘 다 있으면 오래된 브라우저가 SAMEORIGIN 으로 막는다)
+            if (ctx.Request.Path.StartsWithSegments("/Embed"))
+                h.TryAdd("Content-Security-Policy", ctx.RequestServices.GetRequiredService<EmbedOptions>().Csp);
+            else
+                h.TryAdd("X-Frame-Options", "SAMEORIGIN");
             h.TryAdd("Referrer-Policy", "same-origin");
             return Task.CompletedTask;
         });

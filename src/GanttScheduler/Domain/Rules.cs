@@ -1184,4 +1184,35 @@ public static class Rules
 
     // 비율(%) — 분모가 0 이면 0
     public static int Percent(int part, int whole) => whole <= 0 ? 0 : (int)Math.Round(part * 100.0 / whole, MidpointRounding.AwayFromZero);
+
+    // ── 임베드 화면(주간 업무 사이트에 넣는 간트·일정 표)의 상태 색 ──────────────
+    // 색 구분은 네 가지뿐이다: 완료(초록)·진행 중(노랑)·지연(빨강)·예정(무색). 단계는 상태 그대로, 작업은 실적으로 본다
+    public enum Tone { Planned, Current, Done, Late }
+
+    public static Tone ToneOf(StageStatus s) => s switch
+    {
+        StageStatus.Done => Tone.Done,
+        StageStatus.Late => Tone.Late,
+        StageStatus.Current => Tone.Current,
+        _ => Tone.Planned,
+    };
+
+    // 임베드 간트 막대 한 조각 (From~To 포함)
+    public record BarPart(DateOnly From, DateOnly To, Tone Tone);
+
+    // 막대를 '원래 목표 종료일까지'와 '그 뒤 늘어난 지연분'으로 나눈다. 목표까지는 진행 상태 색(완료 초록·진행 노랑·시작 전 무색),
+    // 목표를 넘긴 부분은 빨강 — 늦게 끝난 것은 실제 끝난 날까지, 아직 안 끝났으면 오늘까지(IsLate 와 같이 목표일 다음 날부터 지연).
+    // doneOn: 끝난 날(작업 실적 종료·단계 완료일, 완료로 함께 닫힌 작업은 단계 완료일), started: 시작했는지(시작 전이면 무색)
+    public static List<BarPart> Bar(DateOnly planStart, DateOnly planEnd, DateOnly? doneOn, bool started, DateOnly today)
+    {
+        if (planEnd < planStart) planEnd = planStart;
+        var tone = doneOn != null ? Tone.Done : started ? Tone.Current : Tone.Planned;
+        var end = doneOn ?? (planEnd < today ? today : planEnd);
+        if (end <= planEnd)
+        {
+            // 일찍 끝났으면 끝난 날까지만 칠한다 (시작 전에 끝났다고 적힌 어긋난 기록은 하루짜리로)
+            return new() { new BarPart(planStart, end < planStart ? planStart : end, tone) };
+        }
+        return new() { new BarPart(planStart, planEnd, tone), new BarPart(planEnd.AddDays(1), end, Tone.Late) };
+    }
 }
