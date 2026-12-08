@@ -41,7 +41,7 @@ public partial class ProjectService
             .Select(p => new { p.Id, p.DeletedById }).ToListAsync())
             .Select(p => (p.Id, p.DeletedById)).ToList();
 
-    // 휴지통에서 되살린다. 지운 권한이 있는 사람(담당자·등록자·관리자)만. 단계·작업·첨부·활동·과제 간 연결은 그대로 남아 있었으므로 표시만 지운다
+    // 휴지통에서 되살린다. 지운 권한이 있는 사람(관리자)만. 단계·작업·첨부·활동·과제 간 연결은 그대로 남아 있었으므로 표시만 지운다
     // version 은 화면이 본 과제 Version (없으면 확인하지 않는다)
     public async Task RestoreAsync(int id, int? version = null)
     {

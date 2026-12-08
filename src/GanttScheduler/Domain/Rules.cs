@@ -738,8 +738,10 @@ public static class Rules
 
     // ── 삭제 권한 ───────────────────────────────────────────────────────
     // 서비스의 검사와 화면의 단추 표시가 같은 판정을 쓰도록 둔다 (권한 없는 사람에게 누르면 거절당할 단추를 보이지 않게)
-    public static bool CanDeleteProject(Project p, int? userId, bool isAdmin) =>
-        isAdmin || (userId != null && (p.OwnerId == userId || p.CreatedById == userId));
+    // 과제 삭제(휴지통)는 관리자만. 담당자·등록자가 진행하지 않을 과제는 '중단' 상태로 바꾼다 —
+    // 중단은 기록(목록·보고·이력)에 남아 왜 접었는지 추적되지만, 삭제는 모든 화면에서 빠지기 때문이다.
+    // 과제·사용자 인자는 판정을 다시 넓힐 때를 위해 남겨 둔다
+    public static bool CanDeleteProject(Project p, int? userId, bool isAdmin) => isAdmin;
 
     public static bool CanDeleteAttachment(Attachment a, int? projectOwnerId, int? userId, bool isAdmin) =>
         isAdmin || (userId != null && (a.UploadedById == userId || projectOwnerId == userId));

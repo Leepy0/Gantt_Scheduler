@@ -248,15 +248,19 @@ public class AccessTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public async Task 과제_삭제는_담당자_등록자_관리자만_할_수_있다()
+    public async Task 과제_삭제는_관리자만_할_수_있다()
     {
         var id = await NewProjectAsync("테스트 삭제 권한", owner: "삭제담당");
         using (var s = _db.NewScope("지나가는사람"))
             await Assert.ThrowsAsync<RuleException>(() => s.Projects.DeleteAsync(id));
         Assert.NotNull(await ViewAsync(id));
 
-        // 담당자는 지울 수 있다
+        // 담당자도 지울 수 없다 — 진행하지 않을 과제는 중단으로 바꾼다
         using (var s = _db.NewScope("삭제담당"))
+            await Assert.ThrowsAsync<RuleException>(() => s.Projects.DeleteAsync(id));
+        Assert.NotNull(await ViewAsync(id));
+
+        using (var s = _db.NewScope("관리자", admin: true))
             await s.Projects.DeleteAsync(id);
         using (var s = _db.NewScope())
             Assert.Null(await s.Projects.ViewAsync(id));

@@ -12,7 +12,7 @@ namespace GanttScheduler.Tests;
 // 휴지통 화면·과제 삭제 핸들러·자동 정리, 기준선 비교 차수(?compare=n)
 public partial class HttpTests
 {
-    // 통합테스터가 등록한 '물류' 과제 (등록자라 지울 수 있다)
+    // 통합테스터가 등록한 '물류' 과제 (지우려면 관리자여야 한다 — AsAdmin)
     private async Task<int> OwnProjectAsync(string title)
     {
         using var s = _factory.Db.NewScope("통합테스터");
@@ -23,6 +23,15 @@ public partial class HttpTests
 
     // 이 앱이 시작할 때 읽은 첨부 폴더 (환경 변수는 다른 팩토리가 바꿀 수 있어 앱 설정에서 읽는다)
     private string UploadRoot() => _factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Storage:Path"]!;
+
+    // 통합테스터를 잠시 관리자로 (과제 삭제는 관리자만). 끝나면 되돌린다
+    private IDisposable AsAdmin()
+    {
+        using (_factory.Db.NewScope("통합테스터", admin: true)) { }
+        return new AdminUndo(() => { using (_factory.Db.NewScope("통합테스터", admin: false)) { } });
+    }
+
+    private sealed class AdminUndo(Action undo) : IDisposable { public void Dispose() => undo(); }
 
     private static HttpRequestMessage TrashJson(string token, string handler, object body)
     {
@@ -43,6 +52,12 @@ public partial class HttpTests
         var fileId = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project").GetProperty("attachments")[0].GetProperty("id").GetInt32();
         var version = (await (await client.GetAsync($"/Projects/Detail?handler=Data&id={id}")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project").GetProperty("version").GetInt32();
 
+        // 등록자라도 관리자가 아니면 지울 수 없다(중단만). 휴지통 화면도 관리자만
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(Json(token, "Delete", new { id, reason = "중복", version }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Admin/Trash")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(TrashJson(token, "Restore", new { id }))).StatusCode);
+        using var admin = AsAdmin();
+
         // 옛 버전으로 지우면 409, 맞는 버전이면 휴지통으로
         Assert.Equal(HttpStatusCode.Conflict, (await client.SendAsync(Json(token, "Delete", new { id, reason = "중복", version = version - 1 }))).StatusCode);
         var del = await client.SendAsync(Json(token, "Delete", new { id, reason = "중복", version }));
@@ -61,11 +76,6 @@ public partial class HttpTests
         var folder = Path.Combine(UploadRoot(), id.ToString());
         Assert.True(Directory.Exists(folder));
 
-        // 휴지통 화면은 관리자만
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Admin/Trash")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(TrashJson(token, "Restore", new { id }))).StatusCode);
-        using (_factory.Db.NewScope("통합테스터", admin: true)) { }
-        try
         {
             var html = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Admin/Trash"));
             Assert.Contains("HTTP 휴지통 과제", html);
@@ -101,10 +111,6 @@ public partial class HttpTests
             Assert.False(await s.Db.Projects.AnyAsync(p => p.Id == id));
             Assert.Equal("통합테스터", (await s.Db.DeletedProjectLogs.SingleAsync(l => l.ProjectId == id)).PurgedBy);
         }
-        finally
-        {
-            using (_factory.Db.NewScope("통합테스터", admin: false)) { }
-        }
     }
 
     [Fact]
@@ -115,8 +121,11 @@ public partial class HttpTests
         var freshId = await OwnProjectAsync("HTTP 자동 정리 최근");
         var (_, token) = await DetailAsync(client, oldId);
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Upload(token, oldId, "정리.txt", new byte[] { 1, 2 }))).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Json(token, "Delete", new { id = oldId }))).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Json(token, "Delete", new { id = freshId }))).StatusCode);
+        using (AsAdmin())
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Json(token, "Delete", new { id = oldId }))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Json(token, "Delete", new { id = freshId }))).StatusCode);
+        }
         using (var s = _factory.Db.NewScope())
         {
             var row = await s.Db.Projects.SingleAsync(p => p.Id == oldId);
