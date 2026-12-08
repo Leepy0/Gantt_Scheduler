@@ -45,6 +45,8 @@ public partial class HttpTests
         Assert.Contains("이번 주 변경", html);
         Assert.Contains(": 종료 12/10 → 12/12", html);
         Assert.Contains("eg-bar", html);
+        // 날짜 줄의 월요일 글자에 ISO 주차
+        Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);
         Assert.Contains("changed", html);
         Assert.Contains($"href=\"/Projects/Detail?id={projectId}\" target=\"_blank\"", html);
         // 메뉴·사용자 이름이 없는 화면

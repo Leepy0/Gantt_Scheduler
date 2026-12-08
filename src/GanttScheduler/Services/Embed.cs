@@ -45,7 +45,8 @@ public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 �
 
 public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, bool Changed, string Tip);
 
-public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today);
+// Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
+public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
 
 public record EmbedChangeDay(DateOnly Date, List<string> Lines);
 
@@ -149,7 +150,7 @@ public class EmbedService
         var end = Reporting.WeekOf(dates.Max()).To;
         var days = new List<EmbedDay>();
         for (var d = start; d <= end; d = d.AddDays(1))
-            days.Add(new EmbedDay(d, !cal.IsWorkingDay(d), d.DayOfWeek == DayOfWeek.Monday, d == today));
+            days.Add(new EmbedDay(d, !cal.IsWorkingDay(d), d.DayOfWeek == DayOfWeek.Monday, d == today, System.Globalization.ISOWeek.GetWeekOfYear(d.ToDateTime(TimeOnly.MinValue))));
 
         var rows = bars.Select(b => new EmbedRow(b.Name, b.IsStage, b.Tone,
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
