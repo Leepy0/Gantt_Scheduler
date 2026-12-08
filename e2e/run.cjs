@@ -2165,29 +2165,6 @@ function patchPanes(anyPage) {
         await shot(page, 'd61-paste-project');
     });
 
-    await step('과제 등록 — 템플릿 묶음·비슷한 과제에서 채우기', async () => {
-        await page.goto(BASE + '/Projects/Edit');
-        await page.locator('.choice', { hasText: '물류 자동화' }).click();
-        await page.locator('#cascade select[data-level="1"]').selectOption({ label: '한국' });
-        await page.waitForSelector('#tree-status [data-tree-ok]');
-        const setValue = await page.$eval('#tree-template', (sel) => [...sel.options].find((o) => o.textContent.includes('AGV 증설')).value);
-        await page.selectOption('#tree-template', setValue);
-        await page.click('#tree-fill');
-        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('AGV 증설'));
-        assert((await page.locator('#tree-body tr.tree-stage').count()) === 6, '묶음의 단계 6개가 아님');
-        await page.click('#tree-similar');
-        await page.waitForSelector(SHEET + ' [data-source]');
-        await page.fill(SHEET + ' input[name=q]', '본사 A제품 3라인');
-        await page.waitForFunction(() => [...document.querySelectorAll('dialog[open] [data-source]')].every((b) => b.innerText.includes('본사 A제품 3라인')));
-        await shot(page, 'd62-edit-similar', false);
-        await page.locator(SHEET + ' [data-source]').first().click();
-        const ask = page.locator('dialog[open] [data-yes]');
-        if (await ask.count()) await ask.click();
-        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('가져옴'));
-        await page.waitForSelector('#tree-status [data-tree-ok]');
-        assert((await page.locator('#tree-body tr.tree-work').count()) > 0, '비슷한 과제의 작업을 가져오지 못함');
-    });
-
     await step('단계 시트 — 목표일을 작업 일정에 맞춤(자동): 작업의 가장 늦은 종료일이 목표일, 간트 줄에 작업 기준 표시', async () => {
         // 앞 단계(검토)에는 샘플 CSV 의 작업 두 줄이 있다
         await stageRow(page, '검토').click();
@@ -2231,6 +2208,29 @@ function patchPanes(anyPage) {
         await page.click('.tabs [data-tab=activity]');
         await shot(page, 'd63-comment-image', false);
         await page.click('.tabs [data-tab=schedule]');
+    });
+
+    await step('과제 등록 — 템플릿 묶음·비슷한 과제에서 채우기', async () => {
+        await page.goto(BASE + '/Projects/Edit');
+        await page.locator('.choice', { hasText: '물류 자동화' }).click();
+        await page.locator('#cascade select[data-level="1"]').selectOption({ label: '한국' });
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        const setValue = await page.$eval('#tree-template', (sel) => [...sel.options].find((o) => o.textContent.includes('AGV 증설')).value);
+        await page.selectOption('#tree-template', setValue);
+        await page.click('#tree-fill');
+        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('AGV 증설'));
+        assert((await page.locator('#tree-body tr.tree-stage').count()) === 6, '묶음의 단계 6개가 아님');
+        await page.click('#tree-similar');
+        await page.waitForSelector(SHEET + ' [data-source]');
+        await page.fill(SHEET + ' input[name=q]', '본사 A제품 3라인');
+        await page.waitForFunction(() => [...document.querySelectorAll('dialog[open] [data-source]')].every((b) => b.innerText.includes('본사 A제품 3라인')));
+        await shot(page, 'd62-edit-similar', false);
+        await page.locator(SHEET + ' [data-source]').first().click();
+        const ask = page.locator('dialog[open] [data-yes]');
+        if (await ask.count()) await ask.click();
+        await page.waitForFunction(() => document.getElementById('tree-status').innerText.includes('가져옴'));
+        await page.waitForSelector('#tree-status [data-tree-ok]');
+        assert((await page.locator('#tree-body tr.tree-work').count()) > 0, '비슷한 과제의 작업을 가져오지 못함');
     });
 
     await step('관리 — CSV 붙여넣기: 미리보기(추가·이미 있음·문제) 뒤 문제가 없을 때만 한 번에 추가', async () => {
