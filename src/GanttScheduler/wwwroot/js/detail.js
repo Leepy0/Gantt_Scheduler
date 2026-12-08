@@ -170,6 +170,8 @@
             // 인쇄는 데스크톱에서 쓴다 — 모바일에서는 단추 줄만 늘리므로 숨긴다
             '<button type="button" class="btn small hide-sm" data-print>' + icon('print') + '인쇄</button>' +
             (P.state === 'done' ? '' : '<button type="button" class="btn small" id="btn-state">' + icon('flag') + '상태 변경</button>') +
+            // 삭제는 '정보' 탭 맨 아래에만 있으면 찾기 어려워 머리 단추 줄에도 둔다 — 같은 시트(휴지통으로 보내기)를 연다
+            (P.canDelete ? '<button type="button" class="btn small danger" id="btn-delete-top">' + icon('trash') + '삭제</button>' : '') +
             '</div></div>' +
             '<div class="summary-meta">' +
             meta('위치', P.corporation + (P.locationPath ? ' · ' + P.locationPath : '')) +
@@ -2212,7 +2214,7 @@
         else if (e.target.closest('#btn-state')) openStateSheet();
         else if (e.target.closest('#btn-clone')) openCloneSheet();
         else if (e.target.closest('#btn-baseline')) setBaseline();
-        else if (e.target.closest('#btn-delete')) deleteProject();
+        else if (e.target.closest('#btn-delete, #btn-delete-top')) deleteProject();
     });
 
     // 기준선 비교 차수 고르기 → 그 차수 기준으로 다시 받아 그린다(간트 기준선 막대·'+n일'이 함께 바뀐다)
@@ -2428,6 +2430,10 @@
         if (target) openWorkSheet(target);
     } else if (actHash) {
         goToActivity(+actHash[1]);
+    } else if (window.location.hash === '#delete') {
+        // 수정 화면의 '삭제'에서 왔다 — 주소에서 지워 새로 고칠 때 시트가 다시 뜨지 않게 한다
+        history.replaceState(history.state, '', window.location.pathname + window.location.search);
+        if (P.canDelete) deleteProject();
     } else if (TABS.indexOf(window.location.hash.slice(1)) > 0) {
         selectTab(window.location.hash.slice(1));
     }

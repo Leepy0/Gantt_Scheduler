@@ -131,6 +131,12 @@
     }
 
     <div class="form-actions">
+        @if (Model.CanDelete)
+        {
+            @* 삭제 시트(사유·버전 확인)는 상세 화면에 한 벌만 둔다 — #delete 로 상세를 열면 바로 그 시트가 뜬다 *@
+            <a class="btn danger" id="edit-delete" href="@(Url.Page("/Projects/Detail", new { id = Model.Id }) + "#delete")"><svg class="ic"><use href="#i-trash" /></svg>삭제</a>
+            <span class="spacer"></span>
+        }
         <a class="btn" href="@(Model.IsNew ? Url.Page("/Projects/Index") : Url.Page("/Projects/Detail", new { id = Model.Id }))">취소</a>
         <button type="submit" class="btn primary">@(Model.IsNew ? "등록" : "저장")</button>
     </div>

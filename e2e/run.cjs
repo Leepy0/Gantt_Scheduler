@@ -2359,9 +2359,12 @@ function patchPanes(anyPage) {
         other.setDefaultTimeout(10000);
         await other.goto(page.url());
         await other.waitForSelector('#summary .summary-meta');
-        await page.click('.tabs [data-tab=info]');
-        await page.click('#btn-delete');
+        // 수정 화면의 '삭제' → 상세가 #delete 로 열리며 같은 시트가 뜬다 (머리 단추 줄 #btn-delete-top 도 같은 시트, 모바일은 정보 탭 #btn-delete)
+        await page.waitForSelector('#btn-delete-top');
+        await page.goto(page.url().replace(/#.*$/, '').replace('/Projects/Detail', '/Projects/Edit'));
+        await page.click('#edit-delete');
         await page.waitForSelector(SHEET + ' textarea[name=reason]');
+        if (/#delete/.test(page.url())) throw new Error('#delete 가 주소에 남음');
         await page.fill(SHEET + ' textarea[name=reason]', '중복 등록');
         await shot(page, 'd48-delete-sheet', false);
         await page.locator(SHEET + ' button[type=submit]').click();

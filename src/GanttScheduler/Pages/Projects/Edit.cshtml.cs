@@ -82,6 +82,7 @@ public class EditModel : PageModel
             // 기본 정보·내역만 추적 없이 읽는다 (단계·작업·활동은 이 화면에 필요 없다)
             var p = await _projects.LoadInfoAsync(Id.Value);
             if (p == null) return NotFound();
+            CanDelete = Rules.CanDeleteProject(p, _me.User?.Id, _me.IsAdmin);
             Form = new FormModel
             {
                 Title = p.Title,
@@ -105,6 +106,8 @@ public class EditModel : PageModel
     // 등록할 위치가 없다(사용 중인 법인이 하나도 없음) — 화면 맨 위에 첫 설정 안내를 띄운다
     public bool NeedsSetup { get; private set; }
     public bool IsAdmin => _me.IsAdmin;
+    // 수정 화면에서도 삭제를 찾을 수 있게 — 지울 수 있는 사람(담당자·등록자·관리자)에게만 단추를 보인다
+    public bool CanDelete { get; private set; }
 
     public async Task<IActionResult> OnPostAsync()
     {

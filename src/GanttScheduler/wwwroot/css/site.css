@@ -598,6 +598,7 @@ dialog.sheet::backdrop { background: rgba(16, 24, 40, .45); }
     .summary-actions { margin-left: 0; width: 100%; }
     .summary-actions .btn { flex: 1; }
     .form-actions .btn { flex: 1; }
+    .form-actions .spacer { display: none; }
     .seg > * { min-height: 44px; }
     .seg.small > * { min-height: 40px; }
     .btn.small { min-height: 40px; }
