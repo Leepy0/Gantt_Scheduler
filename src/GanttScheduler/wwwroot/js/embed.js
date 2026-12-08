@@ -45,6 +45,7 @@
             .then(function (j) {
                 if (!j) return null;
                 if (j.build && j.build !== document.documentElement.getAttribute('data-build')) { location.reload(); return null; }
+                postHeight(true);   // 늦게 붙은 넣은 쪽 스크립트도 30초 안에는 높이를 받는다
                 if (j.stamp === root().getAttribute('data-stamp')) return null;
                 return fetch(location.href, { headers: { 'X-Background': '1' }, cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; });
             })
@@ -56,10 +57,10 @@
     // 넣은 사이트가 iframe 높이를 내용에 맞출 수 있게 높이를 알린다(받지 않으면 아무 일도 없다).
     // 값은 높이 숫자뿐이라 어느 출처에 보내도 새는 정보가 없다 — 넣는 사이트 주소를 이 서버가 몰라도 되게 '*' 로 보낸다
     var lastHeight = 0;
-    function postHeight() {
+    function postHeight(force) {
         if (window.parent === window) return;
         var h = Math.ceil(document.documentElement.scrollHeight);
-        if (h === lastHeight) return;
+        if (h === lastHeight && force !== true) return;
         lastHeight = h;
         window.parent.postMessage({ type: 'gantt-scheduler-embed', height: h, path: location.pathname }, '*');
     }
@@ -67,6 +68,10 @@
     scrollToToday();
     postHeight();
     window.addEventListener('resize', postHeight);
+    // 글꼴·가로 스크롤 막대처럼 늦게 정해지는 높이도 따라가게 내용 크기를 지켜본다
+    if (window.ResizeObserver) new ResizeObserver(function () { postHeight(); }).observe(document.body);
+    // 넣은 쪽 스크립트가 iframe 보다 늦게 읽혀 첫 알림을 놓쳤을 수 있다 — 잠시 뒤 같은 높이를 한 번 더 알린다
+    setTimeout(function () { postHeight(true); }, 1500);
     setInterval(check, POLL_MS);
     // 다른 탭에 있다 돌아오면 바로 한 번 확인
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
