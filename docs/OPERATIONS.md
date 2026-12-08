@@ -110,3 +110,30 @@ sqlcmd -S <서버> -E -Q "ALTER DATABASE [GanttScheduler] SET SINGLE_USER WITH R
 - **느린 요청**: `Logs:SlowRequestMs`(기본 1000)ms 를 넘긴 요청은 경고로 남는다("느린 요청 1520ms: GET /Projects …"). 어떤 화면을 먼저 빠르게 할지 실제 기록으로 정한다.
 - **사용자 PC 에서 느릴 때**: 브라우저 개발자 도구(F12) → 네트워크 → 요청 → Timing 의 Server Timing `total` 이 서버에서 걸린 시간이다. 이 값은 작은데 전체가 길면 네트워크(해외 법인 WAN 등) 쪽이다. 응답은 압축(br·gzip)해서 보낸다 — 응답 머리글 `Content-Encoding` 으로 확인한다.
 - **업데이트가 실패하면**: 업데이트 화면의 **진단 정보**(교체 기록 `apply.log` 끝 60줄, 시작 오류 `startup-error.log`, 상태 요약)를 보거나 내려받아 전달한다.
+
+## 8. 주간 업무 사이트에 넣기(임베드)
+
+과제 하나의 간트·일정 표를 다른 사내 사이트(주간 업무 등)의 iframe 에 넣을 수 있다. 읽기 전용이고 이름 등록 없이 열린다(허용 대역 `Access:AllowedNetworks` 는 그대로 적용).
+
+- 주소(과제 번호는 과제 상세 주소의 `id`):
+  - 간트 + 이번 주 변경: `http://<서버>:<포트>/Embed/Gantt?project=<번호>`
+  - 전체 일정 표: `http://<서버>:<포트>/Embed/Schedule?project=<번호>`
+- 넣을 사이트의 출처를 `appsettings.json` 에 적고 서비스를 다시 시작한다. 적지 않으면 다른 사이트의 iframe 에서는 브라우저가 막는다.
+  ```json
+  "Embed": { "FrameAncestors": [ "http://weekly.사내도메인", "http://10.0.0.5:8080" ] }
+  ```
+  출처는 `scheme://호스트[:포트]` 만(경로 없이). `*` 는 모든 사이트를 허용한다. 형식이 틀리면 서버가 시작하지 않고 이유를 남긴다.
+- 넣는 쪽 예:
+  ```html
+  <iframe src="http://<서버>:<포트>/Embed/Gantt?project=12" style="width:100%;height:600px;border:0"></iframe>
+  ```
+  높이를 내용에 맞추려면 넣는 쪽 페이지에 아래 스크립트를 둔다(임베드 화면이 높이를 알려 준다).
+  ```html
+  <script>
+  addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'gantt-scheduler-embed') return;
+    document.querySelectorAll('iframe').forEach(function (f) { if (f.contentWindow === e.source) f.style.height = e.data.height + 'px'; });
+  });
+  </script>
+  ```
+- 편집 내용은 30초 안에 반영된다(바뀐 것이 있을 때만 다시 받는다). 이름·막대를 누르면 과제 화면이 새 탭으로 열린다.

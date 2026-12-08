@@ -1,0 +1,73 @@
+// 임베드 화면(/Embed/Gantt·/Embed/Schedule): 다른 사이트의 iframe 안에서 혼자 도는 작은 스크립트.
+// 계산은 하지 않는다 — 30초마다 데이터 버전(?handler=Stamp)만 묻고, 바뀌었을 때만 같은 주소를 다시 받아 #embed 를 바꾼다(상황판과 같은 방식).
+// app.js 를 싣지 않는 것은 사용자 이름·알림 확인처럼 등록된 사용자를 전제로 한 요청을 iframe 에서 보내지 않기 위해서다
+(function () {
+    'use strict';
+    var POLL_MS = 30 * 1000;
+    var busy = false;
+
+    function root() { return document.getElementById('embed'); }
+
+    // 간트를 처음 열면 오늘이 왼쪽 3분의 1쯤 오게 — 긴 과제는 앞부분만 보이면 '지금'을 찾기 어렵다
+    function scrollToToday() {
+        var g = document.querySelector('[data-embed-gantt]');
+        var box = document.querySelector('[data-eg-scroll]');
+        if (!g || !box) return;
+        var i = parseInt(g.getAttribute('data-today'), 10);
+        if (isNaN(i) || i < 0) return;
+        var day = box.scrollWidth / parseInt(getComputedStyle(g).getPropertyValue('--eg-n'), 10);
+        var x = i * day - box.clientWidth / 3;
+        if (x > 0) box.scrollLeft = x;
+    }
+
+    function replace(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var next = doc.getElementById('embed');
+        var cur = root();
+        if (!next || !cur) return;
+        // 보던 가로 위치를 지킨다(보는 중에 화면이 처음으로 튀지 않게)
+        var box = cur.querySelector('[data-eg-scroll]');
+        var left = box ? box.scrollLeft : null;
+        cur.replaceWith(next);
+        var nbox = next.querySelector('[data-eg-scroll]');
+        if (nbox && left != null) nbox.scrollLeft = left; else scrollToToday();
+        postHeight();
+    }
+
+    function check() {
+        var el = root();
+        if (busy || !el || document.hidden) return;
+        var url = el.getAttribute('data-stamp-url');
+        if (!url) return;
+        busy = true;
+        fetch(url, { headers: { 'Accept': 'application/json', 'X-Background': '1' }, cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) {
+                if (!j) return null;
+                if (j.build && j.build !== document.documentElement.getAttribute('data-build')) { location.reload(); return null; }
+                if (j.stamp === root().getAttribute('data-stamp')) return null;
+                return fetch(location.href, { headers: { 'X-Background': '1' }, cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; });
+            })
+            .then(function (html) { if (html) replace(html); })
+            .catch(function () { /* 서버가 잠깐 안 보이면 마지막 화면을 그대로 둔다 */ })
+            .then(function () { busy = false; });
+    }
+
+    // 넣은 사이트가 iframe 높이를 내용에 맞출 수 있게 높이를 알린다(받지 않으면 아무 일도 없다).
+    // 값은 높이 숫자뿐이라 어느 출처에 보내도 새는 정보가 없다 — 넣는 사이트 주소를 이 서버가 몰라도 되게 '*' 로 보낸다
+    var lastHeight = 0;
+    function postHeight() {
+        if (window.parent === window) return;
+        var h = Math.ceil(document.documentElement.scrollHeight);
+        if (h === lastHeight) return;
+        lastHeight = h;
+        window.parent.postMessage({ type: 'gantt-scheduler-embed', height: h, path: location.pathname }, '*');
+    }
+
+    scrollToToday();
+    postHeight();
+    window.addEventListener('resize', postHeight);
+    setInterval(check, POLL_MS);
+    // 다른 탭에 있다 돌아오면 바로 한 번 확인
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+})();

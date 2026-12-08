@@ -39,6 +39,17 @@
     --fs-lg: 20px;
     --fs-xl: 28px;
 
+    /* 임베드 화면(/Embed — 주간 업무 사이트의 iframe)의 상태 색. 사용자가 정한 연한 파스텔: 완료 초록·진행 중 노랑·지연 빨강·예정 무색.
+       이 네 색은 임베드 화면에서만 쓴다(본 화면의 노랑은 여전히 임박·초과 완료 전용) */
+    --tone-done: #DFF2E5;
+    --tone-done-line: #9CCFAD;
+    --tone-current: #FFF6BF;
+    --tone-current-line: #E3CF5F;
+    --tone-late: #FCE1DF;
+    --tone-late-line: #E6A29C;
+    --tone-planned-line: #AEB5C0;
+    --day-off: #ECEEF2;
+
     --tap: 40px;
     --top-h: 56px;
     --bottom-h: 0px;
@@ -1419,3 +1430,65 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
     .stack-table td:first-child { font-weight: 600; }
     .stack-table td[data-label]::before { content: attr(data-label) " "; color: var(--text-3); font-size: var(--fs-xs); }
 }
+
+/* ── 임베드 화면(/Embed/Gantt·/Embed/Schedule) ─────────────────────
+   다른 사이트의 iframe 안에 들어가므로 바탕은 흰색, 여백은 작게, 높이는 내용만큼 */
+.embed-body { background: var(--surface); }
+.embed { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.embed-head { display: flex; align-items: baseline; gap: 8px; }
+.embed-title { font-size: var(--fs-md); font-weight: 600; color: var(--text); text-decoration: none; }
+.embed-title:hover { color: var(--accent); text-decoration: underline; }
+.embed-asof { font-size: var(--fs-xs); color: var(--text-3); }
+.embed-empty { color: var(--text-3); padding: 12px 0; }
+.embed-scroll { overflow-x: auto; }
+.embed-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-xs); color: var(--text-2); }
+.embed-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.embed-legend .sw { display: inline-block; width: 16px; height: 12px; border: 1px solid var(--tone-planned-line); border-radius: 3px; background: var(--surface); }
+.embed-legend .sw-off { background: var(--day-off); border-color: var(--line); }
+.embed-legend .sw-changed { border: 2px solid var(--accent); }
+.t-done { --tone: var(--tone-done); --tone-line: var(--tone-done-line); }
+.t-current { --tone: var(--tone-current); --tone-line: var(--tone-current-line); }
+.t-late { --tone: var(--tone-late); --tone-line: var(--tone-late-line); }
+.t-planned { --tone: var(--surface); --tone-line: var(--tone-planned-line); }
+.embed-legend .sw.t-done, .embed-legend .sw.t-current, .embed-legend .sw.t-late, .embed-legend .sw.t-planned { background: var(--tone); border-color: var(--tone-line); }
+
+/* 전체 일정 표: 열 = 단계, 행 = 계획 일정·완료 일자. 단계 열 전체를 상태 색으로 칠한다 */
+.etable { border-collapse: collapse; font-size: var(--fs-sm); }
+.etable th, .etable td { border: 1px solid var(--line-strong); padding: 4px 12px; text-align: center; white-space: nowrap; }
+.etable thead th { font-weight: 600; }
+.etable thead th a { color: inherit; text-decoration: none; }
+.etable thead th a:hover { text-decoration: underline; }
+.etable tbody th, .etable-corner { background: var(--surface-2); font-weight: 600; color: var(--text-2); }
+.etable .t-done, .etable .t-current, .etable .t-late { background: var(--tone); }
+
+/* 간트: 왼쪽 이름 열 + 가로로 넘기는 날짜 영역. 줄 높이는 두 열이 같은 값(--eg-row)을 쓴다 */
+.eg { --eg-day: 20px; --eg-row: 28px; --eg-head: 24px; display: flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.eg-names { flex: 0 0 auto; width: 180px; max-width: 40%; border-right: 1px solid var(--line-strong); background: var(--surface); }
+.eg-corner { height: var(--eg-head); line-height: var(--eg-head); text-align: center; font-size: var(--fs-xs); color: var(--text-3); border-bottom: 1px solid var(--line-strong); background: var(--surface-2); }
+.eg-name { height: var(--eg-row); line-height: var(--eg-row); padding: 0 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line); font-size: var(--fs-xs); }
+.eg-name a { color: var(--text); text-decoration: none; }
+.eg-name a:hover { color: var(--accent); text-decoration: underline; }
+.eg-name.is-stage { background: var(--surface-2); font-weight: 600; }
+.eg-scroll { flex: 1; overflow-x: auto; }
+.eg-time { position: relative; width: calc(var(--eg-n) * var(--eg-day)); }
+.eg-head { position: relative; height: var(--eg-head); border-bottom: 1px solid var(--line-strong); background: var(--surface-2); }
+.eg-head span { position: absolute; top: 0; line-height: var(--eg-head); padding-left: 4px; font-size: var(--fs-xs); color: var(--text-2); border-left: 1px solid var(--text-3); white-space: nowrap; }
+.eg-body { position: relative; }
+.eg-days { position: absolute; inset: 0; display: flex; }
+.eg-days i { flex: 0 0 var(--eg-day); border-right: 1px solid var(--line); }
+.eg-days i.off { background: var(--day-off); }
+.eg-days i.mon { box-shadow: inset 1px 0 0 var(--text-3); }
+.eg-days i.today { box-shadow: inset 2px 0 0 var(--accent); }
+.eg-row { position: relative; height: var(--eg-row); border-bottom: 1px solid var(--line); }
+.eg-bar { position: absolute; top: 6px; bottom: 6px; background: var(--tone); border: 1px solid var(--tone-line); }
+.eg-bar:not(.first) { border-left: 0; }
+.eg-bar.first { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.eg-bar.last { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.eg-bar.changed { outline: 2px solid var(--accent); outline-offset: 0; }
+.eg-bar:hover { filter: brightness(.96); }
+
+.eg-changes h2 { font-size: var(--fs-sm); font-weight: 600; margin-bottom: 4px; }
+.eg-changes h2 .muted { font-weight: 400; font-size: var(--fs-xs); margin-left: 4px; }
+.eg-changes h3 { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); margin: 8px 0 2px; }
+.eg-changes ul { margin: 0; padding-left: 20px; list-style: disc; }
+.eg-changes li { line-height: 1.6; }

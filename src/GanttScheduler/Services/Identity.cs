@@ -103,9 +103,10 @@ public class UserGateMiddleware
         }
 
         // 상황판(/Board)은 사람 없이 켜 두는 PC 가 보는 읽기 전용 화면이라 이름 등록 없이 연다(GET 만 — 고치는 요청은 없다).
+        // 임베드(/Embed)도 같다 — 다른 사이트의 iframe 안에서 이름 등록 화면이 뜨면 그 사이트에서는 등록할 방법이 마땅치 않다.
         // 허용 대역 검사는 위에서 그대로 거쳤고, 사용자를 만들지 않으므로 첫 관리자 판정·담당자 목록에도 닿지 않는다
         var open = path.StartsWithSegments("/Welcome") || path.StartsWithSegments("/Error")
-            || (path.StartsWithSegments("/Board") && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)));
+            || ((path.StartsWithSegments("/Board") || path.StartsWithSegments("/Embed")) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)));
         if ((!me.IsKnown || me.NeedsConfirm) && !open)
         {
             var wantsJson = ctx.Request.Headers.Accept.ToString().Contains("application/json");

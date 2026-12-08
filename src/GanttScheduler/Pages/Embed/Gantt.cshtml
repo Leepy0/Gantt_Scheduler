@@ -1,0 +1,114 @@
+@page
+@model GanttScheduler.Pages.Embed.GanttModel
+@{
+    Layout = null;
+    var d = Model.Data;
+    var days = new[] { "일", "월", "화", "수", "목", "금", "토" };
+    string Tone(Rules.Tone t) => "t-" + t.ToString().ToLowerInvariant();
+}
+<!DOCTYPE html>
+@* 임베드(간트 + 이번 주 변경): 다른 사이트의 iframe 에 넣는 화면이라 _Layout 을 쓰지 않는다.
+   막대 위치는 서버가 날짜 칸 번호로 정하고(EmbedService) 화면은 칸 너비(--eg-day)만 곱한다 — JS 로 일정을 다시 계산하지 않는다 *@
+<html lang="ko" data-build="@Model.BuildId">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@(d?.Title ?? "과제 없음") · 간트 · 과제 스케줄러</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="embed-body">
+    <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Gantt", "Stamp")">
+        @if (d == null)
+        {
+            <p class="embed-empty">과제를 찾을 수 없습니다. 주소의 과제 번호(?project=번호)를 확인해 주세요.</p>
+        }
+        else
+        {
+            var detail = Url.Page("/Projects/Detail", new { id = d.ProjectId });
+            var todayIndex = d.Days.FindIndex(x => x.Today);
+            <header class="embed-head">
+                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 엽니다">@d.Title</a>
+                <span class="spacer"></span>
+                <span class="embed-asof num">반영 @d.AsOf</span>
+            </header>
+            @if (d.Rows.Count == 0)
+            {
+                <p class="embed-empty">등록된 단계·작업이 없습니다.</p>
+            }
+            else
+            {
+                <div class="eg" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex">
+                    <div class="eg-names">
+                        <div class="eg-corner">작업</div>
+                        @foreach (var r in d.Rows)
+                        {
+                            <div class="eg-name @(r.IsStage ? "is-stage" : "")"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                        }
+                    </div>
+                    <div class="eg-scroll" data-eg-scroll>
+                        <div class="eg-time">
+                            <div class="eg-head">
+                                @for (var i = 0; i < d.Days.Count; i++)
+                                {
+                                    if (d.Days[i].Monday)
+                                    {
+                                        <span class="num" style="left: calc(@i * var(--eg-day))">@d.Days[i].Date.ToString("MM/dd")</span>
+                                    }
+                                }
+                            </div>
+                            <div class="eg-body">
+                                <div class="eg-days" aria-hidden="true">
+                                    @foreach (var day in d.Days)
+                                    {
+                                        <i class="@(day.Off ? "off" : "") @(day.Monday ? "mon" : "") @(day.Today ? "today" : "")" title="@day.Date.ToString("MM/dd") (@days[(int)day.Date.DayOfWeek])"></i>
+                                    }
+                                </div>
+                                @foreach (var r in d.Rows)
+                                {
+                                    <div class="eg-row @(r.IsStage ? "is-stage" : "")">
+                                        @for (var i = 0; i < r.Parts.Count; i++)
+                                        {
+                                            var p = r.Parts[i];
+                                            var edge = (i == 0 ? " first" : "") + (i == r.Parts.Count - 1 ? " last" : "");
+                                            <a class="eg-bar @Tone(p.Tone)@edge @(r.Changed ? "changed" : "")" href="@detail" target="_blank" rel="noopener" title="@r.Tip"
+                                               style="left: calc(@p.Left * var(--eg-day)); width: calc(@p.Width * var(--eg-day))"></a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <partial name="_EmbedLegend" model="true" />
+            }
+
+            <section class="eg-changes" aria-labelledby="eg-changes-h">
+                <h2 id="eg-changes-h">이번 주 변경 <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2>
+                @if (d.Changes.Count == 0)
+                {
+                    <p class="muted">이번 주에 바뀐 일정·진행이 없습니다.</p>
+                }
+                else
+                {
+                    @foreach (var g in d.Changes)
+                    {
+                        <h3 class="num">@g.Date.ToString("MM/dd") (@days[(int)g.Date.DayOfWeek])</h3>
+                        <ul>
+                            @foreach (var line in g.Lines)
+                            {
+                                <li>@line</li>
+                            }
+                        </ul>
+                    }
+                    @if (d.MoreChanges > 0)
+                    {
+                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 <a href="@detail" target="_blank" rel="noopener">과제 화면</a>의 활동에서 볼 수 있습니다.</p>
+                    }
+                }
+            </section>
+        }
+    </div>
+    <script src="~/js/embed.js" asp-append-version="true"></script>
+</body>
+</html>
