@@ -73,4 +73,17 @@ public partial class HttpTests
         Assert.False(other.Headers.Contains("Content-Security-Policy"));
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync($"/Projects/Detail?id={projectId}")).StatusCode);
     }
+
+    [Fact]
+    public async Task 과제_상세에_임베드_주소_단추가_있다()
+    {
+        var client = await RegisteredClientAsync();
+        var html = await client.GetStringAsync("/Projects/Detail?id=1");
+        Assert.Contains("id=\"embed-btn\"", html);
+        Assert.Contains("data-embed-project=\"1\"", html);
+        Assert.Contains("/js/embed-share.js", html);
+        // 창의 샘플 그림
+        foreach (var img in new[] { "/img/embed-gantt.png", "/img/embed-schedule.png" })
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(img)).StatusCode);
+    }
 }
