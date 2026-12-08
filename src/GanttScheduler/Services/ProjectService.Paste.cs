@@ -149,30 +149,44 @@ public partial class ProjectService
             }) + "\n";
         }
 
+        return TemplateText(templates, start, cal, exampleWorks: true, lead: null, Csv);
+    }
+
+    // 단계·작업 템플릿(기본 단계 또는 템플릿 묶음을 해석한 것)을 착수일에서 날짜로 펼친 붙여넣기 글. 목표일은 기본 기간 초안(Rules.DraftTargets),
+    // 작업은 단계 시작일에서 근무일로(Rules.PlaceTemplateWork). lead(법인 해상 운송일)가 있으면 기본 기간이 없는 입고 단계에 추천 입고일을 넣는다.
+    // exampleWorks: 작업 템플릿이 하나도 없으면 첫 단계에 작업 두 줄을 예로 넣는다(샘플 CSV — 선행 쓰는 법을 보이려고)
+    private static string TemplateText(List<StageTemplate> templates, DateOnly start, WorkCalendar cal, bool exampleWorks, int? lead, Func<string?[], string> row)
+    {
         var flags = templates.Select((t, i) => i > 0 && t.Parallel).ToList();
         var targets = Rules.DraftTargets(start, templates.Select(t => t.DefaultWorkDays).ToList(), cal, null, flags);
+        if (lead != null)
+        {
+            var draft = templates.Select((t, i) => new Stage { Name = t.Name, Kind = t.Kind, SortOrder = i + 1, TargetDate = targets[i], Parallel = flags[i] }).ToList();
+            var inbound = Rules.InboundRecommendation(draft, lead.Value);
+            for (var i = 0; i < templates.Count; i++)
+                if (templates[i].Kind == StageKind.Inbound && targets[i] == null && inbound != null) targets[i] = inbound;
+        }
         var starts = Rules.StageStarts(start, targets, cal, flags);
-        var lines = new List<string> { PasteColumns.Header };
+        var lines = new List<string> { row(PasteColumns.All) };
         var anyWorks = templates.Any(t => t.Works.Count > 0);
+        var names = templates.SelectMany(x => x.Works.Select(w => (w.Id, w.Title, Stage: x.Name))).ToDictionary(x => x.Id);
         for (var i = 0; i < templates.Count; i++)
         {
             var t = templates[i];
-            lines.Add(Csv(t.Name, null, null, null, Fmt(targets[i]) == "미정" ? null : Fmt(targets[i]), null, null, flags[i] ? "동시" : null));
+            lines.Add(row(new[] { t.Name, null, null, null, targets[i] == null ? null : Fmt(targets[i]), null, null, flags[i] ? "동시" : null }));
             var works = t.Works.OrderBy(w => w.SortOrder).ThenBy(w => w.Id).ToList();
-            // 템플릿 작업이 하나도 없는 유형은 첫 단계에 작업 두 줄을 예로 넣는다(선행 쓰는 법을 보이려고)
-            if (!anyWorks && i == 0)
+            if (exampleWorks && !anyWorks && i == 0)
             {
                 var w1End = cal.AddWorkingDays(starts[0], 2);
-                lines.Add(Csv(t.Name, "현장 실사", null, Fmt(starts[0]), Fmt(w1End), null, null, null));
-                lines.Add(Csv(t.Name, "사양 검토", null, Fmt(cal.EarliestStartAfter(w1End, 0)), Fmt(cal.AddWorkingDays(w1End, 3)), null, "현장 실사", null));
+                lines.Add(row(new[] { t.Name, "현장 실사", null, Fmt(starts[0]), Fmt(w1End), null, null, null }));
+                lines.Add(row(new[] { t.Name, "사양 검토", null, Fmt(cal.EarliestStartAfter(w1End, 0)), Fmt(cal.AddWorkingDays(w1End, 3)), null, "현장 실사", null }));
             }
-            var names = templates.SelectMany(x => x.Works.Select(w => (w.Id, w.Title, Stage: x.Name))).ToDictionary(x => x.Id);
             foreach (var w in works)
             {
                 var (ws, we) = Rules.PlaceTemplateWork(starts[i], w.OffsetWorkDays, w.DurationWorkDays, cal);
                 // 다른 단계 작업이 선행이면 선행 단계 칸에 그 단계를 적는다(같은 단계면 비운다)
                 var pred = w.PredecessorTemplateWorkId is int pid && names.TryGetValue(pid, out var pn) ? pn : default;
-                lines.Add(Csv(t.Name, w.Title, null, Fmt(ws), Fmt(we), pred.Title == null || pred.Stage == t.Name ? null : pred.Stage, pred.Title, null));
+                lines.Add(row(new[] { t.Name, w.Title, null, Fmt(ws), Fmt(we), pred.Title == null || pred.Stage == t.Name ? null : pred.Stage, pred.Title, null }));
             }
         }
         return string.Join("\n", lines) + "\n";

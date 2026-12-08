@@ -182,8 +182,8 @@ public partial class HttpTests
         Assert.True(meta.GetProperty("form").GetProperty("stageTargets")[0].GetProperty("kept").GetBoolean());
 
         // 수정 화면에는 초안 표가 없다 (상세의 단계 일정 편집을 쓴다)
-        Assert.DoesNotContain("id=\"draft\"", await client.GetStringAsync("/Projects/Edit?id=1"));
-        Assert.Contains("stage-draft.js", html);
+        Assert.DoesNotContain("id=\"tree-body\"", await client.GetStringAsync("/Projects/Edit?id=1"));
+        Assert.Contains("register.js", html);
     }
 
     [Fact]
