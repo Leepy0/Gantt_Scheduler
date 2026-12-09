@@ -15,18 +15,20 @@
     var CATEGORY_KINDS = { general: '일반', automation: '물류 자동화 (기기 내역 입력)', container: '용기 (용기 내역 입력)' };
     var STAGE_KINDS = { normal: '일반', inspection: '검수 (입고 추천일 기준)', inbound: '입고 (추천일 표시)' };
 
-    // 종류별 화면 구성. removable: 사용 중지 대신 바로 삭제하는 단계
+    // 종류별 화면 구성. removable: 사용 중지 대신 바로 삭제하는 단계(과제가 참조하지 않는다).
+    // deletable: '사용 중지'와 '삭제'를 고를 수 있는 단계 — 과제·사용자가 쓰는 항목은 서버가 삭제를 거절한다(MasterService.DeleteAsync).
+    // byName: 과제에 이름(글자)으로만 남아 쓰인 적이 있어도 지울 수 있다
     var KINDS = {
-        location: { levels: ['법인', '제품군', '라인', '층'] },
-        category: { levels: ['유형', '기본 단계', '체크 항목'], removable: [2, 3] },
-        equipment: { levels: ['대분류', '하위 타입'] },
-        container: { levels: ['용기 종류'] },
-        vendor: { levels: ['협력사'] },
-        org: { levels: ['그룹', '파트'] },
+        location: { levels: ['법인', '제품군', '라인', '층'], deletable: [1, 2, 3, 4] },
+        category: { levels: ['유형', '기본 단계', '체크 항목'], removable: [2, 3], deletable: [1] },
+        equipment: { levels: ['대분류', '하위 타입'], deletable: [1, 2] },
+        container: { levels: ['용기 종류'], deletable: [1] },
+        vendor: { levels: ['협력사'], deletable: [1], byName: true },
+        org: { levels: ['그룹', '파트'], deletable: [1, 2] },
         user: { levels: ['사용자'], fixedOrder: true },
         holiday: { levels: ['공휴일'], fixedOrder: true, removable: [1] },
-        reason: { levels: ['지연 사유 분류'] },
-        purpose: { levels: ['과제 구분'] },
+        reason: { levels: ['지연 사유 분류'], deletable: [1] },
+        purpose: { levels: ['과제 구분'], deletable: [1], byName: true },
         // 열 탐색이 아닌 탭 — admin-people.js 가 그린다
         changes: { custom: true },
         usage: { custom: true }
@@ -42,6 +44,28 @@
 
     function conf() { return KINDS[kind]; }
     function removable(level) { return (conf().removable || []).indexOf(level) >= 0; }
+    function deletable(level) { return (conf().deletable || []).indexOf(level) >= 0; }
+
+    // 삭제할 수 없는 이유(화면이 아는 만큼 — 하위 항목·사용 수). 휴지통 과제·사용 중지 사용자는 서버가 마저 센다
+    function deleteBlocked(n, level) {
+        // 유형의 하위(기본 단계)는 함께 지워지므로 막지 않는다
+        if (kind !== 'category') {
+            var kids = nodes.filter(function (x) { return x.parentId === n.id && x.level === level + 1; }).length;
+            if (kids) return '하위 항목 ' + kids + '개가 있어 삭제할 수 없습니다. 하위 항목을 먼저 삭제하거나, 사용 중지해 주세요.';
+        }
+        if (!conf().byName && n.uses) {
+            return (kind === 'org' ? '사용자 ' + n.uses + '명이 이 소속이라' : kind === 'reason' ? '일정 변경 기록 ' + n.uses + '건이 이 분류를 쓰고 있어' : '과제 ' + n.uses + '건이 쓰고 있어') +
+                ' 삭제할 수 없습니다. 사용 중지하면 기존 ' + (kind === 'org' ? '사용자' : kind === 'reason' ? '기록' : '과제') + '는 그대로 두고 새로 고를 때만 숨깁니다.';
+        }
+        return null;
+    }
+
+    function deleteMessage(n) {
+        var name = '"' + n.name + '"';
+        if (kind === 'category') return name + ' 유형을 삭제합니다. 딸린 기본 단계·작업 템플릿·템플릿 묶음도 함께 삭제됩니다. 되돌릴 수 없습니다.';
+        if (conf().byName && n.uses) return name + ' 항목을 삭제합니다. 기존 과제 ' + n.uses + '건에 적힌 이름은 그대로 남습니다. 되돌릴 수 없습니다.';
+        return name + ' 항목을 삭제합니다. 되돌릴 수 없습니다.';
+    }
 
     function childrenOf(level, parentId) {
         return nodes.filter(function (n) {
@@ -488,6 +512,12 @@
         }
 
         var isRemovable = removable(level);
+        var canDelete = isAdmin && deletable(level);
+        var blocked = canDelete ? deleteBlocked(n, level) : null;
+        // 사용 중지와 삭제의 차이를 시트 아래에 적어 둔다 — 고르기 전에 무엇이 남는지 알 수 있게
+        if (canDelete) html += '<p class="hint" data-delete-hint>' + (blocked ? esc(blocked)
+            : '사용 중지는 기존 ' + (kind === 'org' ? '사용자' : kind === 'reason' ? '기록' : '과제') + '에 그대로 두고 새로 고를 때만 숨깁니다. ' +
+              (conf().byName ? '삭제는 목록에서 지웁니다. 기존 과제에 적힌 이름은 그대로 남습니다.' : '삭제는 항목을 지웁니다(쓰는 곳이 없을 때만).')) + '</p>';
         App.sheet({
             title: c.levels[level - 1] + ' · ' + n.name,
             html: html,
@@ -510,6 +540,20 @@
                         var r = await change('Toggle', { kind: kind, level: level, id: id, dir: 0, active: isRemovable ? null : !n.active });
                         sheet.close();
                         if (!r.notice) App.toast(isRemovable ? '삭제했습니다.' : (n.active ? '사용 중지했습니다. 기존 과제에는 그대로 표시됩니다.' : '다시 사용합니다.'));
+                    } catch (err) { sheet.setError(err.message, err.field); }
+                }
+            },
+            remove: !canDelete ? null : {
+                label: '삭제',
+                disabled: !!blocked,
+                title: blocked || '',
+                onClick: async function (sheet) {
+                    var ok = await App.confirm({ title: '삭제', message: deleteMessage(n), verb: '삭제' });
+                    if (!ok) return;
+                    try {
+                        var r = await change('Delete', { kind: kind, level: level, id: id, dir: 0 });
+                        sheet.close();
+                        if (!r.notice) App.toast('삭제했습니다.');
                     } catch (err) { sheet.setError(err.message, err.field); }
                 }
             },

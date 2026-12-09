@@ -51,6 +51,9 @@ public class IndexModel : PageModel
 
     public Task<IActionResult> OnPostToggleAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.ToggleAsync(input));
 
+    // 삭제: 사용 중지(숨김)와 따로 고른다. 과제·사용자가 쓰는 항목은 서버가 거절하고 이유를 알린다(MasterService.DeleteAsync)
+    public Task<IActionResult> OnPostDeleteAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.DeleteAsync(input));
+
     public Task<IActionResult> OnPostMoveAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.MoveAsync(input));
 
     public Task<IActionResult> OnPostAddIpAsync([FromBody] MasterIp input) => Run("user", () => _masters.AddAddressAsync(input));

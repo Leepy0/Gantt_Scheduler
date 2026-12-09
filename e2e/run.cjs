@@ -2100,6 +2100,32 @@ function patchPanes(anyPage) {
         assert(!(await page.locator('.columns').innerText()).includes('e2e 임시 공휴일'), '지운 공휴일이 남음');
     });
 
+    // 기준 정보는 '사용 중지'와 '삭제'를 고른다. 쓰는 곳이 있으면 삭제가 막히고 이유가 보인다
+    await step('관리 — 항목 사용 중지·삭제 고르기', async () => {
+        await page.goto(BASE + '/Admin');
+        await page.waitForSelector('.node');
+        await page.locator('.node', { hasText: '해상 0일' }).first().locator('.btn[data-edit]').click();
+        await page.waitForSelector(SHEET + ' [data-remove]');
+        assert(await page.isDisabled(SHEET + ' [data-remove]'), '하위 항목이 있는 법인의 삭제가 막히지 않음');
+        assert((await page.locator(SHEET + ' [data-delete-hint]').innerText()).includes('하위 항목'), '삭제할 수 없는 이유가 없음');
+        assert((await page.locator(SHEET + ' [data-danger]').innerText()).trim() === '사용 중지', '사용 중지 단추가 없음');
+        await shot(page, 'd18e-admin-delete-blocked', false);
+        await closeSheet(page);
+
+        await page.click('#admin-tabs [data-kind=purpose]');
+        await page.waitForSelector('.node');
+        const form = page.locator('form[data-add="1"]');
+        await form.locator('input[name=name]').fill('e2e 임시 구분');
+        await form.locator('button[type=submit]').click();
+        await page.locator('.node', { hasText: 'e2e 임시 구분' }).waitFor();
+        await page.locator('.node', { hasText: 'e2e 임시 구분' }).locator('.node-main').click();
+        await page.waitForSelector(SHEET + ' [data-remove]:not([disabled])');
+        await page.click(SHEET + ' [data-remove]');
+        await page.locator('dialog[open] [data-yes]').click();
+        await page.waitForSelector(SHEET, { state: 'detached' });
+        assert(!(await page.locator('.columns').innerText()).includes('e2e 임시 구분'), '삭제한 과제 구분이 남음');
+    });
+
     await step('과제 등록 — 단계·작업 표 붙여넣기: 샘플 → 표로 가져오기(동시 진행·작업 기준 목표일) → 등록', async () => {
         await page.goto(BASE + '/Projects/Edit');
         await page.locator('.choice', { hasText: /^\s*물류\s*$/ }).click();     // '물류 자동화'가 아닌 '물류'(검토·보고·적용)

@@ -528,7 +528,7 @@ public class TemplateSet
     public bool IsActive { get; set; } = true;
 }
 
-// 지연(일정 변경) 사유 분류 — 기준 정보. 다른 기준 정보처럼 지우지 않고 사용 중지한다(옛 활동의 ReasonCode 가 가리킨다)
+// 지연(일정 변경) 사유 분류 — 기준 정보. 옛 활동의 ReasonCode 가 가리키면 지우지 않고 사용 중지한다(MasterService.DeleteAsync 가 막는다)
 public class DelayReason
 {
     public int Id { get; set; }

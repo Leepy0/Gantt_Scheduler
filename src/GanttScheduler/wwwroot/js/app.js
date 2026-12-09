@@ -261,6 +261,7 @@
 
     // ── 시트: 데스크톱은 가운데 대화상자, 모바일은 아래에서 올라오는 시트 ──
     // opts: { title, html, primary, wide, danger: {label, onClick}, onSubmit(form, sheet), onOpen(form, sheet), onClose(saved),
+    //         remove: {label, onClick, disabled, title} — danger 옆의 두 번째 위험 단추(관리: '사용 중지'와 따로 고르는 '삭제'),
     //         draftKey: 긴 입력(textarea)을 임시 저장할 열쇠,
     //         onConflict(form, sheet, err): 저장이 409(다른 사용자가 먼저 고침)로 거절됐을 때 — 최신 버전으로 바꾸고 바뀐 값을 알린다.
     //                                       문자열을 돌려주면 그것을 오류 문구로 보인다 }
@@ -285,6 +286,8 @@
             '<div class="form-note draft-note" data-draft-note hidden></div>' + (opts.html || '') + '</div>' +
             '<div class="sheet-foot">' +
             (opts.danger ? '<button type="button" class="btn danger" data-danger>' + App.esc(opts.danger.label) + '</button>' : '') +
+            (opts.remove ? '<button type="button" class="btn danger" data-remove' + (opts.remove.disabled ? ' disabled' : '') +
+                (opts.remove.title ? ' title="' + App.esc(opts.remove.title) + '"' : '') + '>' + App.esc(opts.remove.label) + '</button>' : '') +
             '<span class="spacer"></span>' +
             '<button type="button" class="btn" data-close>' + (opts.primary ? '취소' : '닫기') + '</button>' +
             (opts.primary ? '<button type="submit" class="btn primary">' + App.esc(opts.primary) + '</button>' : '') +
@@ -467,6 +470,12 @@
             var dangerBtn = dlg.querySelector('[data-danger]');
             dangerBtn.addEventListener('click', function () {
                 App.busy(dangerBtn, function () { return opts.danger.onClick(sheet); });
+            });
+        }
+        if (opts.remove) {
+            var removeBtn = dlg.querySelector('[data-remove]');
+            removeBtn.addEventListener('click', function () {
+                App.busy(removeBtn, function () { return opts.remove.onClick(sheet); });
             });
         }
 
