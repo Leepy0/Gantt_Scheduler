@@ -26,6 +26,7 @@ public static class Limits
     public const int TitleRule = 200;          // 유형의 과제명 규칙
     public const int TemplateSetName = 100;    // 템플릿 묶음 이름
     public const int TemplateSetBody = 20000;  // 템플릿 묶음 내용(상대 일정 CSV)
+    public const int GroupName = 100;          // 프로젝트(과제 묶음) 이름
 
     // 과제·작업
     public const int ProjectTitle = 200;

@@ -12,6 +12,7 @@ public class HelpModel : PageModel
     public static readonly (string Id, string Title)[] Sections =
     {
         ("concepts", "과제 · 단계 · 작업"),
+        ("groups", "프로젝트 — 여러 과제 묶어 보기"),
         ("state", "상태는 어떻게 정해지나"),
         ("reason", "목표일을 바꿀 때 사유"),
         ("cascade", "연쇄 이동"),

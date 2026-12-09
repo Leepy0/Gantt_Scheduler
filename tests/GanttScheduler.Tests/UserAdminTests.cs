@@ -133,6 +133,7 @@ public class UserAdminTests : IClassFixture<TestDb>
             s.Db.UserAddresses.Add(new UserAddress { Ip = "10.88.0.1", UserId = fromId, LastSeenAt = _db.Clock.UtcNow });
             s.Db.ProjectSnapshots.Add(new ProjectSnapshot { Date = Today, ProjectId = pid, OwnerId = fromId, CategoryId = 1, CorporationId = 1 });
             s.Db.MasterChanges.Add(new MasterChange { At = _db.Clock.UtcNow, UserId = fromId, Kind = "user", Text = "오타가 남긴 관리 변경" });
+            s.Db.ProjectGroups.Add(new ProjectGroup { Name = "병합 프로젝트", OwnerId = fromId, CreatedAt = _db.Clock.UtcNow, UpdatedAt = _db.Clock.UtcNow });
             await s.Db.SaveChangesAsync();
             // 시험 준비가 모든 참조 열을 채웠는지 — 새 참조가 생기면 여기에도 행을 더해야 병합 시험이 의미가 있다
             foreach (var (refName, table, column) in UserColumns(s.Db))

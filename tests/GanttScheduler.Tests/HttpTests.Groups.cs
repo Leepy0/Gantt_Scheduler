@@ -1,0 +1,69 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+
+namespace GanttScheduler.Tests;
+
+// 프로젝트 화면: 목록·상세가 열리고, 폼으로 만들고 과제를 넣고 뺀다
+public partial class HttpTests
+{
+    [Fact]
+    public async Task 프로젝트_화면에서_만들고_과제를_넣고_뺀다()
+    {
+        var client = await RegisteredClientAsync();
+        var list = await client.GetAsync("/Groups");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var html = await list.Content.ReadAsStringAsync();
+        Assert.Contains("본사 물류 자동화", html);        // 견본 데이터의 프로젝트
+
+        var created = await client.PostAsync("/Groups", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = "HTTP 묶음", ["Owner"] = "", ["TargetDate"] = DateTime.Today.AddDays(90).ToString("yyyy-MM-dd"),
+            ["__RequestVerificationToken"] = TokenOf(html),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        var at = created.Headers.Location!.OriginalString;
+        Assert.Contains("/Groups/Detail", at);
+
+        var detail = await client.GetAsync(at);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        var page = await detail.Content.ReadAsStringAsync();
+        Assert.Contains("아직 묶인 과제가 없습니다", page);
+
+        int pid, gid;
+        using (var db = _factory.Db.Open())
+        {
+            gid = await db.ProjectGroups.Where(g => g.Name == "HTTP 묶음").Select(g => g.Id).SingleAsync();
+            pid = await db.Projects.Where(p => p.GroupId == null && p.DeletedAt == null).OrderBy(p => p.Id).Select(p => p.Id).FirstAsync();
+        }
+        var add = await client.PostAsync($"/Groups/Detail?id={gid}&handler=Add", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["ProjectId"] = pid.ToString(), ["__RequestVerificationToken"] = TokenOf(page),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, add.StatusCode);
+        page = await client.GetStringAsync($"/Groups/Detail?id={gid}");
+        Assert.Contains($"data-member=\"{pid}\"", page);
+        Assert.Contains("id=\"gantt\"", page);
+        // 과제 상세 머리에 프로젝트 링크
+        Assert.Contains("id=\"p-group\"", await client.GetStringAsync($"/Projects/Detail?id={pid}"));
+
+        // 이미 다른 프로젝트의 과제는 화면에 이유를 보인다(500 이 아니라)
+        using (var db = _factory.Db.Open())
+        {
+            var other = await db.ProjectGroups.Where(g => g.Name == "본사 물류 자동화").Select(g => g.Id).SingleAsync();
+            var bad = await client.PostAsync($"/Groups/Detail?id={other}&handler=Add", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["ProjectId"] = pid.ToString(), ["__RequestVerificationToken"] = TokenOf(page),
+            }));
+            Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
+            // 서버 문구는 Razor 가 문자 참조로 적는다 — 풀어서 본다
+            Assert.Contains("이미 다른 프로젝트", WebUtility.HtmlDecode(await bad.Content.ReadAsStringAsync()));
+        }
+
+        var remove = await client.PostAsync($"/Groups/Detail?id={gid}&handler=Remove", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["ProjectId"] = pid.ToString(), ["__RequestVerificationToken"] = TokenOf(page),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, remove.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Groups/Detail?id=999999")).StatusCode);
+    }
+}

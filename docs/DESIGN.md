@@ -119,8 +119,10 @@ DeletedProjectLog(ProjectId, Title, DeletedBy, DeletedAt, Reason, PurgedAt, Purg
 ProjectSnapshot(Date, Project, State, Progress, DelayDays, RiskDays, AtRisk, EndTarget, SlipDays, CurrentStage, CategoryId, CorporationId, OwnerId, OrgUnitId?)   ← 일별 진척 스냅샷 ((과제, 날짜) 유일, 날짜 색인, 과제 cascade — 규칙 17)
 DelayReason(Name, SortOrder, IsActive)   ← 지연 사유 분류 (규칙 18, Activity.ReasonCode 는 FK 없는 참조)
 MasterChange(At, User?, Kind, EntityId?, Text, OldValue, NewValue)   ← 관리 변경 이력 (사용자 Restrict, EntityId 는 FK 없는 참조, At 색인, 추가만 — 5장)
+ProjectGroup(Name, Description, Owner, TargetDate?, State, Version)   ← 프로젝트(과제 묶음). Project.GroupId 는 FK 없는 참조(GroupId 색인)
 ```
 
+- **프로젝트(과제 묶음)** `ProjectGroup`: 여러 과제를 한 목표(가동일 `TargetDate`)로 묶는다(예: 물류 자동화 = 시뮬레이션·용기·AGV·AMR). 코드의 `Project` 가 '과제'이고 `Program` 은 시작 클래스라 `ProjectGroup` 이라 부르고 화면 이름은 '프로젝트', 주소는 `/Groups`. 과제는 한 프로젝트에만 든다(`Project.GroupId`) — 예상 종료·지연이 두 프로젝트에 겹쳐 세지지 않게. `GroupId` 는 **FK 없는 참조**다: SQLite 는 있는 표에 FK 를 더하려면 과제 표를 외래 키 검사를 끈 채 통째로 다시 만들어야 해서 운영 DB 에 위험하다. 프로젝트를 지우면 서비스가 휴지통 과제까지 먼저 풀고 과제마다 이력을 남긴다. 담당(`OwnerId`)은 사용자 Restrict(병합이 옮긴다). 과제 넣기·빼기는 과제 변경이라 과제 버전을 올리고 '과제 정보 수정: 프로젝트 → …' 활동을 남긴다. 프로젝트 이름·목표일 변경은 과제 이력에 남기지 않는다(과제의 마지막 변경·정체 판정을 건드리지 않게).
 - `StageLink(PredecessorStage, SuccessorStage, LagDays, CreatedAt)` 는 서로 다른 과제의 단계를 잇는다(규칙 11). 두 FK 모두 Restrict 이고 (선행, 후행) 쌍은 하나만 둔다(고유 색인). 단계·과제를 지울 때 서비스가 먼저 지운다.
 - 휴지통(5장): `Project.DeletedAt` 이 있으면 휴지통에 있는 과제다. 지운 사람(`DeletedById`)은 Restrict, 정리 대상 고르기를 위해 `DeletedAt` 색인을 둔다. `Baseline` 은 과제 cascade·사용자 Restrict, `BaselineItem` 은 차수 cascade 한 길이다(단계·작업으로 가는 FK 없음).
 - `TemplateWork` 는 단계 템플릿 아래의 작업 템플릿이다(규칙 9). 단계 템플릿 cascade, 선행(`PredecessorTemplateWorkId`)은 같은 표를 가리키므로 NoAction 이다(SQL Server 다중 cascade 경로를 피한다). 템플릿 작업이나 단계 템플릿을 지울 때 서비스가 먼저 선행을 끊는다.
@@ -138,6 +140,7 @@ MasterChange(At, User?, Kind, EntityId?, Text, OldValue, NewValue)   ← 관리 
 | 화면 | 주소 | 내용 |
 |---|---|---|
 | 대시보드 | `/` | KPI(진행·지연·7일 내 목표·올해 완료·**지연 위험 n · 정체 n**), 지연 과제·**지연 위험**(이유·최근 사유 한 줄), 다가오는 일정, 진행 과제 간트(목표/실행 2줄 — 범위 '주요'/'지연만'/'전체 보기', 정렬 지연 큰 순·목표 종료 순·최근 변경 순), 유형별·법인별 현황. 전체/내 과제, 유형·법인 조건(화면 전체) |
+| 프로젝트 | `/Groups`, `/Groups/Detail?id=` | 목록: 카드(진행률·예상 종료·가동 목표·여유·지연/위험 수)와 새 프로젝트. 상세: KPI(과제 수·지연·진행률(과제 기간 가중 `Rules.GroupProgress`)·예상 종료(가장 늦은 과제 예상 종료 `Rules.ExpectedEnd` — 완료 단계는 완료일, 미완료는 목표일·작업 기준 예상·지난 목표면 오늘 중 가장 늦은 날, 중단 과제 제외)·가동 목표 대비 여유(근무일 `Rules.GroupSlack`)), 간트(`group.js` + `gantt.js`: 과제 한 줄에 단계 막대를 겹치지 않게 쌓고 화살표로 단계 줄을 펼친다, 칸 단위 일/주, 과제 이름 옆 칩 = 진행률(색은 지연 빨강·위험 노랑·완료 초록), 묶인 과제끼리의 과제 간 단계 연결을 단계 막대끼리 — 접힌 과제는 그 줄 안의 단계 막대로, 가동 목표 세로선 `goals`), 묶인 과제 표(예상 종료·여유·빼기)와 과제 넣기(어느 프로젝트에도 없는 과제만), 정보 수정·삭제(담당·관리자). 과제 상세 머리에 묶인 프로젝트 링크 |
 | 내 할 일 | `/My` (`?user=id` — 다른 사람의 할 일, 읽기 전용: 새 소식·관심 과제·바로 갱신 없음) | 맨 위에 **새 소식**(4.1), 내가 담당(공동 담당 포함)인 작업과 내 과제의 단계를 지연 / 이번 주 / 이후로, 끝에 관심 과제(새 활동 수·별). 작업 행마다 **빠른 갱신**(진행률 칩·오늘 시작/완료·진행 내용 한 줄) |
 | 알림 | `/My/Notifications` | 화면 내 알림(4.1): 종류(멘션·내 작업·내 과제·관심 과제)·과제·남긴 사람·시각. 전체/읽지 않음, 하나씩 읽음·모두 읽음, 누르면 읽음으로 바꾸고 상세의 그 활동(`#a{id}`)으로 |
 | 과제 목록 | `/Projects` | 상태 탭(진행·지연·**위험·정체**·보류·완료·중단·전체 — 완료·중단 탭은 **종료 연도** 고르기, 기본 올해, '전체 연도'는 `year=0`. 해가 갈수록 끝난 과제가 목록을 채우지 않게), 검색(과제명·담당·법인·위치·협력사·작업 담당 이름), 유형·법인 필터, 머리글 정렬(`aria-sort`, 좁은 화면은 정렬 고르기), Excel 내보내기(같은 조건·같은 순서). 행마다 관심 과제 별, '새 활동 n'(4.1), 위험·정체 칩 |

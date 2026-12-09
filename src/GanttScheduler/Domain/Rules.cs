@@ -1215,4 +1215,50 @@ public static class Rules
         }
         return new() { new BarPart(planStart, planEnd, tone), new BarPart(planEnd.AddDays(1), end, Tone.Late) };
     }
+
+    // ── 프로젝트(과제 묶음) ───────────────────────────────────────────────
+    // 과제의 예상 종료: 완료 단계는 완료일, 미완료 단계는 목표일·작업 기준 예상 종료·(목표일이 지났으면) 오늘 중 가장 늦은 날.
+    // 중단 과제는 프로젝트 일정에 넣지 않는다(null). 날짜가 하나도 없으면 null
+    public static DateOnly? ExpectedEnd(ProjectView p, DateOnly today)
+    {
+        if (p.State == "dropped") return null;
+        DateOnly? max = null;
+        foreach (var s in p.Stages)
+        {
+            DateOnly? d = s.CompletedDate;
+            if (d == null)
+            {
+                d = s.TargetDate;
+                if (s.Forecast is { } f && (d == null || f > d)) d = f;
+                if (s.TargetDate is { } t && t < today && today > d) d = today;
+            }
+            if (d != null && (max == null || d > max)) max = d;
+        }
+        return max;
+    }
+
+    // 가동 목표일 범위: 착수일 범위와 같은 폭(연도 오타를 잡는다)
+    public static void ValidateGroupTarget(DateOnly date, DateOnly today)
+    {
+        var (min, max) = StartDateRange(today);
+        if (date < min || date > max)
+            throw new RuleException($"가동 목표일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요.", "targetDate");
+    }
+
+    // 여유: 예상 종료에서 가동 목표일까지의 근무일 거리(앞서면 양수, 넘으면 음수). 어느 하나가 없으면 null
+    public static int? GroupSlack(DateOnly? expected, DateOnly? target, WorkCalendar cal) =>
+        expected is { } e && target is { } t ? cal.Distance(e, t) : null;
+
+    // 프로젝트 진행률: 중단을 뺀 과제 진행률을 과제 기간(착수일 ~ 마지막 목표일, 달력 일수)으로 가중 평균한다 — 짧은 검토 과제와 긴 도입 과제를 같게 세지 않게
+    public static int GroupProgress(IEnumerable<ProjectView> members)
+    {
+        double sum = 0, weight = 0;
+        foreach (var p in members.Where(p => p.State != "dropped"))
+        {
+            var days = Math.Max(1, (p.EndTarget ?? p.StartDate).DayNumber - p.StartDate.DayNumber + 1);
+            sum += p.Progress * (double)days;
+            weight += days;
+        }
+        return weight == 0 ? 0 : (int)Math.Round(sum / weight);
+    }
 }

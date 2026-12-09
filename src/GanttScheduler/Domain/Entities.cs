@@ -196,6 +196,10 @@ public class Project
     public int? DeletedById { get; set; }
     public AppUser? DeletedBy { get; set; }
     public string? DeleteReason { get; set; }
+    // 묶인 프로젝트(과제 묶음). 과제는 한 프로젝트에만 속한다 — 예상 종료·지연이 두 프로젝트에 겹쳐 세지지 않게.
+    // 느슨한 참조(FK 없음): SQLite 는 있는 표에 FK 를 더하려면 과제 표를 통째로 다시 만들어야 해서(외래 키 검사를 끈 채) 운영 DB 에 위험하다.
+    // 프로젝트를 지울 때 서비스가 휴지통 과제까지 먼저 푼다
+    public int? GroupId { get; set; }
 
     public List<Stage> Stages { get; set; } = new();
     public List<WorkLink> Links { get; set; } = new();
@@ -203,6 +207,22 @@ public class Project
     public List<ProjectEquipment> Equipments { get; set; } = new();
     public List<ProjectContainer> Containers { get; set; } = new();
     public List<Activity> Activities { get; set; } = new();
+}
+
+// 프로젝트 — 여러 과제를 한 목표(가동일)로 묶어 일정을 함께 본다(예: 물류 자동화 = 시뮬레이션·용기·AGV·AMR 과제).
+// 코드의 Project 가 이미 '과제'이고 Program 은 시작 클래스 이름이라 ProjectGroup 으로 부른다. 화면 이름은 '프로젝트'
+public class ProjectGroup
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public int OwnerId { get; set; }
+    public AppUser? Owner { get; set; }
+    public DateOnly? TargetDate { get; set; }       // 가동 목표일 — 묶인 과제의 예상 종료와 비교해 여유를 센다
+    public ProjectState State { get; set; }         // 진행·보류·중단·완료 (과제처럼 자동 전환하지 않고 사람이 정한다)
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public int Version { get; set; }                // 동시 수정 감지용
 }
 
 public class ProjectEquipment

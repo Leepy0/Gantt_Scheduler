@@ -1565,3 +1565,46 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .embed-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .embed-actions .muted { font-size: var(--fs-xs); }
 .embed-share [data-copy-fallback] textarea { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-xs); }
+
+/* ── 프로젝트(과제 묶음, /Groups) ──────────────────────────────
+   목록 카드·상세의 간트 목표선·연결 목록. 색은 기존 토큰 — 가동 목표선은 초록(목표 달성선), 지연·초과만 빨강 */
+.group-intro { margin-top: -4px; }
+.crumb { font-size: var(--fs-xs); color: var(--text-3); }
+.group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.group-card { display: flex; flex-direction: column; gap: 8px; color: var(--text); }
+.group-card:hover { text-decoration: none; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--accent-mid); }
+.group-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.group-card-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.group-card-meta, .group-card-titles { font-size: var(--fs-xs); }
+.group-card-titles { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-card-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.group-card-nums > span { display: flex; flex-direction: column; gap: 2px; }
+.group-card-nums b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.group-card-nums .alarm b { color: var(--alarm); }
+.group-table td.alarm { color: var(--alarm); font-weight: 600; }
+.group-table form { display: inline; }
+.group-add { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.group-add .field { flex: 1; min-width: 240px; }
+.group-edit > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.group-edit > summary::-webkit-details-marker { display: none; }
+.group-edit > summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); transform: rotate(-45deg); transition: transform .15s; }
+.group-edit[open] > summary::before { transform: rotate(45deg); }
+.group-edit[open] > summary { margin-bottom: 16px; }
+.group-delete { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.group-links { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); }
+.group-links li { display: flex; align-items: center; gap: 4px; }
+.group-links li.alarm { color: var(--alarm); font-weight: 600; }
+.group-links .ic { width: 14px; height: 14px; }
+.g-goal { position: absolute; z-index: 3; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--ok); pointer-events: none; }
+.g-goal-label {
+    position: absolute; z-index: 3; top: 0; transform: translateX(-100%); padding: 0 6px; border-radius: 0 0 0 4px; white-space: nowrap;
+    background: var(--ok); color: #fff; font-size: var(--fs-xs); font-weight: 600; line-height: 16px; pointer-events: none;
+}
+.lg.link { height: 0; border-top: 2px solid var(--text-3); border-radius: 0; }
+.lg.goal { width: 0; height: 12px; border-left: 2px dashed var(--ok); border-radius: 0; }
+@media (max-width: 767px) {
+    .group-card-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print {
+    .group-add, .group-edit, .group-table form { display: none; }
+}

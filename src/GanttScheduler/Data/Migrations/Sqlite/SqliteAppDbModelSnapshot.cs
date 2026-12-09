@@ -650,6 +650,9 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("LocationId")
                         .HasColumnType("INTEGER");
 
@@ -693,6 +696,8 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DeletedById");
+
+                    b.HasIndex("GroupId");
 
                     b.HasIndex("LocationId");
 
@@ -755,6 +760,49 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("ProjectId");
 
                     b.ToTable("ProjectEquipments");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("ProjectGroups");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.ProjectPurpose", b =>
@@ -1496,6 +1544,17 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Navigation("EquipmentType");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectGroup", b =>
+                {
+                    b.HasOne("GanttScheduler.Domain.AppUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.ProjectSnapshot", b =>

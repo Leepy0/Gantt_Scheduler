@@ -8,6 +8,8 @@
 //   links: [{ from: rowKey, to: rowKey, cls, fromSide, toSide }],   // 선행 행의 anchor 막대 → 후행 행의 anchor 막대.
 //          fromSide/toSide: 'start'|'end' (기본 끝 → 시작 = FS. 같이 시작 SS 는 시작 → 시작, 같이 끝 FF 는 끝 → 끝)
 //   today, holidays: [{date, name}], zoom: 'day'|'week'|'month', corner,
+//   goals: [{ date, label }]: 세로 목표선(프로젝트의 가동 목표일 — 그날이 끝나는 자리),
+//   막대의 anchor 에 문자열을 주면 그 이름으로 의존선 끝점을 등록한다(한 행에 여러 끝점 — 접힌 과제 행의 단계 막대). true 면 행 key
 //   onRowClick(row), onToggle(row), onBarDrag(row, bar, {from, to}), keepScroll,
 //   onReorder(row, target, after): 행(r.reorder = true)의 손잡이를 끌어 다른 reorder 행의 앞(after=false)·뒤(true)에 놓았을 때,
 //   fit: 전체 폭(px) — 인쇄처럼 가로 스크롤 없이 모든 일정을 한 폭에 담아야 할 때. 하루 폭을 배율 값 이하로 줄여 맞춘다
@@ -48,6 +50,10 @@ window.Gantt = (function () {
                 min = Math.min(min, D.num(m.date));
                 max = Math.max(max, D.num(m.date));
             });
+        });
+        (opts.goals || []).forEach(function (g) {
+            min = Math.min(min, D.num(g.date));
+            max = Math.max(max, D.num(g.date));
         });
         var start = min - 7;
         start -= (D.dow(start) + 6) % 7;               // 월요일로 맞춤
@@ -138,6 +144,17 @@ window.Gantt = (function () {
         todayLabel.style.left = todayX + 'px';
         body.appendChild(todayLabel);
 
+        // 목표선 — 그날 칸의 오른쪽 끝(그날까지 끝내야 한다)
+        (opts.goals || []).forEach(function (g) {
+            var gx = leftW + x(D.num(g.date)) + ppd - 1;
+            var gl = el('div', 'g-goal');
+            gl.style.left = gx + 'px';
+            body.appendChild(gl);
+            var gt = el('div', 'g-goal-label', esc(g.label || ''));
+            gt.style.left = gx + 'px';
+            body.appendChild(gt);
+        });
+
         // 맨 위 여백 — '오늘' 표시가 첫 행의 막대를 가리지 않도록
         var pad = el('div', 'g-pad');
         pad.style.height = PAD + 'px';
@@ -224,7 +241,7 @@ window.Gantt = (function () {
                 }
                 t += '<div class="g-bar ' + b.cls + (drag ? ' draggable' : '') + '"' + drag + ' style="left:' + x(from) + 'px;width:' + bw + 'px;top:' + b.top +
                     'px;height:' + b.h + 'px;line-height:' + b.h + 'px"' + (b.title ? ' title="' + esc(b.title) + '"' : '') + '>' + inner + '</div>';
-                if (b.anchor) geometry[r.key] = { x1: x(from), x2: x(to) + ppd - 1, y: top + b.top + b.h / 2, rowTop: top, rowBottom: top + height };
+                if (b.anchor) geometry[typeof b.anchor === 'string' ? b.anchor : r.key] = { x1: x(from), x2: x(to) + ppd - 1, y: top + b.top + b.h / 2, rowTop: top, rowBottom: top + height };
             });
             (r.marks || []).forEach(function (mk) {
                 var left = x(D.num(mk.date)) + ppd;

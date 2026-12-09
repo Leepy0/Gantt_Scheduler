@@ -42,7 +42,7 @@ public class UserAdminService
         "UserAddress.UserId", "Project.OwnerId", "Project.CreatedById", "Project.DeletedById", "CheckItem.DoneById",
         "WorkItem.OwnerId", "WorkItem.CoOwnerId", "Attachment.UploadedById", "Activity.UserId", "ProjectVisit.UserId",
         "ProjectWatch.UserId", "Notification.UserId", "ActivityMention.UserId", "Baseline.UserId", "MasterChange.UserId",
-        "ProjectSnapshot.OwnerId",
+        "ProjectSnapshot.OwnerId", "ProjectGroup.OwnerId",
     };
 
     private readonly AppDb _db;
@@ -135,6 +135,8 @@ public class UserAdminService
         foreach (var n in await _db.Notifications.Where(n => n.UserId == f).ToListAsync()) { n.UserId = t; rows++; }
         foreach (var c in await _db.MasterChanges.Where(c => c.UserId == f).ToListAsync()) { c.UserId = t; rows++; }
         foreach (var s in await _db.ProjectSnapshots.Where(s => s.OwnerId == f).ToListAsync()) { s.OwnerId = t; rows++; }
+        // 프로젝트(과제 묶음) 담당 — 화면이 본 버전과 어긋나게 Version 을 올린다
+        foreach (var g in await _db.ProjectGroups.Where(g => g.OwnerId == f).ToListAsync()) { g.OwnerId = t; g.Version++; rows++; }
 
         // 유일 색인이 있는 개인 행: 겹치면 into 쪽에 합치고 from 쪽을 지운다
         var visits = await _db.ProjectVisits.Where(v => v.UserId == f || v.UserId == t).ToListAsync();

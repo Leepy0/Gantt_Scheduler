@@ -506,5 +506,23 @@ public static class Seeder
             (14, null));
 
         await db.SaveChangesAsync();
+
+        // 10) 프로젝트(과제 묶음) 견본 — 본사 물류 자동화 = 동선 Simulation + AGV 도입 + 용기 회수 개선.
+        // Simulation 의 마지막 단계가 끝나야 AGV 의 안정화 단계를 시작하는 과제 간 연결을 하나 둔다(프로젝트 간트의 화살표)
+        var group = new ProjectGroup
+        {
+            Name = "본사 물류 자동화", OwnerId = kim.Id, TargetDate = cal.NextWorkingDay(D(70)), State = ProjectState.Active,
+            Description = "A제품 물류 자동화 — 동선 검토 결과로 AGV 운영 로직을 정하고 용기 회수 방식을 맞춘다",
+            CreatedAt = now, UpdatedAt = now,
+        };
+        db.ProjectGroups.Add(group);
+        await db.SaveChangesAsync();
+        foreach (var gp in new[] { p1, p4 }) gp.GroupId = group.Id;
+        if (await db.Projects.FirstOrDefaultAsync(x => x.Title == "본사 A제품 용기 회수 프로세스 개선") is { } p8) p8.GroupId = group.Id;
+        var simLast = p4.Stages.OrderBy(x => x.SortOrder).Last();
+        var agvLater = p1.Stages.OrderBy(x => x.SortOrder).Skip(7).FirstOrDefault();
+        if (agvLater != null)
+            db.StageLinks.Add(new StageLink { PredecessorStageId = simLast.Id, SuccessorStageId = agvLater.Id, LagDays = 0, CreatedAt = now });
+        await db.SaveChangesAsync();
     }
 }

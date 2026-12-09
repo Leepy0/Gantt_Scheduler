@@ -160,6 +160,8 @@ public record ProjectView
     public string? CreatedBy { get; init; }
     public DateTime? CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
+    public int? GroupId { get; init; }                  // 묶인 프로젝트(과제 묶음)
+    public string? GroupName { get; init; }             // 그 이름 (상세에서만 — ProjectService.ViewAsync 가 채운다)
 
     public ChipView Chip { get; init; } = ChipView.None; // 상태 칩 (지연이면 '지연 D+n')
     public string StateLabel { get; init; } = "";       // 표 글자 (지연이면 '지연', 아니면 진행·보류·중단·완료)
@@ -463,6 +465,7 @@ public static class Views
             CreatedBy = detail ? p.CreatedBy?.Name : null,
             CreatedAt = detail ? p.CreatedAt : null,
             UpdatedAt = p.UpdatedAt,      // 목록·대시보드의 '최근 변경' 정렬에도 쓴다
+            GroupId = p.GroupId,
             Chip = ProjectChip(p.State, delayDays),
             StateLabel = StateLabel(p.State, delayDays),
             ReplanCount = withWorks && expected != null ? Rules.ReplanMoves(p, cal, today, expected).Count : 0,

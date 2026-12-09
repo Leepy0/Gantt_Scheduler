@@ -412,6 +412,36 @@ function patchPanes(anyPage) {
         assert((await page.locator('.ptable-row').count()) === 2, '검색 결과가 2건이 아님');
     });
 
+    await step('프로젝트 — 묶인 과제 요약 막대·단계 펼치기·과제 간 연결·가동 목표선, 일/주 칸, 진행률 칩, 과제 넣고 빼기', async () => {
+        await page.goto(BASE + '/Groups');
+        await page.locator('.group-card', { hasText: '본사 물류 자동화' }).click();
+        await page.waitForSelector('#gantt .g-row.project');
+        assert((await page.locator('#gantt .g-row.project').count()) === 3, '묶인 과제 줄이 3개가 아님');
+        // 과제 이름 옆 칩 = 진행률
+        assert(/^\d+%$/.test((await page.locator('#gantt .g-row.project .g-name-side .chip').first().innerText()).trim()), '과제 칩이 진행률이 아님');
+        assert((await page.locator('#gantt .g-goal').count()) === 1, '가동 목표선이 없음');
+        assert((await page.locator('#gantt .g-links svg > path').count()) === 1, '과제 간 연결선이 접힌 상태에서 없음');
+        await shot(page, 'd02g-group');
+        await page.locator('#gantt .g-row.project', { hasText: '3라인 AGV' }).locator('.g-toggle').click();
+        await page.waitForSelector('#gantt .g-row.stage');
+        assert((await page.locator('#gantt .g-row.stage').count()) === 8, 'AGV 단계 줄이 8개가 아님');
+        assert((await page.locator('#gantt .g-links svg > path').count()) === 1, '펼친 뒤 연결선이 없음');
+        await page.click('#zoom [data-zoom=day]');
+        assert((await page.locator('#gantt .g-tick').count()) > 20, '일 단위 칸이 아님');
+        await page.click('#zoom [data-zoom=week]');
+        // 과제 넣기 → 표에 생기고, 빼기 → 사라진다(과제는 남는다). 다른 단계가 보지 않는 막 등록한 과제로 한다(활동이 하나 늘어난다)
+        const pick = page.locator('#group-add select option', { hasText: '미주 A제품 AGV 도입 검토' });
+        const value = await pick.getAttribute('value');
+        await page.selectOption('#group-add select', value);
+        await Promise.all([page.waitForNavigation(), page.click('#group-add button[type=submit]')]);
+        assert(await page.locator('tr[data-member="' + value + '"]').count() === 1, '넣은 과제가 표에 없음');
+        await Promise.all([page.waitForNavigation(), page.click('[data-remove="' + value + '"]')]);
+        assert(await page.locator('tr[data-member="' + value + '"]').count() === 0, '뺀 과제가 표에 남음');
+        // 과제 상세 머리에 프로젝트 링크
+        await openProject(page, '본사 A제품 3라인 AGV 도입');
+        assert((await page.locator('#p-group').innerText()).includes('본사 물류 자동화'), '과제 상세에 프로젝트 링크가 없음');
+    });
+
     await step('대시보드 숫자·막대 — 누르면 같은 판정의 목록(7일 내 목표·올해 완료·유형), 조건 안내와 해제', async () => {
         await page.goto(BASE + '/');
         const due = +(await page.locator('[data-kpi=due] .kpi-value').innerText());

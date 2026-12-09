@@ -163,6 +163,9 @@ public partial class ProjectService
         var compared = await CompareWithAsync(p, compare, rounds);
         var view = Views.Project(p, _clock.Today, await LocationsAsync(), detail: true, calendar: await CalendarAsync(),
             crossLinks: await CrossLinksAsync(p.Stages.Select(s => s.Id).ToList()));
+        // 묶인 프로젝트 이름(머리의 링크) — 묶인 과제만 한 번 더 읽는다(GroupId 는 FK 없는 참조라 Include 할 수 없다)
+        var groupName = p.GroupId is int gid
+            ? await _db.ProjectGroups.AsNoTracking().Where(g => g.Id == gid).Select(g => g.Name).FirstOrDefaultAsync() : null;
         // 활동은 과제 그래프에 싣지 않고 따로 센다·읽는다. 오래된 대형 과제는 활동이 수천 건이라 변경할 때마다 전부 보내면 응답이 무겁다
         var acts = _db.Activities.AsNoTracking().Where(a => a.ProjectId == id);
         var total = await acts.CountAsync();
@@ -174,6 +177,8 @@ public partial class ProjectService
         var files = p.Attachments.ToDictionary(a => a.Id);
         return view with
         {
+            GroupId = groupName == null ? null : p.GroupId,
+            GroupName = groupName,
             CanDelete = Rules.CanDeleteProject(p, userId, _me.IsAdmin),
             CanRebaseline = Rules.CanRebaseline(p, userId, _me.IsAdmin),
             Attachments = view.Attachments?.Select(a => a with
