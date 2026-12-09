@@ -172,6 +172,11 @@ public static class Rules
     public static int ForecastOverDays(Stage s, DateOnly today, IReadOnlyDictionary<WorkItem, Expected>? expected) =>
         OverDays(Forecast(s, today, expected), s.TargetDate);
 
+    // 작업 목표 종료가 단계 목표일을 넘는 달력 일수 — 간트의 유일한 일정 경고(사용자 요청: 예상 종료 표시·임계 표시 대신).
+    // 끝난 단계는 지난 일이라 보지 않는다(0)
+    public static int BeyondStageDays(WorkItem w, Stage s) =>
+        s.CompletedDate != null ? 0 : OverDays(w.PlanEnd, s.TargetDate);
+
     // 예상 종료가 목표일을 넘는 달력 일수 (넘지 않거나 어느 하나가 없으면 0)
     public static int OverDays(DateOnly? forecast, DateOnly? target)
     {

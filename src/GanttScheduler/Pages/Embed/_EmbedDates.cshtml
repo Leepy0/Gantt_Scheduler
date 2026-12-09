@@ -1,0 +1,8 @@
+@model (DateOnly? Target, DateOnly? Done)
+@* 임베드 이름 옆 일정(사용자 요청): 목표 "~26.11.29" 연하게, 완료했으면 실적 완료일을 진하게 뒤에 붙인다 *@
+@if (Model.Target != null || Model.Done != null)
+{
+    <span class="eg-dates num">@if (Model.Target != null)
+    {<span class="eg-target" title="목표 @Model.Target.Value.ToString("yyyy-MM-dd")">~@Model.Target.Value.ToString("yy.MM.dd")</span>}@if (Model.Done != null)
+    {<b class="eg-done" title="완료 @Model.Done.Value.ToString("yyyy-MM-dd")">@Model.Done.Value.ToString("yy.MM.dd")</b>}</span>
+}

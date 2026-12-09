@@ -97,6 +97,17 @@ public class RulesTests
     }
 
     [Fact]
+    public void 단계_넘는_작업은_목표_종료가_단계_목표일보다_늦은_만큼()
+    {
+        var stage = new Stage { TargetDate = D(2) };
+        Assert.Equal(4, Rules.BeyondStageDays(Work(-4, 6), stage));
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 2), stage));
+        // 목표일이 없거나 끝난 단계는 경고하지 않는다
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 6), new Stage()));
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 6), new Stage { TargetDate = D(2), CompletedDate = D(1) }));
+    }
+
+    [Fact]
     public void 작업_상태는_실적_일자로_판정()
     {
         var planned = Work(1, 5);

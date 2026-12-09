@@ -55,11 +55,11 @@
                                 {<button type="button" class="eg-fold" data-eg-sfold="@r.StageId" aria-expanded="false" aria-label="@r.Name 작업 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>}
                                 else
                                 {<span class="eg-fold-gap" aria-hidden="true"></span>}@if (r.Role != null)
-                                {<span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                                {<span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
                             }
                             else
                             {
-                                <div class="eg-name" data-eg-sw="@r.StageId"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                                <div class="eg-name" data-eg-sw="@r.StageId"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
                             }
                         }
                     </div>

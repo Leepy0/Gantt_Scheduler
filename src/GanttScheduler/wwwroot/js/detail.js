@@ -154,7 +154,9 @@
 
         var chips = chip('', null, P.category) + stateChip(P);
         if (P.baselineAt) chips += slipChip(P.slipDays);
-        if (P.criticalCount > 0) chips += chip('warn', 'bolt', '임계 작업 ' + P.criticalCount);
+        // 일정 경고는 '단계 목표일을 넘는 작업' 하나만 (사용자 요청 — 임계·예상 종료 표시 대신). 개수는 서버가 단계마다 센 값
+        var beyond = P.stages.reduce(function (n, s) { return n + (s.beyondWorks || 0); }, 0);
+        if (beyond > 0) chips += chip('warn', 'alert', '단계 넘는 작업 ' + beyond);
 
         $('summary').innerHTML =
             '<div class="summary-top">' +
@@ -207,9 +209,9 @@
         }
         // 목표 막대: 끝나지 않은 작업은 끌어서 옮기거나 양 끝을 늘릴 수 있다 (단계 완료로 끝난 작업도 끝난 것으로 본다)
         bars.push({
-            from: w.planStart, to: w.planEnd, top: 10, h: 8, cls: 'plan' + (w.critical ? ' crit' : ''), anchor: true,
+            from: w.planStart, to: w.planEnd, top: 10, h: 8, cls: 'plan' + (w.beyondStage > 0 ? ' beyond' : ''), anchor: true,
             drag: w.actualEnd || w.closedOn ? null : 'move', kind: 'workPlan',
-            title: '목표 ' + w.planStart + ' ~ ' + w.planEnd + ' (근무일 ' + w.planWorkDays + '일)' + (w.critical ? ' · 여유 없음' : '')
+            title: '목표 ' + w.planStart + ' ~ ' + w.planEnd + ' (근무일 ' + w.planWorkDays + '일)' + (w.beyondStage > 0 ? ' · 단계 목표일 +' + w.beyondStage + '일' : '')
         });
         var top = 22, h = 12;
         if (w.closedOn) {
@@ -259,7 +261,7 @@
         P.stages.forEach(function (s, i) {
             var sideIcon = s.status === 'late' ? '<span class="alarm">' + icon('alert') + '</span>'
                 : s.status === 'done' ? '<span class="ok">' + icon('check') + '</span>'
-                : s.forecastOver > 0 ? '<span class="warn">' + icon('clock') + '</span>' : '';
+                : s.beyondWorks > 0 ? '<span class="warn" title="단계 목표일 넘는 작업 ' + s.beyondWorks + '개">' + icon('alert') + '</span>' : '';
             // 다른 과제 단계와의 연결이 어긋나면 (서버 판정). 자동으로 밀지 않는 위험 경고라 노랑 — 빨강은 지연 전용(단계 자체가 늦으면 위의 지연 표시)
             var crossBad = (s.crossLinks || []).filter(function (x) { return x.violated; });
             if (crossBad.length) sideIcon = '<span class="warn" title="' + esc(crossBad.map(function (x) { return crossLinkText(x) + ' — ' + crossViolationText(x); }).join('\n')) + '">' + icon('link') + '</span>' + sideIcon;
@@ -273,13 +275,8 @@
             // 미완료 단계의 목표 막대는 오른쪽 끝을 끌어 목표일을 바꿀 수 있다
             bars.forEach(function (b) { if (b.kind === 'plan' && !s.completedDate) b.drag = 'end'; });
 
+            // 작업 기준 예상 종료 표시는 두지 않는다(사용자 요청) — 작업이 단계를 넘으면 이름 칸·작업 막대의 경고로 보인다
             var marks = [];
-            if (s.forecast) {
-                marks.push({
-                    date: s.forecast, top: 12, cls: s.forecastOver > 0 ? 'over' : '',
-                    title: '작업 기준 예상 종료 ' + s.forecast + (s.forecastOver > 0 ? ' (목표일 +' + s.forecastOver + '일)' : '')
-                });
-            }
             if (showBaseline && s.baselineDate) {
                 marks.push({ date: s.baselineDate, top: 4, cls: 'tick', title: '계획 일정 ' + s.baselineDate + (s.slipDays ? ' (' + signed(s.slipDays) + '일)' : '') });
             }
@@ -294,7 +291,7 @@
             s.works.forEach(function (w) {
                 var side = '';
                 if (w.depViolation) side += '<span class="alarm" title="선행 작업보다 먼저 시작">' + icon('link') + '</span>';
-                else if (w.critical) side += '<span class="warn" title="여유 없음">' + icon('bolt') + '</span>';
+                else if (w.beyondStage > 0) side += '<span class="warn" title="단계 목표일 +' + w.beyondStage + '일">' + icon('alert') + '</span>';
                 if (w.late) side += '<span class="alarm">' + icon('alert') + '</span>';
                 else if (w.startLate) side += '<span class="warn" title="시작일이 지났는데 시작하지 않음">' + icon('clock') + '</span>';
                 rows.push({
@@ -312,7 +309,7 @@
         return (P.links || []).map(function (l) {
             var to = workById(l.to);
             var from = workById(l.from);
-            var cls = to && to.depViolation ? 'bad' : (to && from && to.critical && from.critical ? 'crit' : '');
+            var cls = to && to.depViolation ? 'bad' : '';
             var type = l.type || 'fs';
             return { from: 'w' + l.from, to: 'w' + l.to, cls: cls, type: type, fromSide: type === 'ss' ? 'start' : 'end', toSide: type === 'ff' ? 'end' : 'start' };
         });
@@ -417,8 +414,8 @@
             var dates = (s.targetDate ? '목표 ' + D.md(s.targetDate) : '목표일 미정') + (s.autoTarget ? ' (작업 기준)' : '') +
                 (s.completedDate ? '<br>완료 ' + D.md(s.completedDate) : '') +
                 (s.slipDays ? '<br>계획 일정 ' + signed(s.slipDays) + '일' : '');
-            var warn = s.forecastOver > 0
-                ? '<div class="stage-warn">' + icon('clock') + '작업 기준 예상 종료 ' + D.md(s.forecast) + ' · 목표일보다 ' + s.forecastOver + '일 늦음</div>'
+            var warn = s.beyondWorks > 0
+                ? '<div class="stage-warn">' + icon('alert') + '단계 목표일 넘는 작업 ' + s.beyondWorks + '개</div>'
                 : '';
             var cross = (s.crossLinks || []).length ? '<div class="stage-cross">' + crossChips(s) + '</div>' : '';
             var works = s.works.map(function (w) {
@@ -434,7 +431,7 @@
                 }).filter(Boolean);
                 var chips = workChip(w);
                 if (w.depViolation) chips += chip('alarm', 'link', '선행보다 이름');
-                else if (w.critical) chips += chip('warn', 'bolt', '임계');
+                else if (w.beyondStage > 0) chips += chip('warn', 'alert', '단계 +' + w.beyondStage + '일');
                 return '<li><button type="button" class="work-item" data-work="' + w.id + '">' +
                     '<span class="work-title">' + esc(w.title) + '</span><span class="work-chips">' + chips + '</span>' +
                     '<span class="work-meta">' + (who ? esc(who) + ' · ' : '') + range +

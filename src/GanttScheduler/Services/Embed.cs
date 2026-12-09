@@ -55,8 +55,10 @@ public record EmbedStageCol(int Id, string Name, DateOnly? Target, DateOnly? Com
 public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 칸 번호(0부터)와 칸 수
 
 // StageId: 단계 줄은 그 단계, 작업 줄은 속한 단계(간략히·접기 기준). Role: 단계의 자리(이전·진행·다음, 그 밖은 null — 간략히에서 숨김).
-// HasWorks: 작업이 있는 단계 줄 — 막대(Parts)는 단계 요약으로, 작업을 접었을 때만 보인다
-public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, int StageId = 0, string? Role = null, bool HasWorks = false);
+// HasWorks: 작업이 있는 단계 줄 — 막대(Parts)는 단계 요약으로, 작업을 접었을 때만 보인다.
+// Target·Done: 이름 옆에 적는 목표일(단계 목표일·작업 목표 종료)과 실적 완료일(사용자 요청 — "~26.11.29" 연하게, 완료일 진하게)
+public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, int StageId = 0, string? Role = null, bool HasWorks = false,
+    DateOnly? Target = null, DateOnly? Done = null);
 
 // Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
 public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
@@ -70,7 +72,8 @@ public record EmbedSchedule(int ProjectId, string Title, string Stamp, string As
 
 // 프로젝트(과제 묶음) 임베드: 과제마다 머리 줄(요약 막대·진행률) + 단계 줄. Goal: 완료 목표일의 날짜 칸 번호(범위 밖·없으면 null)
 // Role: 단계 줄의 자리 — "이전"(직전 완료 단계)·"진행"(첫 미완료 단계)·"다음". 과제 줄은 null
-public record EmbedGroupRow(int ProjectId, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, string? Role = null);
+public record EmbedGroupRow(int ProjectId, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, string? Role = null,
+    DateOnly? Target = null, DateOnly? Done = null);
 
 public record EmbedGroupGantt(int GroupId, string Name, string Stamp, string AsOf, DateOnly WeekFrom, DateOnly WeekTo,
     List<EmbedDay> Days, List<EmbedGroupRow> Rows, int? Goal, DateOnly? TargetDate, DateOnly? Expected, int? Slack, int Progress,
@@ -141,7 +144,7 @@ public class EmbedService
         // 줄: 단계마다 머리 줄 하나, 그 아래 작업. 작업이 없는 단계는 머리 줄에 단계 막대를 그린다.
         // 작업이 있는 단계도 머리 줄에 요약 막대(단계 시작 ~ 목표)를 둔다 — 작업을 접었을 때 단계 일정이 보이게
         var roles = AroundCurrent(v.Stages, s => s.Status).ToDictionary(x => x.Item.Id, x => x.Role);
-        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip, int StageId, bool HasWorks)>();
+        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip, int StageId, bool HasWorks, DateOnly? Target, DateOnly? Done)>();
         foreach (var s in v.Stages)
         {
             var tone = ToneOf(s);
@@ -151,13 +154,13 @@ public class EmbedService
             var to = s.TargetDate ?? (hasWorks ? s.Works.Max(w => w.PlanEnd) : null);
             if (from != null && to != null)
                 parts = Rules.Bar(from.Value <= to.Value ? from.Value : to.Value, to.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
-            bars.Add((s.Name, true, tone, parts, StageTip(s), s.Id, hasWorks));
+            bars.Add((s.Name, true, tone, parts, StageTip(s), s.Id, hasWorks, s.TargetDate, s.CompletedDate));
             foreach (var w in s.Works)
             {
                 var doneOn = w.ActualEnd ?? w.ClosedOn;
                 var wparts = Rules.Bar(w.PlanStart, w.PlanEnd, doneOn, w.ActualStart != null, today);
                 bars.Add((w.Title, false, wparts.Any(x => x.Tone == Rules.Tone.Late) ? Rules.Tone.Late : wparts[0].Tone,
-                    wparts, WorkTip(w), s.Id, false));
+                    wparts, WorkTip(w), s.Id, false, w.PlanEnd, doneOn));
             }
         }
 
@@ -171,7 +174,7 @@ public class EmbedService
 
         var rows = bars.Select(b => new EmbedRow(b.Name, b.IsStage, b.Tone,
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
-            b.Tip, b.StageId, b.IsStage && roles.TryGetValue(b.StageId, out var role) ? role : null, b.HasWorks)).ToList();
+            b.Tip, b.StageId, b.IsStage && roles.TryGetValue(b.StageId, out var role) ? role : null, b.HasWorks, b.Target, b.Done)).ToList();
 
         var (changes, more) = await ChangesAsync(acts.Select(a => new ActRow(a.Type, a.Text, a.OldValue, a.NewValue, a.At, a.Reason, a.ReasonCode, null)).ToList());
 
@@ -220,7 +223,7 @@ public class EmbedService
         var today = _clock.Today;
         var (weekFrom, weekTo) = Reporting.WeekOf(today);
 
-        var bars = new List<(int Pid, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip, string? Role)>();
+        var bars = new List<(int Pid, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip, string? Role, DateOnly? Target, DateOnly? Done)>();
         foreach (var m in g.Members)
         {
             var end = m.EndTarget ?? m.StartDate;
@@ -229,7 +232,7 @@ public class EmbedService
             var tone = m.DelayDays > 0 ? Rules.Tone.Late : m.State == "done" ? Rules.Tone.Done : m.State == "active" ? Rules.Tone.Current : Rules.Tone.Planned;
             bars.Add((m.Id, m.Title, true, m.Progress, tone, parts,
                 $"{m.Title} · {m.Corporation} · {m.Owner} · 진행률 {m.Progress}% · 목표 종료 {M(m.EndTarget)} · 예상 {M(m.Expected)}"
-                + (m.DelayDays > 0 ? $" · 지연 {m.DelayDays}일" : ""), null));
+                + (m.DelayDays > 0 ? $" · 지연 {m.DelayDays}일" : ""), null, null, null));
             // 단계는 이전·진행·다음 세 줄만(사용자 요청 — 과제가 여럿이면 단계 전부는 길어 지금 어디인지 보기 어렵다)
             foreach (var (s, role) in AroundCurrent(m.Stages))
             {
@@ -238,7 +241,7 @@ public class EmbedService
                 if (s.TargetDate != null)
                     sp = Rules.Bar(s.PlanFrom ?? s.TargetDate.Value, s.TargetDate.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
                 bars.Add((m.Id, s.Name, false, null, st, sp,
-                    $"{m.Title} · {s.Name} · 목표 {M(s.TargetDate)}" + (s.CompletedDate != null ? $" · 완료 {M(s.CompletedDate)}" : "") + (s.LateDays > 0 ? $" · 지연 {s.LateDays}일" : ""), role));
+                    $"{m.Title} · {s.Name} · 목표 {M(s.TargetDate)}" + (s.CompletedDate != null ? $" · 완료 {M(s.CompletedDate)}" : "") + (s.LateDays > 0 ? $" · 지연 {s.LateDays}일" : ""), role, s.TargetDate, s.CompletedDate));
             }
         }
 
@@ -250,7 +253,7 @@ public class EmbedService
         for (var d = start; d <= stop; d = d.AddDays(1))
             days.Add(new EmbedDay(d, !cal.IsWorkingDay(d), d.DayOfWeek == DayOfWeek.Monday, d == today, System.Globalization.ISOWeek.GetWeekOfYear(d.ToDateTime(TimeOnly.MinValue))));
         var rows = bars.Select(b => new EmbedGroupRow(b.Pid, b.Name, b.IsProject, b.Progress, b.Tone,
-            b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(), b.Tip, b.Role)).ToList();
+            b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(), b.Tip, b.Role, b.Target, b.Done)).ToList();
 
         // 이번 주 변경: 묶인 과제 모두(줄 앞에 과제 이름)
         var ids = g.Members.Select(m => m.Id).ToList();

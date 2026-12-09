@@ -704,11 +704,11 @@ dialog.sheet { overflow: hidden; }
 /* ── 켜고 끄는 버튼 ────────────────────────────────────────── */
 .btn.toggle.on { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
 
-/* ── 간트: 계획 일정·임계·드래그·의존선 ───────────────────────── */
+/* ── 간트: 계획 일정·단계 넘는 작업·드래그·의존선 ───────────────────────── */
 .lg.base { height: 3px; background: var(--text-3); }
-.lg.crit { background: var(--plan); box-shadow: inset 0 0 0 2px var(--warn-mid); }
+.lg.beyond { background: var(--plan); box-shadow: inset 0 0 0 2px var(--warn-mid); }
 .g-bar.base { background: var(--text-3); border-radius: 1px; opacity: .7; }
-.g-bar.crit { box-shadow: inset 0 0 0 2px var(--warn-mid); }
+.g-bar.beyond { box-shadow: inset 0 0 0 2px var(--warn-mid); }
 .g-mark.tick { width: 3px; height: 7px; border: 0; border-radius: 1px; background: var(--text-3); transform: translate(-50%, 0); opacity: .8; }
 
 .g-bar.draggable { overflow: visible; cursor: grab; touch-action: pan-x pan-y; }
@@ -1613,7 +1613,7 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .embed-sum { font-size: var(--fs-xs); color: var(--text-2); }
 .embed-sum b { font-weight: 600; }
 .embed-sum .late { color: var(--alarm); }
-.eg-group .eg-names { width: 220px; }
+.eg-group .eg-names { width: 300px; }
 .eg-group .eg-name { text-align: left; display: flex; align-items: center; gap: 4px; }
 .eg-group .eg-name a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .eg-group .eg-name:not(.is-project) { padding-left: 20px; color: var(--text-2); }
@@ -1653,7 +1653,7 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-fold svg { width: 12px; height: 12px; transition: transform .15s; }
 .eg-name.folded .eg-fold svg { transform: rotate(-90deg); }
 /* 과제 임베드: 단계 줄에 접기 단추·자리 표시, 작업 줄은 들여 씀. 작업이 있는 단계의 요약 막대는 접었을 때만 */
-.eg-task .eg-names { width: 200px; }
+.eg-task .eg-names { width: 290px; }
 .eg-task .eg-name { text-align: left; display: flex; align-items: center; gap: 4px; }
 .eg-task .eg-name a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .eg-task .eg-name:not(.is-stage) { padding-left: 30px; color: var(--text-2); }
@@ -1661,6 +1661,10 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-task .eg-row.has-works:not(.folded) .eg-bar { display: none; }
 .eg-task .eg-row.has-works.folded .eg-bar { opacity: .85; }
 .eg-group .eg-name:not(.is-project) { padding-left: 8px; }
+/* 이름 옆 일정: 목표는 연하게(~26.11.29), 실적 완료일은 진하게. 이름이 길면 이름이 먼저 줄어든다 */
+.eg-dates { flex: none; margin-left: auto; padding-left: 6px; display: inline-flex; gap: 4px; font-weight: 400; }
+.eg-target { color: var(--text-3); }
+.eg-done { color: var(--text); font-weight: 700; }
 .eg-role { flex: none; min-width: 28px; padding: 0 4px; line-height: 16px; border-radius: 8px; text-align: center; font-size: 10px; color: var(--text-3); border: 1px solid var(--line-strong); background: var(--surface); }
 .eg-role.now { color: var(--accent); border-color: var(--accent-mid); background: var(--accent-weak); font-weight: 600; }
 [data-eg-of][hidden] { display: none !important; }

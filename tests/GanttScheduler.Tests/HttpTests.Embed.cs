@@ -59,6 +59,8 @@ public partial class HttpTests
         Assert.Contains("data-eg-sfold-all", html);
         Assert.Contains("data-eg-role=\"진행\"", html);
         Assert.Matches(@"data-eg-sw=""\d+""", html);
+        // 이름 옆 일정: 목표 "~yy.MM.dd"(연하게), 완료했으면 실적 완료일(진하게)
+        Assert.Matches(@"<span class=""eg-target""[^>]*>~\d{2}\.\d{2}\.\d{2}</span>", html);
         Assert.Contains("data-eg-mode data-default=\"full\"", WebUtility.HtmlDecode(await client.GetStringAsync($"/Embed/Gantt?project={projectId}&view=full")));
         // 날짜 줄의 월요일 글자에 ISO 주차
         Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);

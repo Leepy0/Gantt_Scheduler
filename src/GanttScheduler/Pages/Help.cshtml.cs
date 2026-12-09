@@ -21,7 +21,7 @@ public class HelpModel : PageModel
         ("paste", "CSV 로 한 번에 넣기"),
         ("workdays", "근무일"),
         ("links", "의존 관계 — 유형과 간격"),
-        ("float", "여유와 임계 작업"),
+        ("float", "여유와 단계 넘는 작업"),
         ("baseline", "계획 일정과 차수"),
         ("risk", "지연 위험 · 정체"),
         ("notify", "알림 · 관심 과제"),

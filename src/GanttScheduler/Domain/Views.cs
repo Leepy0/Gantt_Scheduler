@@ -35,6 +35,7 @@ public record WorkView
     public DateOnly? ExpectedEnd { get; init; }
     public int ExpectedSlip { get; init; }              // 예상 종료가 목표 종료보다 늦은 근무일 (늦지 않으면 0)
     public bool StartLate { get; init; }                // 목표 시작일이 지났는데 아직 시작하지 않음
+    public int BeyondStage { get; init; }               // 목표 종료가 단계 목표일을 넘는 일수 (Rules.BeyondStageDays, 넘지 않으면 0)
 }
 
 public record CheckView(int Id, string Text, bool Done, string? DoneBy, DateTime? DoneAt);
@@ -59,6 +60,7 @@ public record StageView
     public DateOnly? ActualTo { get; init; }
     public DateOnly? Forecast { get; init; }
     public int ForecastOver { get; init; }
+    public int BeyondWorks { get; init; }               // 목표 종료가 단계 목표일을 넘는 작업 수 (간트 경고)
     public DateOnly? InboundHint { get; init; }
     public List<CheckView> Checks { get; init; } = new();
     public int CheckDone { get; init; }
@@ -295,6 +297,7 @@ public static class Views
             ExpectedEnd = expected?.End,
             ExpectedSlip = open && expected != null ? Math.Max(0, cal.Distance(w.PlanEnd, expected.End)) : 0,
             StartLate = startLate,
+            BeyondStage = stage == null ? 0 : Rules.BeyondStageDays(w, stage),
         };
     }
 
@@ -383,6 +386,7 @@ public static class Views
                 Works = works,
                 OpenWorks = withWorks && s.CompletedDate == null ? s.Works.Count(w => w.ActualEnd == null) : 0,
                 LaterWorks = withWorks ? Rules.CascadeWorks(p, s).Count() : 0,
+                BeyondWorks = withWorks ? s.Works.Count(w => Rules.BeyondStageDays(w, s) > 0) : 0,
                 DoneLate = Rules.IsDoneLate(s),
                 Chip = StageChip(status, lateDays),
                 DueChip = (status is StageStatus.Current or StageStatus.Planned) && s.TargetDate != null
