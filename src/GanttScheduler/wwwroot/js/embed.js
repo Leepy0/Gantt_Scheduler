@@ -20,6 +20,17 @@
         if (x > 0) box.scrollLeft = x;
     }
 
+    // 이번 주 변경 접기·펴기: 보는 사람이 펼쳐 두면 30초마다 화면을 바꿔도, 다음에 열어도 펼친 채로 둔다.
+    // 넣은 사이트 안(제3자 iframe)에서는 저장소가 막히거나 나뉠 수 있어 실패하면 기본(접힘)으로 둔다
+    var OPEN_KEY = 'embed-changes-open';
+    function savedOpen() { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } }
+    function saveOpen(open) { try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (e) { /* 기억 못 해도 접고 펴기는 된다 */ } }
+    var openNow = savedOpen();
+    function applyOpen() {
+        var c = document.querySelector('[data-eg-changes]');
+        if (c) c.open = openNow;
+    }
+
     function replace(html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var next = doc.getElementById('embed');
@@ -29,6 +40,7 @@
         var box = cur.querySelector('[data-eg-scroll]');
         var left = box ? box.scrollLeft : null;
         cur.replaceWith(next);
+        applyOpen();
         var nbox = next.querySelector('[data-eg-scroll]');
         if (nbox && left != null) nbox.scrollLeft = left; else scrollToToday();
         postHeight();
@@ -59,14 +71,22 @@
     var lastHeight = 0;
     function postHeight(force) {
         if (window.parent === window) return;
-        var h = Math.ceil(document.documentElement.scrollHeight);
+        // 문서 전체 높이(scrollHeight)는 iframe 창 높이보다 작아지지 않아 접었을 때 줄어든 높이를 알릴 수 없다 — 내용(body) 높이를 잰다
+        var h = Math.ceil(document.body.getBoundingClientRect().height);
         if (h === lastHeight && force !== true) return;
         lastHeight = h;
         window.parent.postMessage({ type: 'gantt-scheduler-embed', height: h, path: location.pathname }, '*');
     }
 
+    applyOpen();
     scrollToToday();
     postHeight();
+    // toggle 은 버블링되지 않아 붙잡기 단계에서 받는다(30초마다 바뀌는 #embed 에도 그대로 듣는다)
+    document.addEventListener('toggle', function (e) {
+        if (!e.target.matches || !e.target.matches('[data-eg-changes]')) return;
+        if (e.target.open !== openNow) { openNow = e.target.open; saveOpen(openNow); }
+        postHeight();
+    }, true);
     window.addEventListener('resize', postHeight);
     // 글꼴·가로 스크롤 막대처럼 늦게 정해지는 높이도 따라가게 내용 크기를 지켜본다
     if (window.ResizeObserver) new ResizeObserver(function () { postHeight(); }).observe(document.body);

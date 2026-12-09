@@ -44,6 +44,9 @@ public partial class HttpTests
         Assert.Contains("data-embed-gantt", html);
         Assert.Contains("이번 주 변경", html);
         Assert.Contains(": 종료 12/10 → 12/12", html);
+        // 이번 주 변경은 접힌 채(open 없음)로 내려가고 제목 줄에 건수가 보인다 — 펼침은 embed.js 가 기억한 값으로 연다
+        Assert.Contains("<details class=\"eg-changes\" data-eg-changes>", html);
+        Assert.Matches(@"eg-count num"">\d+건", html);
         Assert.Contains("eg-bar", html);
         // 날짜 줄의 월요일 글자에 ISO 주차
         Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);

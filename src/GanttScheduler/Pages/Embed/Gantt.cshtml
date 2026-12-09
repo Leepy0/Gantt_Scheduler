@@ -83,8 +83,11 @@
                 <partial name="_EmbedLegend" model="true" />
             }
 
-            <section class="eg-changes" aria-labelledby="eg-changes-h">
-                <h2 id="eg-changes-h">이번 주 변경 <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2>
+            @* 이번 주 변경은 길어지면 넣은 사이트의 화면을 밀어내므로 기본은 접어 두고 건수만 보인다.
+               펼친 상태는 embed.js 가 이 브라우저에 기억하고, 접고 펼 때마다 iframe 높이를 다시 알린다 *@
+            var changeCount = d.Changes.Sum(g => g.Lines.Count) + d.MoreChanges;
+            <details class="eg-changes" data-eg-changes>
+                <summary><h2 id="eg-changes-h">이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
                 @if (d.Changes.Count == 0)
                 {
                     <p class="muted">이번 주에 바뀐 일정·진행이 없습니다.</p>
@@ -106,7 +109,7 @@
                         <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 <a href="@detail" target="_blank" rel="noopener">과제 화면</a>의 활동에서 볼 수 있습니다.</p>
                     }
                 }
-            </section>
+            </details>
         }
     </div>
     <script src="~/js/embed.js" asp-append-version="true"></script>
