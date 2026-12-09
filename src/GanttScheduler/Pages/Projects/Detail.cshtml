@@ -41,6 +41,7 @@
             <div class="seg small" id="view-mode" role="group" aria-label="보기 방식">
                 <button type="button" data-view="gantt"><svg class="ic"><use href="#i-gantt" /></svg>간트</button>
                 <button type="button" data-view="list"><svg class="ic"><use href="#i-list" /></svg>목록</button>
+                <button type="button" data-view="table" title="단계·작업을 한 표에서 고치고 한 번에 저장"><svg class="ic"><use href="#i-edit" /></svg>표 편집</button>
             </div>
             <div class="seg small" id="zoom" role="group" aria-label="간트 배율">
                 <button type="button" data-zoom="day">일</button>
@@ -78,6 +79,7 @@
             </div>
         </div>
         <div id="schedule-list" class="stage-list" hidden></div>
+        <div id="schedule-table" hidden></div>
     </section>
 
     <section class="tab-panel" id="tab-info" hidden></section>
@@ -148,6 +150,7 @@
     <script src="~/js/plan-preview.js" asp-append-version="true"></script>
     <script src="~/js/quick.js" asp-append-version="true"></script>
     <script src="~/js/works-paste.js" asp-append-version="true"></script>
+    <script src="~/js/table-edit.js" asp-append-version="true"></script>
     <script src="~/js/location-picker.js" asp-append-version="true"></script>
     <script src="~/js/detail.js" asp-append-version="true"></script>
     <script src="~/js/embed-share.js" asp-append-version="true"></script>

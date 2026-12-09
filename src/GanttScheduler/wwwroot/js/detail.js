@@ -462,10 +462,13 @@
     }
 
     function renderSchedule(keepScroll) {
-        var isGantt = view === 'gantt';
+        var isGantt = view === 'gantt', isTable = view === 'table';
         $('schedule-gantt').hidden = !isGantt;
-        $('schedule-list').hidden = isGantt;
+        $('schedule-list').hidden = view !== 'list';
+        $('schedule-table').hidden = !isTable;
         ['zoom', 'go-today', 'show-baseline', 'show-links'].forEach(function (id) { $(id).hidden = !isGantt; });
+        // 표 편집에서는 표가 단계 일정 편집·정렬을 대신한다
+        ['stage-sort', 'edit-schedule'].forEach(function (id) { $(id).hidden = isTable; });
         document.querySelectorAll('#view-mode [data-view]').forEach(function (b) {
             b.classList.toggle('on', b.dataset.view === view);
             b.setAttribute('aria-pressed', b.dataset.view === view ? 'true' : 'false');
@@ -479,8 +482,16 @@
         // 재계획: 예측과 목표가 다른 미착수 작업이 있을 때만 (서버가 센 수)
         $('replan').hidden = !(P.replanCount > 0);
         $('replan-count').textContent = P.replanCount > 0 ? String(P.replanCount) : '';
+        if (isTable) $('replan').hidden = true;
         if (tab !== 'schedule') return;      // 숨겨진 상태에서는 폭을 잴 수 없다
-        if (isGantt) renderGantt(keepScroll); else renderList();
+        if (isGantt) renderGantt(keepScroll);
+        else if (isTable) TableEdit.show(tableCtx());
+        else renderList();
+    }
+
+    // 표 편집(table-edit.js)에 넘기는 것: 저장은 다른 변경과 같은 길(api → 최신 과제로 다시 그림)
+    function tableCtx() {
+        return { host: $('schedule-table'), project: function () { return P; }, api: api, url: detailUrl, me: data.me.name, reasons: REASONS };
     }
 
     // ── 정보 ────────────────────────────────────────────────────────
@@ -1811,10 +1822,35 @@
                 '<div class="inline-btns"><button type="button" class="btn small" data-add-comment>' + icon('comment') + '등록</button>' +
                 '<button type="button" class="btn small" data-add-image>' + icon('clip') + '이미지</button></div></div>';
         }
-        // 새 작업: 정보와 일정을 한 화면에 이어 적는다(칸을 오가지 않게 — 사용자 요청). 진행 칸은 저장 뒤에 쓰므로 숨겨 둔다(입력 이름은 그대로 쓴다)
+        // 새 작업(C안 — 사용자 요청 '작업 편의성'): 자주 쓰는 칸만 위에 — 작업명 · 담당 · 선행(한 개) · 시작 · 근무일 · 종료.
+        // 처음 일정은 서버가 고른 선행이 끝난 다음 근무일부터 기본 기간으로 정한다(SuggestWork). 단계·부담당·메모·선행 여러 개는 '자세히'에 접어 둔다.
+        // 진행 칸은 저장 뒤에 쓰므로 숨겨 둔다(입력 이름은 그대로 쓴다)
+        var newHtml = '';
+        if (isNew) {
+            newHtml = '<div class="form">' +
+                field('title', '작업명', '<input name="title" maxlength="' + LIM.workTitle + '" required placeholder="여러 줄 붙여넣기 = 여러 개 추가" />') +
+                '<div class="field-row">' +
+                field('owner', '담당', '<input name="owner" maxlength="' + LIM.userName + '" list="dl-users" autocomplete="off" value="' + esc(data.me.name) + '" />') +
+                field('quickPre', '선행', '<select name="quickPre" data-quick-pre></select><span class="hint" data-pre-auto-note hidden>시작일을 앞당겨 기본 선행 해제</span>', true) +
+                '</div>' +
+                '<div class="field-row three">' +
+                field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + planStart + '"' + (stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
+                field('days', '근무일', '<input type="number" name="days" min="1" max="999" inputmode="numeric" />') +
+                field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + planEnd + '" />') +
+                '</div><span class="hint" data-plan-hint></span> <span class="hint" data-stage-window></span>' +
+                '<div data-work-preview></div>' +
+                '<details class="more-fields" data-more><summary>' + icon('plus') + '자세히 — 단계 · 부담당 · 메모 · 선행 여러 개</summary><div class="form">' +
+                field('stageId', '단계', '<select name="stageId">' + stageOptions + '</select>') +
+                field('coOwner', '부담당', '<input name="coOwner" maxlength="' + LIM.userName + '" list="dl-users" autocomplete="off" />', true) +
+                field('note', '메모', '<textarea name="note" rows="2" maxlength="' + LIM.workNote + '"></textarea>', true) +
+                '<div class="field" data-field="predecessors"><span class="label">선행 여러 개 <span class="opt">선택</span>' + helpQ('links', '의존 관계 — 유형과 간격') + '</span>' +
+                '<label class="check pre-other"><input type="checkbox" data-pre-other />다른 단계 표시</label>' +
+                preHtml + '<span class="hint" data-pre-picked hidden></span></div>' +
+                '</div></details></div>' +
+                '<div hidden>' + progressPane + '</div>';
+        }
         var html = isNew
-            ? '<div class="form">' + infoPane + '<div class="sheet-section" data-new-plan><h3>일정 <span class="muted" data-stage-window></span></h3>' + planPane + '</div></div>' +
-              '<div hidden>' + progressPane + '</div>'
+            ? newHtml
             : '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div><div data-pane="progress">' + progressPane + '</div>';
 
         // 동시 수정 뒤 '다른 사용자가 바꾼 값' 표시용 이름
@@ -1824,6 +1860,129 @@
                 return x ? x.title + '(' + linkLabel(l.type, l.lagDays) + ')' : '';
             }).filter(Boolean).join(', ') || '없음';
         }
+        // 새 작업 팝업의 '선행' 한 개 고르기와 처음 일정(서버 제안). 자세히의 선행 여러 개(체크 상자)와 같은 값을 본다
+        var datesTouched = false;
+        function stageWorksOf(stageId) {
+            var st = stageById(stageId);
+            return st ? st.works.slice().sort(function (a, b) { return a.planEnd < b.planEnd ? -1 : a.planEnd > b.planEnd ? 1 : a.id - b.id; }) : [];
+        }
+        function quickPreHtml(stageId, selected) {
+            var list = stageWorksOf(stageId);
+            return '<option value="">없음 — 단계 시작일부터</option>' + list.map(function (x) {
+                return '<option value="' + x.id + '"' + (x.id === selected ? ' selected' : '') + '>' + esc(x.title) + ' 뒤 (' + D.md(x.planEnd) + ' 종료)</option>';
+            }).join('') + '<option value="many" hidden>여러 개 — 자세히에서 고름</option>';
+        }
+        function bindNewWork(form, sheet, f) {
+            var sel = f.quickPre;
+            var winNote = form.querySelector('[data-stage-window]');
+            var showWin = function (st) { winNote.textContent = st && st.targetDate ? '단계 ' + st.name + ' ~ ' + D.md(st.targetDate) : '단계 목표일 미정'; };
+            // 고른 선행 하나를 체크 상자에도 맞춘다(저장은 체크 상자의 연결로 한다)
+            function applyQuick() {
+                var id = sel.value === 'many' ? null : +sel.value || null;
+                if (sel.value === 'many') return;
+                form.querySelectorAll('input[name=pre]').forEach(function (box) {
+                    box.checked = +box.value === id;
+                    box.closest('.pre-row').querySelector('.pre-opts').hidden = !box.checked;
+                });
+                filterPre();
+            }
+            function syncQuick() {
+                var picked = selectedLinks(form);
+                if (picked.length > 1) { sel.querySelector('option[value=many]').hidden = false; sel.value = 'many'; return; }
+                var id = picked.length ? picked[0].predecessorId : '';
+                if (id && !sel.querySelector('option[value="' + id + '"]')) {
+                    var x = workById(id);
+                    sel.insertAdjacentHTML('beforeend', '<option value="' + id + '">' + esc(x ? x.title : '') + ' 뒤</option>');
+                }
+                sel.value = String(id);
+            }
+            async function suggest() {
+                if (datesTouched) return;
+                var days = +f.days.value || null;
+                var pre = sel.value && sel.value !== 'many' ? sel.value : '';
+                try {
+                    var r = await App.get(detailUrl('SuggestWork') + '&stageId=' + f.stageId.value + (pre ? '&predId=' + pre : '') + (days ? '&days=' + days : ''));
+                    if (datesTouched) return;
+                    // 사람이 아직 아무것도 적지 않았으면 제안 값을 '처음 값'으로 본다(닫을 때 버릴지 묻지 않게)
+                    var clean = !sheet.isDirty();
+                    f.planStart.value = r.start;
+                    f.planEnd.value = r.end;
+                    f.days.value = r.days;
+                    if (clean) sheet.markInitial();
+                    preview.update();
+                } catch (err) { /* 처음 일정은 도움일 뿐 — 날짜 칸은 그대로 */ }
+            }
+            function fillQuick(selected) {
+                sel.innerHTML = quickPreHtml(+f.stageId.value, selected);
+            }
+            // 처음: 단계의 가장 늦게 끝나는 작업 뒤로 잇는다
+            var list = stageWorksOf(+f.stageId.value);
+            fillQuick(list.length ? list[list.length - 1].id : null);
+            applyQuick();
+            showWin(stageById(+f.stageId.value));
+            suggest();
+            // 처음 고른 선행은 추측이다: 사람이 그 선행이 끝나기 전으로 시작을 적으면 풀어 준다(직접 고른 선행은 그대로 — 저장 전 미리보기가 막는 이유를 보인다)
+            var predAuto = true;
+            var autoNote = form.querySelector('[data-pre-auto-note]');
+            sel.addEventListener('change', function () { predAuto = false; autoNote.hidden = true; applyQuick(); suggest(); preview.update(); });
+            var releaseAuto = function () {
+                var x = predAuto && sel.value && sel.value !== 'many' ? workById(+sel.value) : null;
+                if (!x || !f.planStart.value || f.planStart.value > x.planEnd) return;
+                sel.value = '';
+                applyQuick();
+                autoNote.hidden = false;
+                preview.update();
+            };
+            f.planStart.addEventListener('input', releaseAuto);
+            f.planStart.addEventListener('change', releaseAuto);
+            form.querySelector('[data-pre-list]').addEventListener('change', syncQuick);
+            f.stageId.addEventListener('change', function () {
+                var st = stageById(+f.stageId.value);
+                showWin(st);
+                if (st && st.workMin) f.planStart.min = st.workMin;
+                var l = stageWorksOf(+f.stageId.value);
+                fillQuick(l.length ? l[l.length - 1].id : null);
+                applyQuick();
+                suggest();
+            });
+            ['planStart', 'planEnd'].forEach(function (n) { f[n].addEventListener('input', function () { datesTouched = true; }); });
+            // 근무일을 고치면 종료를 서버가 정한다(시작은 그대로)
+            f.days.addEventListener('change', async function () {
+                var d = +f.days.value;
+                if (!(d >= 1) || !f.planStart.value) return;
+                try {
+                    f.planEnd.value = (await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + d)).end;
+                    preview.update();
+                } catch (err) { sheet.setError(err.message, 'days'); }
+            });
+            // 시작을 옮기면 근무일을 지켜 종료도 옮긴다
+            f.planStart.addEventListener('change', async function () {
+                var d = +f.days.value;
+                if (!(d >= 1) || !f.planStart.value) return;
+                try { f.planEnd.value = (await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + d)).end; preview.update(); } catch (err) { /* 미리보기가 알린다 */ }
+            });
+            // 작업명 칸에 여러 줄을 붙여 넣으면 '작업 여러 개 추가'로 넘긴다
+            f.title.addEventListener('paste', function (e) {
+                var text = (e.clipboardData || window.clipboardData).getData('text');
+                if (!text || text.trim().indexOf('\n') < 0) return;
+                e.preventDefault();
+                var st = stageById(+f.stageId.value);
+                sheet.close();
+                openWorksPaste(st, text);
+            });
+            // '저장 후 계속 추가': 날짜를 서버 제안 그대로 두었으면 방금 만든 작업 뒤로 다음 작업을 잇는다.
+            // 사람이 날짜를 고쳤으면(같은 날 여러 작업 등) 날짜·선행을 그대로 둔다
+            sheet.chainAfter = function (id) {
+                if (datesTouched) { syncQuick(); fillQuick(sel.value === 'many' ? null : +sel.value || null); syncQuick(); return; }
+                fillQuick(id);
+                predAuto = true;
+                form.querySelector('[data-pre-list]').innerHTML = preListHtml([{ predecessorId: id, type: 'fs', lagDays: 0 }]);
+                filterPre();
+                datesTouched = false;
+                suggest();
+            };
+        }
+
         var preview = null;
         var continueNext = false;    // '저장 후 계속 추가'로 제출했는가
         var workConflict = null;     // 아래 onConflict — 삭제가 409 일 때도 같은 맞추기를 한다
@@ -1922,7 +2081,15 @@
                             clientToday: App.localToday()
                         });
                     },
-                    onResult: function (r) { planHint.textContent = r && r.workDays != null ? '근무일 ' + r.workDays + '일' : ''; }
+                    onResult: function (r) {
+                        planHint.textContent = r && r.workDays != null && !f.days ? '근무일 ' + r.workDays + '일' : '';
+                        if (f.days && r && r.workDays != null && document.activeElement !== f.days && f.days.value !== String(r.workDays)) {
+                            // 서버가 센 근무일을 넣을 뿐이다 — 사람이 아직 아무것도 적지 않았으면 닫을 때 버릴지 묻지 않게
+                            var clean = !sheet.isDirty();
+                            f.days.value = r.workDays;
+                            if (clean) sheet.markInitial();
+                        }
+                    }
                 });
                 ['planStart', 'planEnd', 'actualStart', 'actualEnd', 'progress'].forEach(function (n) { f[n].addEventListener('input', function () { preview.update(); }); });
                 // 단계를 바꾸면 시작 하한(단계 시작일)도 그 단계로
@@ -1939,23 +2106,8 @@
                     preview.update();
                 });
                 preList.addEventListener('input', function (e) { if (e.target.type === 'number') preview.update(); });
-                // 새 작업: 단계를 바꾸면 그 단계 일정으로 다시 맞춘다(사람이 날짜를 고쳤으면 그대로)
-                if (isNew) {
-                    var winNote = form.querySelector('[data-stage-window]');
-                    var auto = { from: planStart, to: planEnd };
-                    var showWin = function (st) { winNote.textContent = st.targetDate ? '단계 ' + st.name + ' ' + D.md(stageWindow(st).from) + ' ~ ' + D.md(st.targetDate) : '단계 목표일 미정'; };
-                    showWin(stage);
-                    f.stageId.addEventListener('change', function () {
-                        var st = stageById(+f.stageId.value);
-                        if (!st) return;
-                        showWin(st);
-                        if (f.planStart.value !== auto.from || f.planEnd.value !== auto.to) return;
-                        var nw = stageWindow(st);
-                        f.planStart.value = auto.from = nw.from;
-                        f.planEnd.value = auto.to = nw.to;
-                        preview.update();
-                    });
-                }
+                // 새 작업: 선행 한 개 고르기·근무일·처음 일정 (사람이 날짜를 고치면 그 뒤로는 선행·단계를 바꿔도 날짜를 그대로 둔다)
+                if (isNew) bindNewWork(form, sheet, f);
                 preview.now();
                 App.nameHint(f.owner, data.users, isNew ? null : w.owner);
                 App.nameHint(f.coOwner, data.users, isNew ? null : w.coOwner);
@@ -2040,6 +2192,10 @@
                     form.querySelector('[data-pre-list]').innerHTML = preListHtml(picked);
                     filterPre();
                     var added = f.title.value.trim();
+                    // 다음 작업은 방금 만든 작업 뒤로 이어지게: 선행을 그 작업으로 바꾸고 일정을 다시 받는다
+                    var made = allWorks().filter(function (x) { return x.stage.id === +f.stageId.value && x.work.title === added; })
+                        .sort(function (a, b) { return b.work.id - a.work.id; })[0];
+                    if (made && sheet.chainAfter) sheet.chainAfter(made.work.id);
                     f.title.value = '';
                     if (sheet.markClean) sheet.markClean();
                     sheet.setError(null);
@@ -2230,7 +2386,13 @@
     });
 
     document.querySelectorAll('#view-mode [data-view]').forEach(function (b) {
-        b.addEventListener('click', function () {
+        b.addEventListener('click', async function () {
+            if (b.dataset.view === view) return;
+            // 표에서 고친 내용을 저장하지 않고 다른 보기로 가면 버린다
+            if (view === 'table' && TableEdit.dirty()) {
+                if (!(await App.confirm({ title: '표 편집 나가기', message: '저장하지 않은 변경 버림', verb: '버리기' }))) return;
+                TableEdit.discard();
+            }
             view = b.dataset.view;
             App.pref.set('detail.view', view);
             renderSchedule(false);
@@ -2257,7 +2419,7 @@
     });
 
     $('go-today').addEventListener('click', function () { if (gantt) gantt.scrollToToday(); });
-    $('add-stage').addEventListener('click', function () { openStageSheet(null); });
+    $('add-stage').addEventListener('click', function () { if (view === 'table') TableEdit.addStage(); else openStageSheet(null); });
     document.querySelectorAll('#stage-sort [data-sort]').forEach(function (b) {
         b.addEventListener('click', function () { sortStages(b.dataset.sort); });
     });
@@ -2270,6 +2432,7 @@
         });
     });
     $('add-work').addEventListener('click', function () {
+        if (view === 'table') { TableEdit.addWork(); return; }
         var current = P.stages.filter(function (s) { return !s.completedDate; })[0] || P.stages[P.stages.length - 1];
         openWorkSheet(null, current ? current.id : null);
     });

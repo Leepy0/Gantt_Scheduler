@@ -700,29 +700,35 @@ public partial class ProjectService
 
     // ── 단계 ─────────────────────────────────────────────────────────────
 
-    public async Task SaveStageAsync(StageInput input)
+    public async Task SaveStageAsync(StageInput input) => await SaveStageCoreAsync(input);
+
+    // 저장한 단계를 돌려준다(표 편집이 새 단계의 Id 로 그 아래 작업을 넣는다)
+    private async Task<Stage> SaveStageCoreAsync(StageInput input)
     {
         var name = Text(input.Name, Limits.StageName, "단계명", "name", required: true)!;
         var reason = Text(input.Reason, Limits.Reason, "사유", "reason");
         using var reasonCode = await UseReasonCodeAsync(input.ReasonCode);
         var p = await RequireAsync(input.ProjectId);
+        Stage saved;
 
         if (input.Id == null)
         {
             Rules.ValidateDate(input.TargetDate, p.StartDate, "목표일", "targetDate");
             Rules.ValidateDate(input.CompletedDate, p.StartDate, "완료일", "completedDate");
             var order = p.Stages.Count == 0 ? 1 : p.Stages.Max(s => s.SortOrder) + 1;
-            p.Stages.Add(new Stage
+            saved = new Stage
             {
                 Name = name, SortOrder = order, TargetDate = input.TargetDate, CompletedDate = input.CompletedDate,
                 Parallel = input.Parallel == true && p.Stages.Count > 0, AutoTarget = input.AutoTarget ?? true,
-            });
+            };
+            p.Stages.Add(saved);
             p.Activities.Add(NewActivity(ActivityType.StageAdded, $"단계 추가: {name}" + (input.Parallel == true && p.Stages.Count > 1 ? " (앞 단계와 동시 진행)" : "")));
         }
         else
         {
             var s = p.Stages.FirstOrDefault(x => x.Id == input.Id.Value)
                 ?? throw new RuleException("단계를 찾을 수 없음. 화면 새로고침");
+            saved = s;
             CheckVersion(input.Version, s.Version, p.Id);
             // 바뀐 날짜만 범위를 본다 — 범위가 생기기 전에 들어간 값이 남아 있어도 다른 수정은 막지 않는다
             if (s.TargetDate != input.TargetDate) Rules.ValidateDate(input.TargetDate, p.StartDate, "목표일", "targetDate");
@@ -821,6 +827,7 @@ public partial class ProjectService
         SyncState(p);
         Touch(p);
         await _db.SaveChangesAsync();
+        return saved;
     }
 
     // ── 단계 목표일·완료일 변경 (단계 시트·단계 일정 표 공통) ──────────────
@@ -1051,7 +1058,10 @@ public partial class ProjectService
 
     // ── 작업 ─────────────────────────────────────────────────────────────
 
-    public async Task<int> SaveWorkAsync(WorkInput input)
+    public async Task<int> SaveWorkAsync(WorkInput input) => (await SaveWorkCoreAsync(input)).ProjectId;
+
+    // 저장한 작업과 과제 Id 를 돌려준다(표 편집이 새 작업의 Id 로 뒤 줄의 선행을 잇는다)
+    private async Task<(int ProjectId, WorkItem Work)> SaveWorkCoreAsync(WorkInput input)
     {
         var title = Text(input.Title, Limits.WorkTitle, "작업명", "title", required: true)!;
         var note = Text(input.Note, Limits.WorkNote, "메모", "note");
@@ -1170,7 +1180,7 @@ public partial class ProjectService
 
         Touch(p);
         await _db.SaveChangesAsync();
-        return p.Id;
+        return (p.Id, w);
     }
 
     // 작업 날짜 범위 검사. 기존 작업은 바뀐 날짜만 본다 — 범위가 생기기 전에 들어간 값이 남아 있어도 다른 수정은 막지 않는다

@@ -14,6 +14,7 @@ public class HelpModel : PageModel
         ("concepts", "과제 · 단계 · 작업"),
         ("groups", "프로젝트 — 여러 과제 묶어 보기"),
         ("state", "상태 판정 기준"),
+        ("table-edit", "단계·작업 빠르게 고치기"),
         ("reason", "목표일 변경 사유"),
         ("cascade", "연쇄 이동"),
         ("parallel", "동시 진행 단계 · 작업에 맞춘 목표일"),

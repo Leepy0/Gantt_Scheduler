@@ -92,6 +92,8 @@
                     setSubmit();
                     timer = setTimeout(check, 500);
                 });
+                // 새 작업 팝업의 작업명 칸에 여러 줄을 붙여 넣고 넘어온 경우: 그 글로 바로 확인한다
+                if (ctx.text) { form.elements.text.value = ctx.text; setSubmit(); check(); }
                 if (!App.isMobile()) form.elements.text.focus();
             },
             onClose: function () { clearTimeout(timer); },

@@ -243,6 +243,49 @@ public class DetailModel : PageModel
         }
     }
 
+    // 표 편집: 고친 표를 저장할 때와 같은 규칙으로 본다(저장하지 않는다) → 한 번에 저장
+    public async Task<IActionResult> OnPostTablePreviewAsync([FromBody] TableInput input)
+    {
+        try
+        {
+            return new JsonResult(new { ok = true, preview = await _projects.PreviewTableAsync(input) });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
+    public Task<IActionResult> OnPostSaveTableAsync([FromBody] TableInput input) =>
+        Run(input.ProjectId, () => _projects.SaveTableAsync(input));
+
+    // 새 작업 팝업의 처음 일정(선행 다음 근무일부터 기본 기간)
+    public async Task<IActionResult> OnGetSuggestWorkAsync(int stageId, int? predId, int? days)
+    {
+        try
+        {
+            var (start, end) = await _projects.SuggestWorkAsync(stageId, predId, days);
+            return new JsonResult(new { ok = true, start, end, days = days ?? ProjectService.DefaultWorkDays });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
+    // 시작일 + 근무일 → 종료일 (표 편집의 근무일 칸·새 작업 팝업의 기간 칸)
+    public async Task<IActionResult> OnGetWorkEndAsync(DateOnly start, int days)
+    {
+        try
+        {
+            return new JsonResult(new { ok = true, end = await _projects.WorkEndAsync(start, days) });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
     public Task<IActionResult> OnPostAddWorksAsync([FromBody] AddWorksInput input) =>
         Run(null, () => _projects.AddWorksAsync(input));
 

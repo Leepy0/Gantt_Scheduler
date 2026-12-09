@@ -390,6 +390,8 @@
             isDirty: function () { return state() !== initial; },
             // 지금 입력을 '바뀌지 않은 상태'로 본다 — 시트를 열어 둔 채 저장하고 이어서 입력할 때(저장 후 계속 추가)
             markClean: function () { initial = state(); if (draftKey) App.draft.clear(draftKey); },
+            // 코드가 채운 값(서버 제안 일정 등)을 처음 값으로 본다 — 임시 저장은 건드리지 않는다
+            markInitial: function () { initial = state(); },
             saveDraft: saveDraft,
             showPane: showPane,
             setError: function (message, field) {

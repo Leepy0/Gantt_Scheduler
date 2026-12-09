@@ -1682,3 +1682,32 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .tree-gantt .g-scroll { max-height: 420px; }
 .tree-past { margin-left: 4px; }
 .tree-past-opt { margin-left: 8px; }
+
+/* 상세 '표 편집' (table-edit.js): 등록 화면의 트리 표(.tree-table)와 간트 미리보기를 그대로 쓰고, 바꾼 칸·새 줄을 강조하고 저장 바를 아래에 붙인다 */
+.table-edit { padding: 12px 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.table-edit-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.table-edit .table-wrap { overflow-x: auto; }
+.tree-table input.chg, .tree-table select.chg { background: var(--accent-weak); border-color: var(--accent-mid); }
+.tree-table input.new, .tree-table select.new { border-style: dashed; border-color: var(--accent-mid); }
+.tree-table tr.tree-add > td { padding: 2px 4px 6px 24px; border-bottom: 1px solid var(--line); }
+.tree-table tr.tree-add .btn { color: var(--text-3); }
+.table-savebar { position: sticky; bottom: var(--bottom-h); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 0 -12px; padding: 12px; background: var(--surface); border-top: 1px solid var(--line-strong); box-shadow: 0 -4px 12px rgba(16, 24, 40, .08);
+    border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.table-savebar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.table-reason { display: flex; gap: 8px; flex: 1 1 320px; }
+.table-reason input { flex: 1; min-width: 0; height: 36px; }
+.table-reason select { height: 36px; max-width: 160px; }
+@media (max-width: 767px) {
+    .table-edit .tree-table tr.tree-add { display: block; padding: 0 0 8px; }
+    .table-savebar .spacer { display: none; }
+}
+
+/* 새 작업 팝업(C안): 시작·근무일·종료 한 줄, 덜 쓰는 칸은 '자세히'에 접는다 */
+.field-row.three { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
+.more-fields { border-top: 1px solid var(--line); padding-top: 8px; }
+.more-fields > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--fs-sm); display: flex; align-items: center; gap: 4px; list-style: none; min-height: var(--tap); }
+.more-fields > summary::-webkit-details-marker { display: none; }
+.more-fields[open] > summary .ic { transform: rotate(45deg); }
+.more-fields > .form { margin-top: 8px; }
+@media (max-width: 767px) { .field-row.three { grid-template-columns: minmax(0, 1fr) 96px; } .field-row.three > :last-child { grid-column: 1 / -1; } }
