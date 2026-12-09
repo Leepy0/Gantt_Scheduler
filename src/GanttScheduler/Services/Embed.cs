@@ -66,6 +66,13 @@ public record EmbedChangeDay(DateOnly Date, List<EmbedChangeLine> Lines);
 
 public record EmbedSchedule(int ProjectId, string Title, string Stamp, string AsOf, List<EmbedStageCol> Stages);
 
+// 프로젝트(과제 묶음) 임베드: 과제마다 머리 줄(요약 막대·진행률) + 단계 줄. Goal: 가동 목표일의 날짜 칸 번호(범위 밖·없으면 null)
+public record EmbedGroupRow(int ProjectId, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip);
+
+public record EmbedGroupGantt(int GroupId, string Name, string Stamp, string AsOf, DateOnly WeekFrom, DateOnly WeekTo,
+    List<EmbedDay> Days, List<EmbedGroupRow> Rows, int? Goal, DateOnly? TargetDate, DateOnly? Expected, int? Slack, int Progress,
+    int Delayed, List<EmbedChangeDay> Changes, int MoreChanges);
+
 public record EmbedGantt(int ProjectId, string Title, string Stamp, string AsOf, DateOnly WeekFrom, DateOnly WeekTo,
     List<EmbedDay> Days, List<EmbedRow> Rows, List<EmbedChangeDay> Changes, int MoreChanges);
 
@@ -166,6 +173,16 @@ public class EmbedService
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
             b.Tip)).ToList();
 
+        var (changes, more) = await ChangesAsync(acts.Select(a => new ActRow(a.Type, a.Text, a.OldValue, a.NewValue, a.At, a.Reason, a.ReasonCode, null)).ToList());
+
+        return new EmbedGantt(v.Id, v.Title, stamp, AsOf(), weekFrom, weekTo, days, rows, changes, more);
+    }
+
+    private sealed record ActRow(ActivityType Type, string Text, string? OldValue, string? NewValue, DateTime At, string? Reason, int? ReasonCode, string? Prefix);
+
+    // 이번 주 변경: 날짜별(최근 날 먼저), 같은 날 같은 문구(사유까지 같으면)는 한 번. Prefix: 줄 앞에 붙일 과제 이름(프로젝트 임베드)
+    private async Task<(List<EmbedChangeDay> Days, int More)> ChangesAsync(List<ActRow> acts)
+    {
         // 사유 분류 이름: 사용 중지한 분류도 옛 기록에는 그대로 보인다(분류는 지우지 않는다)
         var codes = acts.Where(a => a.ReasonCode != null).Select(a => a.ReasonCode!.Value).Distinct().ToList();
         var codeNames = codes.Count == 0 ? new Dictionary<int, string>()
@@ -177,22 +194,81 @@ public class EmbedService
             return name != null && text != null && text != name ? $"{name} · {text}" : text ?? name;
         }
 
-        // 이번 주 변경: 날짜별(최근 날 먼저), 같은 날 같은 문구(사유까지 같으면)는 한 번
         var lines = acts
-            .Select(a => (Day: KoreaClock.KstDate(DateTime.SpecifyKind(a.At, DateTimeKind.Utc)), Text: ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue),
+            .Select(a => (Day: KoreaClock.KstDate(DateTime.SpecifyKind(a.At, DateTimeKind.Utc)),
+                Text: ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) is { } t ? (a.Prefix == null ? t : $"[{a.Prefix}] {t}") : null,
                 Reason: ReasonOf(a.Reason, a.ReasonCode)))
             .Where(x => x.Text != null)
             .Distinct()
             .ToList();
         var more = Math.Max(0, lines.Count - ChangesMax);
-        var changes = lines.TakeLast(ChangesMax)
+        var days = lines.TakeLast(ChangesMax)
             .GroupBy(x => x.Day)
             .OrderByDescending(g => g.Key)
             .Select(g => new EmbedChangeDay(g.Key, g.Select(x => new EmbedChangeLine(x.Text!, x.Reason)).ToList()))
             .ToList();
-
-        return new EmbedGantt(v.Id, v.Title, stamp, AsOf(), weekFrom, weekTo, days, rows, changes, more);
+        return (days, more);
     }
+
+    // 프로젝트(과제 묶음) 간트: 과제마다 머리 줄(착수 ~ 마지막 목표, 진행률) 아래에 단계 줄. 판정은 프로젝트 화면과 같은 GroupView 값
+    public async Task<EmbedGroupGantt?> GroupGanttAsync(int groupId)
+    {
+        var stamp = Stamp();
+        var g = await _projects.GroupViewAsync(groupId);
+        if (g == null) return null;
+        var cal = await _projects.CalendarAsync();
+        var today = _clock.Today;
+        var (weekFrom, weekTo) = Reporting.WeekOf(today);
+
+        var bars = new List<(int Pid, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip)>();
+        foreach (var m in g.Members)
+        {
+            var end = m.EndTarget ?? m.StartDate;
+            var done = m.State == "done" ? m.Expected ?? end : (DateOnly?)null;
+            var parts = m.State == "dropped" ? new List<Rules.BarPart>() : Rules.Bar(m.StartDate, end < m.StartDate ? m.StartDate : end, done, m.State == "active", today);
+            var tone = m.DelayDays > 0 ? Rules.Tone.Late : m.State == "done" ? Rules.Tone.Done : m.State == "active" ? Rules.Tone.Current : Rules.Tone.Planned;
+            bars.Add((m.Id, m.Title, true, m.Progress, tone, parts,
+                $"{m.Title} · {m.Corporation} · {m.Owner} · 진행률 {m.Progress}% · 목표 종료 {M(m.EndTarget)} · 예상 {M(m.Expected)}"
+                + (m.DelayDays > 0 ? $" · 지연 {m.DelayDays}일" : "")));
+            foreach (var s in m.Stages)
+            {
+                var st = ToneOf(s.Status);
+                var sp = new List<Rules.BarPart>();
+                if (s.TargetDate != null)
+                    sp = Rules.Bar(s.PlanFrom ?? s.TargetDate.Value, s.TargetDate.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
+                bars.Add((m.Id, s.Name, false, null, st, sp,
+                    $"{m.Title} · {s.Name} · 목표 {M(s.TargetDate)}" + (s.CompletedDate != null ? $" · 완료 {M(s.CompletedDate)}" : "") + (s.LateDays > 0 ? $" · 지연 {s.LateDays}일" : "")));
+            }
+        }
+
+        var dates = bars.SelectMany(b => b.Parts).SelectMany(x => new[] { x.From, x.To }).Append(weekFrom).Append(weekTo).ToList();
+        if (g.TargetDate != null) dates.Add(g.TargetDate.Value);
+        var start = Reporting.WeekOf(dates.Min()).From;
+        var stop = Reporting.WeekOf(dates.Max()).To;
+        var days = new List<EmbedDay>();
+        for (var d = start; d <= stop; d = d.AddDays(1))
+            days.Add(new EmbedDay(d, !cal.IsWorkingDay(d), d.DayOfWeek == DayOfWeek.Monday, d == today, System.Globalization.ISOWeek.GetWeekOfYear(d.ToDateTime(TimeOnly.MinValue))));
+        var rows = bars.Select(b => new EmbedGroupRow(b.Pid, b.Name, b.IsProject, b.Progress, b.Tone,
+            b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(), b.Tip)).ToList();
+
+        // 이번 주 변경: 묶인 과제 모두(줄 앞에 과제 이름)
+        var ids = g.Members.Select(m => m.Id).ToList();
+        var titles = g.Members.ToDictionary(m => m.Id, m => m.Title);
+        var fromUtc = KoreaClock.StartOfDayUtc(weekFrom);
+        var acts = ids.Count == 0 ? new List<ActRow>() : (await _db.LiveActivities.AsNoTracking()
+                .Where(a => ids.Contains(a.ProjectId) && a.At >= fromUtc)
+                .OrderBy(a => a.At).ThenBy(a => a.Id)
+                .Select(a => new { a.ProjectId, a.Type, a.Text, a.OldValue, a.NewValue, a.At, a.Reason, a.ReasonCode })
+                .ToListAsync())
+            .Select(a => new ActRow(a.Type, a.Text, a.OldValue, a.NewValue, a.At, a.Reason, a.ReasonCode, titles.GetValueOrDefault(a.ProjectId))).ToList();
+        var (changes, more) = await ChangesAsync(acts);
+
+        int? goal = g.TargetDate is { } t ? t.DayNumber - start.DayNumber : null;
+        return new EmbedGroupGantt(g.Id, g.Name, stamp, AsOf(), weekFrom, weekTo, days, rows, goal, g.TargetDate,
+            g.Summary.Expected, g.Summary.Slack, g.Summary.Progress, g.Summary.Delayed, changes, more);
+    }
+
+    public static Rules.Tone ToneOf(string status) => Rules.ToneOf(Enum.TryParse<StageStatus>(status, true, out var st) ? st : StageStatus.Planned);
 
     public static Rules.Tone ToneOf(StageView s) => Rules.ToneOf(Enum.TryParse<StageStatus>(s.Status, true, out var st) ? st : StageStatus.Planned);
 

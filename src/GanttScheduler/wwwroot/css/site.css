@@ -1608,3 +1608,20 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 @media print {
     .group-add, .group-edit, .group-table form { display: none; }
 }
+
+/* 프로젝트 임베드(/Embed/Group): 과제 줄(머리)·단계 줄, 이름 옆 진행률, 가동 목표선(초록 점선 — 프로젝트 화면과 같은 뜻) */
+.embed-sum { font-size: var(--fs-xs); color: var(--text-2); }
+.embed-sum b { font-weight: 600; }
+.embed-sum .late { color: var(--alarm); }
+.eg-group .eg-names { width: 220px; }
+.eg-group .eg-name { text-align: left; display: flex; align-items: center; gap: 4px; }
+.eg-group .eg-name a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.eg-group .eg-name:not(.is-project) { padding-left: 20px; color: var(--text-2); }
+.eg-group .eg-name.is-project { background: var(--surface-2); font-weight: 600; }
+.eg-pct { margin-left: auto; flex: none; padding: 0 6px; line-height: 18px; border-radius: 9px; font-weight: 600; background: var(--tone); border: 1px solid var(--tone-line); }
+.eg-pct.t-planned { background: var(--surface-2); }
+.eg-row.is-project { background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
+.eg-row.is-project .eg-bar { top: 5px; bottom: 5px; }
+.eg-goal { position: absolute; z-index: 1; top: 0; bottom: 0; border-left: 2px dashed var(--ok); pointer-events: none; }
+.eg-goal span { position: absolute; top: 0; right: 2px; padding: 0 4px; font-size: var(--fs-xs); line-height: 16px; color: #fff; background: var(--ok); border-radius: 0 0 0 4px; white-space: nowrap; }
+.embed-legend .sw-goal { display: inline-block; width: 0; height: 12px; border-left: 2px dashed var(--ok); }

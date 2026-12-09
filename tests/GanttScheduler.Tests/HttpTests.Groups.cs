@@ -67,3 +67,29 @@ public partial class HttpTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Groups/Detail?id=999999")).StatusCode);
     }
 }
+
+public partial class HttpTests
+{
+    [Fact]
+    public async Task 프로젝트_임베드는_등록_없이_열리고_과제_줄과_가동_목표선을_보인다()
+    {
+        // 이름 등록 없는 클라이언트 — 다른 사이트의 iframe 에서 여는 것과 같다
+        var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        int gid;
+        using (var db = _factory.Db.Open())
+            gid = await db.ProjectGroups.Where(g => g.Name == "본사 물류 자동화").Select(g => g.Id).SingleAsync();
+        var res = await client.GetAsync($"/Embed/Group?group={gid}");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("frame-ancestors", res.Headers.GetValues("Content-Security-Policy").Single());
+        var html = WebUtility.HtmlDecode(await res.Content.ReadAsStringAsync());
+        Assert.Contains("본사 물류 자동화", html);
+        Assert.Contains("eg-name is-project", html);
+        Assert.Contains("본사 A제품 3라인 AGV 도입", html);
+        Assert.Contains("class=\"eg-goal\"", html);
+        Assert.Contains("data-stamp-url=\"/Embed/Group?handler=Stamp\"", html);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Embed/Group?handler=Stamp")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Embed/Group?group=999999")).StatusCode);
+        // 과제 번호(?project=)로는 프로젝트를 찾지 않는다 — 두 임베드의 번호가 섞이지 않게
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Embed/Group?project={gid}")).StatusCode);
+    }
+}

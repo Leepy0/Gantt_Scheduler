@@ -437,6 +437,17 @@ function patchPanes(anyPage) {
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 1, '넣은 과제가 표에 없음');
         await Promise.all([page.waitForNavigation(), page.click('[data-remove="' + value + '"]')]);
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 0, '뺀 과제가 표에 남음');
+        // 임베드 주소 창(프로젝트 간트 하나) → 임베드 화면: 과제 줄 3개·가동 목표선
+        const gid = new URL(page.url()).searchParams.get('id');
+        await page.click('#embed-btn');
+        await page.waitForSelector('.embed-choice');
+        assert((await page.locator('.embed-choice').count()) === 1, '프로젝트 임베드 고르기가 하나가 아님');
+        await shot(page, 'd02h-group-embed-share', false);
+        await page.keyboard.press('Escape');
+        await page.goto(BASE + '/Embed/Group?group=' + gid);
+        assert((await page.locator('.eg-name.is-project').count()) === 3, '임베드의 과제 줄이 3개가 아님');
+        assert((await page.locator('.eg-goal').count()) === 1, '임베드에 가동 목표선이 없음');
+        await shot(page, 'd02i-group-embed');
         // 과제 상세 머리에 프로젝트 링크
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         assert((await page.locator('#p-group').innerText()).includes('본사 물류 자동화'), '과제 상세에 프로젝트 링크가 없음');

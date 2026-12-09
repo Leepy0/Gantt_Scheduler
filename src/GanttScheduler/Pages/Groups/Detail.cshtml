@@ -16,6 +16,8 @@
     <span class="chip accent">담당 @g.Owner</span>
     <span class="spacer"></span>
     <a class="btn" href="#group-members"><svg class="ic"><use href="#i-plus" /></svg>과제 넣기·빼기</a>
+    @* 주간 업무 사이트 등에 넣을 프로젝트 간트 임베드 주소(embed-share.js — 과제 상세와 같은 복사 창) *@
+    <button type="button" class="btn" id="embed-btn" data-embed-group="@g.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
     <a class="btn" href="#group-edit" id="group-edit-open"><svg class="ic"><use href="#i-edit" /></svg>정보 수정</a>
 </div>
 @if (!string.IsNullOrEmpty(g.Description)) { <p class="muted group-intro">@g.Description</p> }
@@ -163,4 +165,5 @@
 @section Scripts {
     <script src="~/js/gantt.js" asp-append-version="true"></script>
     <script src="~/js/group.js" asp-append-version="true"></script>
+    <script src="~/js/embed-share.js" asp-append-version="true"></script>
 }

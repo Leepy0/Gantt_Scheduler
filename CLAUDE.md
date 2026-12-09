@@ -31,7 +31,7 @@ src/GanttScheduler/
                Notifications(ActivityLog — 활동 기록과 알림 계산, 저장 훅), Notify(메일 요약 NotifyWorker·SMTP),
                Board(TV 상황판·데이터 버전), Embed(주간 업무 사이트 iframe 용 간트·일정 표·허용 출처 EmbedOptions), ClosedDates(과제 종료일 채우기), MasterChanges(관리 변경 이력), UserAdminService(사용자 병합·이관·사용 현황)
   Pages/       Index(대시보드), My/{Index,Notifications}, Projects/{Index,Edit,Detail,Files,Import}, Groups/{Index,Detail}(프로젝트 = 과제 묶음), Insights/{LeadTime,Weekly,Trend,Changes,Load,History},
-               Admin/{Index,Update,Status,Trash}, Board(상황판), Embed/{Gantt,Schedule}(iframe 임베드), Help(도움말), Welcome
+               Admin/{Index,Update,Status,Trash}, Board(상황판), Embed/{Gantt,Schedule,Group}(iframe 임베드 — 과제는 ?project=, 프로젝트는 ?group=), Help(도움말), Welcome
   wwwroot/     css/site.css, js/{app,gantt,dashboard,group,detail,schedule,plan-preview,collab,notifications,trash,quick,my,edit,register,admin,admin-templates,org,update,status,works-paste,location-picker,import,board,embed,admin-people}.js
 tests/GanttScheduler.Tests/   규칙 단위 테스트, DB 서비스 테스트, HTTP 통합 테스트
 e2e/run.cjs                   화면 점검(Playwright): 데스크톱·모바일 흐름 + 캡처

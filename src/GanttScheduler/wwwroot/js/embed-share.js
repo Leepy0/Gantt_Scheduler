@@ -7,13 +7,17 @@
     var btn = document.getElementById('embed-btn');
     if (!btn || !window.App) return;
 
-    var KINDS = [
-        { key: 'gantt', page: 'Gantt', label: '프로젝트 일정', note: '간트 + 이번 주 변경', height: 600, img: '/img/embed-gantt.png' },
-        { key: 'schedule', page: 'Schedule', label: '전체 일정', note: '단계별 계획 일정·완료 일자 표', height: 180, img: '/img/embed-schedule.png' },
+    // 프로젝트(과제 묶음) 상세의 단추는 data-embed-group — 프로젝트 간트 하나만 고른다(주소는 ?group=, 과제 번호 ?project= 와 겹치지 않게)
+    var group = btn.getAttribute('data-embed-group');
+    var KINDS = group ? [
+        { key: 'group', page: 'Group', param: 'group', id: group, label: '프로젝트 일정', note: '과제별 단계 간트 + 가동 목표 + 이번 주 변경', height: 600, img: '/img/embed-group.png' },
+    ] : [
+        { key: 'gantt', page: 'Gantt', param: 'project', label: '프로젝트 일정', note: '간트 + 이번 주 변경', height: 600, img: '/img/embed-gantt.png' },
+        { key: 'schedule', page: 'Schedule', param: 'project', label: '전체 일정', note: '단계별 계획 일정·완료 일자 표', height: 180, img: '/img/embed-schedule.png' },
     ];
 
     function urlOf(kind) {
-        return location.origin + App.url('/Embed/' + kind.page + '?project=' + btn.getAttribute('data-embed-project'));
+        return location.origin + App.url('/Embed/' + kind.page + '?' + kind.param + '=' + (kind.id || btn.getAttribute('data-embed-project')));
     }
     // 복사하는 태그: iframe + 높이 자동 맞춤 스크립트 한 덩어리.
     // - height 는 기본값으로 남긴다 — 스크립트를 지우는 에디터에서도 화면이 잘리지 않을 만한 높이
@@ -23,7 +27,7 @@
     //   과제 화면 새 탭(popups, popups-to-escape-sandbox: 새 탭은 제한 없이)
     // - referrerpolicy=no-referrer: 주간 업무 문서 주소를 이 서버 로그에 남기지 않는다
     function tagOf(kind) {
-        var title = document.getElementById('p-title').textContent.trim() + ' · ' + kind.label;
+        var title = document.getElementById(group ? 'group-name' : 'p-title').textContent.trim() + ' · ' + kind.label;
         return '<iframe src="' + urlOf(kind) + '" title="' + App.esc(title) + '" data-gantt-embed'
             + ' style="display:block; width:100%; height:' + kind.height + 'px; border:0;" loading="lazy" referrerpolicy="no-referrer"'
             + ' sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>\n'
