@@ -5,10 +5,14 @@ using Microsoft.EntityFrameworkCore;
 namespace GanttScheduler.Services;
 
 // 임베드 화면(/Embed/Gantt·/Embed/Schedule)을 다른 사내 사이트의 iframe 에 넣도록 허용할 출처.
-// 기본은 이 서버 자신만('self') — 출처를 적지 않으면 다른 사이트에 넣을 수 없다. 다른 화면은 이 설정과 관계없다
+// 기본은 모든 사이트(*) — 사내망 안에서만 열리는 읽기 전용 화면이라 사이트마다 관리자가 출처를 적는 수고를 없앴다.
+// 출처를 적으면 그 사이트만, "self" 하나만 적으면 이 서버 자신만 넣을 수 있다. 다른 화면은 이 설정과 관계없다
 public sealed class EmbedOptions
 {
-    public IReadOnlyList<string> FrameAncestors { get; init; } = Array.Empty<string>();
+    // 이 서버 자신만 허용하는 값. 빈 배열은 설정 파일끼리 겹칠 때 앞의 값을 지우지 못하므로 따로 이름을 둔다
+    public const string SelfOnly = "self";
+
+    public IReadOnlyList<string> FrameAncestors { get; init; } = new[] { "*" };
 
     // CSP frame-ancestors 값. 출처는 "https://weekly.example.local" 처럼 scheme://host[:port], 또는 "*"(모두 허용)
     public string Csp => "frame-ancestors " + string.Join(' ', FrameAncestors.Prepend("'self'"));
@@ -21,9 +25,16 @@ public sealed class EmbedOptions
             .SelectMany(v => v.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        if (items.Count == 0) items.Add("*");
+        if (items.Any(o => o is SelfOnly or "'self'"))
+        {
+            if (items.Count > 1)
+                throw new InvalidOperationException($"Embed:FrameAncestors 의 \"{SelfOnly}\" 는 혼자 적어야 합니다(이 서버 자신만 허용). 다른 사이트도 허용하려면 그 출처만 적으세요.");
+            items.Clear();
+        }
         foreach (var o in items)
             if (!IsOrigin(o))
-                throw new InvalidOperationException($"Embed:FrameAncestors 의 '{o}' 는 출처 형식이 아닙니다. 예: https://weekly.example.local, http://10.0.0.5:8080, *");
+                throw new InvalidOperationException($"Embed:FrameAncestors 의 '{o}' 는 출처 형식이 아닙니다. 예: https://weekly.example.local, http://10.0.0.5:8080, *, {SelfOnly}");
         return new EmbedOptions { FrameAncestors = items };
     }
 
