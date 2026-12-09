@@ -71,7 +71,7 @@
                                         {
                                             var p = r.Parts[i];
                                             var edge = (i == 0 ? " first" : "") + (i == r.Parts.Count - 1 ? " last" : "");
-                                            <a class="eg-bar @Tone(p.Tone)@edge @(r.Changed ? "changed" : "")" href="@detail" target="_blank" rel="noopener" title="@r.Tip"
+                                            <a class="eg-bar @Tone(p.Tone)@edge" href="@detail" target="_blank" rel="noopener" title="@r.Tip"
                                                style="left: calc(@p.Left * var(--eg-day)); width: calc(@p.Width * var(--eg-day))"></a>
                                         }
                                     </div>

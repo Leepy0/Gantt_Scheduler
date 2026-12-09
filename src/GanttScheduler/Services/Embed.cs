@@ -54,7 +54,7 @@ public record EmbedStageCol(int Id, string Name, DateOnly? Target, DateOnly? Com
 
 public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 칸 번호(0부터)와 칸 수
 
-public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, bool Changed, string Tip);
+public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip);
 
 // Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
 public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
@@ -127,13 +127,9 @@ public class EmbedService
             .OrderBy(a => a.At).ThenBy(a => a.Id)
             .Select(a => new { a.Type, a.Text, a.OldValue, a.NewValue, a.StageId, a.WorkItemId, a.At, a.Reason, a.ReasonCode })
             .ToListAsync();
-        var changedWorks = acts.Where(a => a.WorkItemId != null && ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) != null)
-            .Select(a => a.WorkItemId!.Value).ToHashSet();
-        var changedStages = acts.Where(a => a.WorkItemId == null && a.StageId != null && ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) != null)
-            .Select(a => a.StageId!.Value).ToHashSet();
 
         // 줄: 단계마다 머리 줄 하나, 그 아래 작업. 작업이 없는 단계는 머리 줄에 단계 막대를 그린다
-        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, bool Changed, string Tip)>();
+        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip)>();
         foreach (var s in v.Stages)
         {
             var tone = ToneOf(s);
@@ -145,16 +141,16 @@ public class EmbedService
                     var from = s.PlanFrom ?? s.TargetDate.Value;
                     parts = Rules.Bar(from, s.TargetDate.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
                 }
-                bars.Add((s.Name, true, tone, parts, changedStages.Contains(s.Id), StageTip(s)));
+                bars.Add((s.Name, true, tone, parts, StageTip(s)));
                 continue;
             }
-            bars.Add((s.Name, true, tone, new(), changedStages.Contains(s.Id), StageTip(s)));
+            bars.Add((s.Name, true, tone, new(), StageTip(s)));
             foreach (var w in s.Works)
             {
                 var doneOn = w.ActualEnd ?? w.ClosedOn;
                 var parts = Rules.Bar(w.PlanStart, w.PlanEnd, doneOn, w.ActualStart != null, today);
                 bars.Add((w.Title, false, parts.Any(x => x.Tone == Rules.Tone.Late) ? Rules.Tone.Late : parts[0].Tone,
-                    parts, changedWorks.Contains(w.Id), WorkTip(w)));
+                    parts, WorkTip(w)));
             }
         }
 
@@ -168,7 +164,7 @@ public class EmbedService
 
         var rows = bars.Select(b => new EmbedRow(b.Name, b.IsStage, b.Tone,
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
-            b.Changed, b.Tip)).ToList();
+            b.Tip)).ToList();
 
         // 사유 분류 이름: 사용 중지한 분류도 옛 기록에는 그대로 보인다(분류는 지우지 않는다)
         var codes = acts.Where(a => a.ReasonCode != null).Select(a => a.ReasonCode!.Value).Distinct().ToList();

@@ -56,7 +56,9 @@ public partial class HttpTests
         Assert.Contains("eg-bar", html);
         // 날짜 줄의 월요일 글자에 ISO 주차
         Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);
-        Assert.Contains("changed", html);
+        // 바뀐 막대에 테두리를 두르지 않는다(범례에도 없다)
+        Assert.DoesNotMatch(@"class=""eg-bar[^""]*changed", html);
+        Assert.DoesNotContain("sw-changed", html);
         Assert.Contains($"href=\"/Projects/Detail?id={projectId}\" target=\"_blank\"", html);
         // 메뉴·사용자 이름이 없는 화면
         Assert.DoesNotContain("사용자 바꾸기", html);
