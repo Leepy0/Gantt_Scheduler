@@ -100,7 +100,8 @@
                         <ul>
                             @foreach (var line in g.Lines)
                             {
-                                <li>@line</li>
+                                <li>@line.Text@if (line.Reason != null)
+                                {<span class="eg-reason"> — 사유: @line.Reason</span>}</li>
                             }
                         </ul>
                     }

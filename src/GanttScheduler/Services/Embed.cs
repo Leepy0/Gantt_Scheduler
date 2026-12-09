@@ -59,7 +59,10 @@ public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBar
 // Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
 public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
 
-public record EmbedChangeDay(DateOnly Date, List<string> Lines);
+// Reason: 바꿀 때 남긴 사유(분류가 있으면 "분류 · 내용"). 없으면 null
+public record EmbedChangeLine(string Text, string? Reason);
+
+public record EmbedChangeDay(DateOnly Date, List<EmbedChangeLine> Lines);
 
 public record EmbedSchedule(int ProjectId, string Title, string Stamp, string AsOf, List<EmbedStageCol> Stages);
 
@@ -122,7 +125,7 @@ public class EmbedService
         var acts = await _db.LiveActivities.AsNoTracking()
             .Where(a => a.ProjectId == id && a.At >= fromUtc)
             .OrderBy(a => a.At).ThenBy(a => a.Id)
-            .Select(a => new { a.Type, a.Text, a.OldValue, a.NewValue, a.StageId, a.WorkItemId, a.At })
+            .Select(a => new { a.Type, a.Text, a.OldValue, a.NewValue, a.StageId, a.WorkItemId, a.At, a.Reason, a.ReasonCode })
             .ToListAsync();
         var changedWorks = acts.Where(a => a.WorkItemId != null && ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue) != null)
             .Select(a => a.WorkItemId!.Value).ToHashSet();
@@ -167,9 +170,21 @@ public class EmbedService
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
             b.Changed, b.Tip)).ToList();
 
-        // 이번 주 변경: 날짜별(최근 날 먼저), 같은 날 같은 문구는 한 번
+        // 사유 분류 이름: 사용 중지한 분류도 옛 기록에는 그대로 보인다(분류는 지우지 않는다)
+        var codes = acts.Where(a => a.ReasonCode != null).Select(a => a.ReasonCode!.Value).Distinct().ToList();
+        var codeNames = codes.Count == 0 ? new Dictionary<int, string>()
+            : (await _db.DelayReasons.AsNoTracking().Where(r => codes.Contains(r.Id)).ToListAsync()).ToDictionary(r => r.Id, r => r.Name);
+        string? ReasonOf(string? reason, int? code)
+        {
+            var text = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            var name = code != null && codeNames.TryGetValue(code.Value, out var n) ? n : null;
+            return name != null && text != null && text != name ? $"{name} · {text}" : text ?? name;
+        }
+
+        // 이번 주 변경: 날짜별(최근 날 먼저), 같은 날 같은 문구(사유까지 같으면)는 한 번
         var lines = acts
-            .Select(a => (Day: KoreaClock.KstDate(DateTime.SpecifyKind(a.At, DateTimeKind.Utc)), Text: ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue)))
+            .Select(a => (Day: KoreaClock.KstDate(DateTime.SpecifyKind(a.At, DateTimeKind.Utc)), Text: ChangeText.Of(a.Type, a.Text, a.OldValue, a.NewValue),
+                Reason: ReasonOf(a.Reason, a.ReasonCode)))
             .Where(x => x.Text != null)
             .Distinct()
             .ToList();
@@ -177,7 +192,7 @@ public class EmbedService
         var changes = lines.TakeLast(ChangesMax)
             .GroupBy(x => x.Day)
             .OrderByDescending(g => g.Key)
-            .Select(g => new EmbedChangeDay(g.Key, g.Select(x => x.Text!).ToList()))
+            .Select(g => new EmbedChangeDay(g.Key, g.Select(x => new EmbedChangeLine(x.Text!, x.Reason)).ToList()))
             .ToList();
 
         return new EmbedGantt(v.Id, v.Title, stamp, AsOf(), weekFrom, weekTo, days, rows, changes, more);

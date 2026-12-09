@@ -16,6 +16,7 @@ public partial class HttpTests
         using var fresh = new AppFactory(new() { ["Embed:FrameAncestors:0"] = "https://weekly.example.local" });
         var client = fresh.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         int users, projectId;
+        string reasonShown;
         using (var db = fresh.Db.Open())
         {
             users = await db.Users.CountAsync();
@@ -26,11 +27,14 @@ public partial class HttpTests
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDb>();
             var work = await db.WorkItems.Include(w => w.Stage).Where(w => w.Stage!.ProjectId == projectId).OrderBy(w => w.Id).FirstAsync();
+            var code = await db.DelayReasons.OrderBy(r => r.Id).FirstOrDefaultAsync();
+            reasonShown = code == null ? "입고 2일 늦음" : $"{code.Name} · 입고 2일 늦음";
             db.Activities.Add(new Activity
             {
                 ProjectId = projectId, StageId = work.StageId, WorkItemId = work.Id, Type = ActivityType.WorkPlanChanged,
                 Text = $"[{work.Title}] 목표 일정 2026-12-01~2026-12-10 → 2026-12-01~2026-12-12",
                 OldValue = "2026-12-01~2026-12-10", NewValue = "2026-12-01~2026-12-12",
+                Reason = "입고 2일 늦음", ReasonCode = code?.Id,
                 UserId = await db.Users.Select(u => u.Id).FirstAsync(), At = DateTime.UtcNow,
             });
             await db.SaveChangesAsync();
@@ -44,6 +48,8 @@ public partial class HttpTests
         Assert.Contains("data-embed-gantt", html);
         Assert.Contains("이번 주 변경", html);
         Assert.Contains(": 종료 12/10 → 12/12", html);
+        // 바꿀 때 남긴 사유(분류 · 내용)가 항목 뒤에 붙는다
+        Assert.Contains($"종료 12/10 → 12/12<span class=\"eg-reason\"> — 사유: {reasonShown}</span>", html);
         // 이번 주 변경은 접힌 채(open 없음)로 내려가고 제목 줄에 건수가 보인다 — 펼침은 embed.js 가 기억한 값으로 연다
         Assert.Contains("<details class=\"eg-changes\" data-eg-changes>", html);
         Assert.Matches(@"eg-count num"">\d+건", html);

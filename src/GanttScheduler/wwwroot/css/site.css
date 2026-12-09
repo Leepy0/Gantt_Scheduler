@@ -1554,6 +1554,7 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-changes h3 { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); margin: 8px 0 2px; }
 .eg-changes ul { margin: 0; padding-left: 20px; list-style: disc; }
 .eg-changes li { line-height: 1.6; }
+.eg-changes .eg-reason { color: var(--text-3); }
 
 /* 상세의 '임베드 주소 복사' 창: 샘플 그림 두 장을 가로 2열로, 그 아래 라디오로 고른 뒤 주소·태그 복사 */
 .embed-share { display: flex; flex-direction: column; gap: 16px; }
