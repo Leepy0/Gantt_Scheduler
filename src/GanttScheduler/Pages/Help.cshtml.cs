@@ -21,7 +21,7 @@ public class HelpModel : PageModel
         ("workdays", "근무일"),
         ("links", "의존 관계 — 유형과 간격"),
         ("float", "여유와 임계 작업"),
-        ("baseline", "기준선과 차수"),
+        ("baseline", "계획 일정과 차수"),
         ("risk", "지연 위험 · 정체"),
         ("notify", "알림 · 관심 과제"),
         ("quick", "내 할 일에서 바로 갱신"),

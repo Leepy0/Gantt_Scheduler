@@ -22,7 +22,7 @@
     var tab = 'schedule';
 
     var $ = function (id) { return document.getElementById(id); };
-    // 기준선 비교 차수(null = 최신). 모든 요청 주소에 붙여, 저장 뒤 서버가 돌려주는 과제도 같은 차수 기준으로 '+n일'을 세게 한다
+    // 계획 일정 비교 차수(null = 최신). 모든 요청 주소에 붙여, 저장 뒤 서버가 돌려주는 과제도 같은 차수 기준으로 '+n일'을 세게 한다
     var compare = P.compareNo == null ? null : P.compareNo;
     function compareQuery() { return compare == null ? '' : '&compare=' + compare; }
     var detailUrl = function (handler) { return App.url('/Projects/Detail?handler=' + handler) + compareQuery(); };
@@ -110,7 +110,7 @@
     // 비교 기준을 최신이 아닌 차수로 골랐으면 칩에 'n차'를 붙인다 (같은 '+n일'이라도 기준이 다르다)
     function slipChip(days) {
         if (days == null) return '';
-        var label = P.compareNo != null ? P.compareNo + '차 기준선 ' : '기준선 ';
+        var label = P.compareNo != null ? P.compareNo + '차 계획 일정 ' : '계획 일정 ';
         if (days > 0) return chip('alarm', 'pin', label + signed(days) + '일');
         if (days < 0) return chip('ok', 'pin', label + signed(days) + '일');
         return chip('', 'pin', label + '유지');
@@ -162,9 +162,9 @@
             '<div class="summary-actions">' +
             '<a class="btn small" href="' + App.url('/Projects/Edit?id=' + P.id) + '">' + icon('edit') + '수정</a>' +
             '<button type="button" class="btn small" id="btn-clone">' + icon('copy') + '복제</button>' +
-            // 기준선 다시 확정은 담당자·관리자만 (서버가 canRebaseline 으로 알려 준다)
+            // 계획 일정 다시 확정은 담당자·관리자만 (서버가 canRebaseline 으로 알려 준다)
             (P.baselineAt && !P.canRebaseline ? ''
-                : '<button type="button" class="btn small" id="btn-baseline">' + icon('pin') + (P.baselineAt ? '기준선 다시 확정' : '기준선 확정') + '</button>') +
+                : '<button type="button" class="btn small" id="btn-baseline">' + icon('pin') + (P.baselineAt ? '계획 일정 다시 확정' : '계획 일정 확정') + '</button>') +
             '<a class="btn small" href="' + detailUrl('Excel') + '&id=' + P.id + '">' + icon('download') + 'Excel</a>' +
             '<a class="btn small" href="' + detailUrl('Pdf') + '&id=' + P.id + '">' + icon('download') + 'PDF</a>' +
             // 인쇄는 데스크톱에서 쓴다 — 모바일에서는 단추 줄만 늘리므로 숨긴다
@@ -189,7 +189,7 @@
             var ic = s.status === 'done' ? icon('check') : s.status === 'late' ? icon('alert') : s.status === 'current' ? icon('dot') : '';
             var date = s.completedDate ? '완료 ' + D.md(s.completedDate) : s.targetDate ? '목표 ' + D.md(s.targetDate) : '목표일 미정';
             var extra = [];
-            if (s.slipDays) extra.push('기준선 ' + signed(s.slipDays) + '일');
+            if (s.slipDays) extra.push('계획 일정 ' + signed(s.slipDays) + '일');
             if (s.checkTotal) extra.push('체크 ' + s.checkDone + '/' + s.checkTotal);
             return '<button type="button" class="step ' + s.status + '" data-stage="' + s.id + '">' +
                 '<span class="step-name">' + ic + esc(s.name) + '</span><span class="step-date">' + date + '</span>' +
@@ -203,7 +203,7 @@
     function workBars(w) {
         var bars = [];
         if (showBaseline && w.baselineStart && w.baselineEnd) {
-            bars.push({ from: w.baselineStart, to: w.baselineEnd, top: 4, h: 3, cls: 'base', title: '기준선 ' + w.baselineStart + ' ~ ' + w.baselineEnd });
+            bars.push({ from: w.baselineStart, to: w.baselineEnd, top: 4, h: 3, cls: 'base', title: '계획 일정 ' + w.baselineStart + ' ~ ' + w.baselineEnd });
         }
         // 목표 막대: 끝나지 않은 작업은 끌어서 옮기거나 양 끝을 늘릴 수 있다 (단계 완료로 끝난 작업도 끝난 것으로 본다)
         bars.push({
@@ -281,7 +281,7 @@
                 });
             }
             if (showBaseline && s.baselineDate) {
-                marks.push({ date: s.baselineDate, top: 4, cls: 'tick', title: '기준선 ' + s.baselineDate + (s.slipDays ? ' (' + signed(s.slipDays) + '일)' : '') });
+                marks.push({ date: s.baselineDate, top: 4, cls: 'tick', title: '계획 일정 ' + s.baselineDate + (s.slipDays ? ' (' + signed(s.slipDays) + '일)' : '') });
             }
             rows.push({
                 key: 's' + s.id, cls: 'stage', title: s.name, sub: sub, height: 50, reorder: true,
@@ -327,6 +327,15 @@
             onRowClick: function (r) {
                 if (r.data.stage) openStageSheet(stageById(r.data.stage));
                 else if (r.data.work) openWorkSheet(workById(r.data.work));
+            },
+            // 목표(계획) 막대 → 일정 칸, 실적·진행 막대 → 진행 칸으로 바로 연다
+            onBarClick: function (r, bar) {
+                if (!bar || bar.cls.indexOf('base') === 0) return false;
+                var tab = bar.kind === 'plan' || bar.kind === 'workPlan' ? 'plan' : 'progress';
+                if (r.data.stage) openStageSheet(stageById(r.data.stage), tab);
+                else if (r.data.work) openWorkSheet(workById(r.data.work), null, tab);
+                else return false;
+                return true;
             },
             onReorder: function (from, target, after) { reorderStages(from.data.stage, target.data.stage, after); },
             onToggle: function (r) {
@@ -407,7 +416,7 @@
         var html = P.stages.map(function (s) {
             var dates = (s.targetDate ? '목표 ' + D.md(s.targetDate) : '목표일 미정') + (s.autoTarget ? ' (작업 기준)' : '') +
                 (s.completedDate ? '<br>완료 ' + D.md(s.completedDate) : '') +
-                (s.slipDays ? '<br>기준선 ' + signed(s.slipDays) + '일' : '');
+                (s.slipDays ? '<br>계획 일정 ' + signed(s.slipDays) + '일' : '');
             var warn = s.forecastOver > 0
                 ? '<div class="stage-warn">' + icon('clock') + '작업 기준 예상 종료 ' + D.md(s.forecast) + ' · 목표일보다 ' + s.forecastOver + '일 늦음</div>'
                 : '';
@@ -512,7 +521,7 @@
             row('담당', P.owner + (P.ownerOrg ? ' (' + P.ownerOrg + ')' : '')) +
             row('착수일', P.startDate) +
             row('목표 종료', P.endTarget) +
-            row('기준선', baseline) +
+            row('계획 일정', baseline) +
             row('목표일 변경', P.targetChanges ? P.targetChanges + '회' : null) +
             row('협력사', P.vendor) +
             row('등록', (P.createdBy || '') + (P.createdAt ? ' · ' + App.time(P.createdAt) : '')) +
@@ -520,7 +529,7 @@
             '</dl></section>' + baselineCard() + itemHtml + '</div>' + danger;
     }
 
-    // 기준선 차수 이력: 차수·시각·사람·사유와 비교 기준 고르기. 고른 차수 대비 '+n일'은 서버가 다시 센다(?compare=n)
+    // 계획 일정 차수 이력: 차수·시각·사람·사유와 비교 기준 고르기. 고른 차수 대비 '+n일'은 서버가 다시 센다(?compare=n)
     function baselineCard() {
         var rounds = P.baselines || [];
         if (!rounds.length) return '';
@@ -529,7 +538,7 @@
             var name = b.no === latest - 1 ? '직전 (' + b.no + '차)' : b.no + '차';
             return '<option value="' + b.no + '"' + (P.compareNo === b.no ? ' selected' : '') + '>' + name + ' · ' + esc(App.time(b.at)) + '</option>';
         }).join('');
-        return '<section class="card baseline-card" id="baseline-card"><header class="card-head"><h2>기준선 이력</h2><span class="count">' + rounds.length + '</span></header>' +
+        return '<section class="card baseline-card" id="baseline-card"><header class="card-head"><h2>계획 일정 이력</h2><span class="count">' + rounds.length + '</span></header>' +
             (rounds.length > 1
                 ? '<label class="field baseline-compare"><span class="label">비교 기준</span><select id="baseline-compare">' + options + '</select></label>'
                 : '') +
@@ -952,6 +961,14 @@
             REASONS.map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('') + '</select>', true);
     }
     // 도움말의 그 절로 가는 '?' 링크. 시트에서 입력 중일 수 있어 새 탭으로 연다
+    // 일정 변경 사유 칸: 계획 일정을 확정한 뒤에만 받는다(서버 Rules.NeedsChangeReason 과 같은 기준). 확정 전에는 칸을 그리지 않는다
+    function needsReason() { return !!P.baselineAt; }
+    function reasonFieldsHtml() {
+        if (!needsReason()) return '<p class="hint" data-no-reason>계획 일정 확정 전 — 사유 없이 변경</p>';
+        return field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
+            reasonCodeHtml();
+    }
+
     function helpQ(id, label) {
         return '<a class="help-q" href="' + App.url('/Help#' + id) + '" target="_blank" rel="noopener" title="도움말: ' + label + '" aria-label="도움말: ' + label + '">' + icon('help') + '</a>';
     }
@@ -1119,7 +1136,8 @@
         refresh();
     }
 
-    function openStageSheet(s) {
+    // tab: 처음 보일 칸(간트 막대를 눌렀을 때 — 'plan'·'progress'). 없으면 마지막으로 본 칸
+    function openStageSheet(s, tab) {
         var isNew = !s;
         var index = isNew ? -1 : P.stages.indexOf(s);
         var later = isNew ? 0 : P.stages.filter(function (x) { return x.sort > s.sort && !x.completedDate && x.targetDate; }).length;
@@ -1217,6 +1235,7 @@
             tabs: isNew ? [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }]
                 : [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }, { key: 'progress', label: '진행' }],
             tab: 'info',
+            forceTab: isNew ? null : tab,
             tabKey: isNew ? null : 'sheet.tab.stage',
             primary: isNew ? '추가' : '저장',
             draftKey: 'stage.' + (isNew ? 'new.' + P.id : sid),
@@ -1285,10 +1304,10 @@
                     var notes = '';
                     if (!isNew && s.baselineDate) {
                         var slip = target.value ? D.diff(target.value, s.baselineDate) : null;
-                        notes += '기준선 ' + s.baselineDate + (slip == null ? '' : slip === 0 ? ' (그대로)' : ' (' + signed(slip) + '일)');
+                        notes += '계획 일정 ' + s.baselineDate + (slip == null ? '' : slip === 0 ? ' (그대로)' : ' (' + signed(slip) + '일)');
                     }
                     hint.textContent = notes;
-                    if (reasonBox) reasonBox.hidden = (autoBox.checked && nWorks > 0) || !(s.targetDate && target.value !== s.targetDate);
+                    if (reasonBox) reasonBox.hidden = !needsReason() || (autoBox.checked && nWorks > 0) || !(s.targetDate && target.value !== s.targetDate);
                     preview.update();
                 }
                 autoBox.addEventListener('change', function () { onAuto(); onTarget(); });
@@ -1461,8 +1480,7 @@
             },
             html: '<div class="form-note" data-target-note></div>' +
                 field('targetDate', '바꿀 목표일', '<input type="date" name="targetDate" required value="' + newDate + '" />') +
-                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
-                reasonCodeHtml() +
+                reasonFieldsHtml() +
                 (later > 0 ? '<label class="check"><input type="checkbox" name="cascade" />이후 ' + later + '개도 이동' + helpQ('cascade', '연쇄 이동') + '</label>' : '') +
                 cascadeWorksHtml(s) +
                 '<div data-target-preview></div>',
@@ -1488,14 +1506,14 @@
                 f.targetDate.addEventListener('input', function () { preview.update(); });
                 ['cascade', 'cascadeWorks'].forEach(function (n) { if (f[n]) f[n].addEventListener('change', function () { preview.update(); }); });
                 preview.now();
-                f.reason.focus();
+                if (f.reason) f.reason.focus();
             },
             onClose: function (saved) { if (preview) preview.stop(); if (!saved) renderSchedule(true); },
             onSubmit: async function (form) {
                 var f = form.elements;
                 await api('SaveStage', {
                     projectId: P.id, id: s.id, name: s.name, targetDate: f.targetDate.value || null, completedDate: s.completedDate,
-                    reason: f.reason.value, reasonCode: reasonCodeOf(form), cascade: f.cascade ? f.cascade.checked : false,
+                    reason: f.reason ? f.reason.value : null, reasonCode: f.reason ? reasonCodeOf(form) : null, cascade: f.cascade ? f.cascade.checked : false,
                     cascadeWorks: f.cascadeWorks ? f.cascadeWorks.checked : false, version: s.version
                 });
                 App.toast('목표일을 변경함');
@@ -1536,8 +1554,7 @@
                 field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + from + '" />') +
                 field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + to + '" />') +
                 '</div>' +
-                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
-                reasonCodeHtml() +
+                reasonFieldsHtml() +
                 '<div data-plan-preview></div>',
             primary: '변경',
             onOpen: function (form) {
@@ -1558,12 +1575,13 @@
                 head(null);
                 ['planStart', 'planEnd'].forEach(function (n) { f[n].addEventListener('input', function () { preview.update(); }); });
                 preview.now();
-                f.reason.focus();
+                if (f.reason) f.reason.focus();
             },
             onClose: function (saved) { if (preview) preview.stop(); if (!saved) renderSchedule(true); },
             onSubmit: async function (form) {
                 var f = form.elements;
-                await api('SaveWork', workPayload(w, { planStart: f.planStart.value || null, planEnd: f.planEnd.value || null, reason: f.reason.value, reasonCode: reasonCodeOf(form) }));
+                await api('SaveWork', workPayload(w, { planStart: f.planStart.value || null, planEnd: f.planEnd.value || null,
+                    reason: f.reason ? f.reason.value : null, reasonCode: f.reason ? reasonCodeOf(form) : null }));
                 App.toast('목표 일정을 변경함');
             }
         });
@@ -1654,15 +1672,28 @@
         WorksPaste.open({ stage: s, api: api, previewUrl: detailUrl('PreviewWorks') });
     }
 
-    function openWorkSheet(w, stageId) {
+    // 새 작업의 기본 목표 일정: 단계 일정 안(간트의 단계 목표 막대와 같은 구간 — 앞 단계 목표일 다음 날 ~ 단계 목표일).
+    // 오늘이 그 구간 안이면 오늘부터. 목표일이 없는 단계는 오늘부터 1주
+    function stageWindow(stage) {
+        var i = P.stages.indexOf(stage);
+        if (!stage.targetDate) return { from: today, to: D.add(today, 7) };
+        var from = stage.planFrom || stage.targetDate;
+        if (i > 0 && from < stage.targetDate) from = D.add(from, 1);
+        if (today > from && today <= stage.targetDate) from = today;
+        return { from: from, to: stage.targetDate };
+    }
+
+    // tab: 처음 보일 칸(간트 막대를 눌렀을 때 — 'plan'·'progress'). 새 작업은 정보·일정을 한 칸에 모은다
+    function openWorkSheet(w, stageId, tab) {
         var isNew = !w;
         if (isNew && !P.stages.length) { App.toast('단계를 먼저 추가', 'error'); return; }
 
         var sid = isNew ? stageId : w.stageId;
         var stage = stageById(sid) || P.stages[0];
         var refreshUi = function () {};      // onOpen 이 채운다
-        var planStart = isNew ? today : w.planStart;
-        var planEnd = isNew ? (stage.targetDate && stage.targetDate >= today ? stage.targetDate : D.add(today, 7)) : w.planEnd;
+        var win = isNew ? stageWindow(stage) : null;
+        var planStart = isNew ? win.from : w.planStart;
+        var planEnd = isNew ? win.to : w.planEnd;
 
         // 단계 목록과 선행 작업 후보는 지금 화면의 과제(P)로 그린다. 동시 수정 뒤에는 최신 과제로 다시 그린다 —
         // 그 사이 다른 사람이 만든 단계·작업이 목록에 없으면 그 값을 고를 수도, 다시 저장할 때 지킬 수도 없다
@@ -1735,7 +1766,7 @@
             if (w.closedOn) progressStatus += '<div class="form-note">' + icon('check') + '<div>단계 완료 ' + D.md(w.closedOn) + ' 로 종료</div></div>';
             var bits = [];
             if (w.float != null && !w.closedOn) bits.push(w.float <= 0 ? '여유 없음' : '여유 ' + w.float + '근무일');
-            if (w.baselineStart) bits.push('기준선 ' + D.md(w.baselineStart) + ' ~ ' + D.md(w.baselineEnd));
+            if (w.baselineStart) bits.push('계획 일정 ' + D.md(w.baselineStart) + ' ~ ' + D.md(w.baselineEnd));
             if (bits.length) planStatus += '<div class="form-note">' + (w.critical ? icon('bolt') : icon('pin')) + '<span>' + bits.join(' · ') + '</span></div>';
         }
 
@@ -1780,7 +1811,11 @@
                 '<div class="inline-btns"><button type="button" class="btn small" data-add-comment>' + icon('comment') + '등록</button>' +
                 '<button type="button" class="btn small" data-add-image>' + icon('clip') + '이미지</button></div></div>';
         }
-        var html = '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div><div data-pane="progress">' + progressPane + '</div>';
+        // 새 작업: 정보와 일정을 한 화면에 이어 적는다(칸을 오가지 않게 — 사용자 요청). 진행 칸은 저장 뒤에 쓰므로 숨겨 둔다(입력 이름은 그대로 쓴다)
+        var html = isNew
+            ? '<div class="form">' + infoPane + '<div class="sheet-section" data-new-plan><h3>일정 <span class="muted" data-stage-window></span></h3>' + planPane + '</div></div>' +
+              '<div hidden>' + progressPane + '</div>'
+            : '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div><div data-pane="progress">' + progressPane + '</div>';
 
         // 동시 수정 뒤 '다른 사용자가 바꾼 값' 표시용 이름
         function linksText(links) {
@@ -1796,8 +1831,9 @@
         App.sheet({
             title: isNew ? '작업 추가' : '작업 · ' + w.title,
             html: html,
-            tabs: [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }, { key: 'progress', label: '진행' }],
-            tab: isNew ? 'info' : 'progress',
+            tabs: isNew ? null : [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }, { key: 'progress', label: '진행' }],
+            tab: isNew ? null : 'progress',
+            forceTab: isNew ? null : tab,
             tabKey: isNew ? null : 'sheet.tab.work',
             primary: isNew ? '추가' : '저장',
             draftKey: 'work.' + (isNew ? 'new.' + P.id : w.id),
@@ -1870,7 +1906,7 @@
                     Quick.update(form.querySelector('[data-quick]'), { progress: +f.progress.value, actualStart: f.actualStart.value, actualEnd: f.actualEnd.value });
                     var now = userToday();
                     future.hidden = !((f.actualStart.value && f.actualStart.value > now) || (f.actualEnd.value && f.actualEnd.value > now));
-                    if (reasonBox) reasonBox.hidden = isNew || !(f.planStart.value !== w.planStart || f.planEnd.value !== w.planEnd);
+                    if (reasonBox) reasonBox.hidden = isNew || !needsReason() || !(f.planStart.value !== w.planStart || f.planEnd.value !== w.planEnd);
                 }
                 ['planStart', 'planEnd', 'actualStart', 'actualEnd', 'progress'].forEach(function (n) { f[n].addEventListener('input', sync); });
 
@@ -1902,6 +1938,23 @@
                     preview.update();
                 });
                 preList.addEventListener('input', function (e) { if (e.target.type === 'number') preview.update(); });
+                // 새 작업: 단계를 바꾸면 그 단계 일정으로 다시 맞춘다(사람이 날짜를 고쳤으면 그대로)
+                if (isNew) {
+                    var winNote = form.querySelector('[data-stage-window]');
+                    var auto = { from: planStart, to: planEnd };
+                    var showWin = function (st) { winNote.textContent = st.targetDate ? '단계 ' + st.name + ' ' + D.md(stageWindow(st).from) + ' ~ ' + D.md(st.targetDate) : '단계 목표일 미정'; };
+                    showWin(stage);
+                    f.stageId.addEventListener('change', function () {
+                        var st = stageById(+f.stageId.value);
+                        if (!st) return;
+                        showWin(st);
+                        if (f.planStart.value !== auto.from || f.planEnd.value !== auto.to) return;
+                        var nw = stageWindow(st);
+                        f.planStart.value = auto.from = nw.from;
+                        f.planEnd.value = auto.to = nw.to;
+                        preview.update();
+                    });
+                }
                 preview.now();
                 App.nameHint(f.owner, data.users, isNew ? null : w.owner);
                 App.nameHint(f.coOwner, data.users, isNew ? null : w.coOwner);
@@ -1990,7 +2043,6 @@
                     if (sheet.markClean) sheet.markClean();
                     sheet.setError(null);
                     if (preview) preview.update();
-                    sheet.showPane('info');
                     f.title.focus();
                     App.toast('\'' + added + '\' 추가 완료');
                     return false;
@@ -2006,7 +2058,7 @@
         });
     }
 
-    // ── 시트: 과제 상태·복제·기준선 ─────────────────────────────────
+    // ── 시트: 과제 상태·복제·계획 일정 ─────────────────────────────────
     // preset: 미리 고를 상태 (정보 탭의 '과제 중단'은 dropped)
     function openStateSheet(preset) {
         var options = [];
@@ -2053,7 +2105,7 @@
                 '<div class="field" data-field="locationId"><span class="label">위치</span>' + LocationPicker.html('clone') + '</div>' +
                 field('owner', '담당', '<input name="owner" maxlength="' + LIM.userName + '" list="dl-users" autocomplete="off" value="' + esc(data.me.name) + '" />') +
                 '<label class="check"><input type="checkbox" name="works" checked />작업과 의존 관계도 복사</label>' +
-                '<span class="hint">단계·체크리스트·내역을 복사함. 날짜는 새 착수일에 맞춤. 실적·활동·첨부·기준선은 제외. 작업 담당은 원본 그대로</span>',
+                '<span class="hint">단계·체크리스트·내역을 복사함. 날짜는 새 착수일에 맞춤. 실적·활동·첨부·계획 일정은 제외. 작업 담당은 원본 그대로</span>',
             primary: '복제',
             onOpen: function (form) {
                 picker = LocationPicker.bind(form.querySelector('[data-location-picker]'), locations, P.locationId);
@@ -2077,33 +2129,47 @@
         });
     }
 
-    // 기준선 확정. 다시 확정하면 '기준선 대비 +n일'이 0 으로 돌아가므로 사유를 받고(이력에 직전·새 목표 종료가 남는다), 과제 버전을 확인한다
+    // 계획 일정 확정. 다시 확정하면 '계획 일정 대비 +n일'이 0 으로 돌아가므로 사유를 받고(이력에 직전·새 목표 종료가 남는다), 과제 버전을 확인한다
     async function setBaseline() {
+        // 처음 확정도 확인 창을 거친다 — 확정 뒤로는 일정을 바꿀 때마다 사유를 받고 '계획 일정 대비 +n일'을 세기 시작한다(사용자 요청)
         if (!P.baselineAt) {
-            try {
-                await api('Baseline', { id: P.id, version: P.version });
-                App.toast('기준선 확정 완료');
-            } catch (err) { App.toast(err.message, 'error'); }
+            var first = P.version;
+            App.sheet({
+                title: '계획 일정 확정',
+                primary: '확정',
+                html: '<div class="form-note" data-baseline-ends>' + icon('pin') + '<span>지금 목표 종료 <b>' + esc(P.endTarget || '미정') + '</b> · 단계 ' + P.stages.length +
+                    '개 · 작업 ' + allWorks().length + '개의 목표 일정을 계획 일정으로 저장</span></div>' +
+                    '<ul class="help-list" data-baseline-after><li>확정 후 일정 변경 시 사유 입력 필요</li><li>계획 일정 대비 밀린 일수 표시 시작</li>' +
+                    '<li>확정 전에는 사유 없이 변경</li></ul>',
+                onConflict: function () {
+                    first = P.version;
+                    return '다른 사용자가 과제를 바꿈. 확인 후 다시 확정';
+                },
+                onSubmit: async function () {
+                    await api('Baseline', { id: P.id, version: first });
+                    App.toast('계획 일정 확정 완료');
+                }
+            });
             return;
         }
         var opened = P.version;
         App.sheet({
-            title: '기준선 다시 확정',
+            title: '계획 일정 다시 확정',
             primary: '다시 확정',
-            html: '<p class="form-warn">' + icon('alert') + '<span>기준선을 덮어씀. 밀린 일수가 0 이 되고 되돌릴 수 없음</span></p>' +
-                '<div class="form-note" data-baseline-ends>' + icon('pin') + '<span>기준선 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' + esc(P.endTarget || '미정') + '</b>' +
+            html: '<p class="form-warn">' + icon('alert') + '<span>계획 일정을 덮어씀. 밀린 일수가 0 이 되고 되돌릴 수 없음</span></p>' +
+                '<div class="form-note" data-baseline-ends>' + icon('pin') + '<span>계획 일정 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' + esc(P.endTarget || '미정') + '</b>' +
                 (P.slipDays ? ' (' + signed(P.slipDays) + '일)' : '') + '</span></div>' +
-                field('reason', '사유' + helpQ('baseline', '기준선과 차수'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" required placeholder="사유"></textarea>'),
+                field('reason', '사유' + helpQ('baseline', '계획 일정과 차수'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" required placeholder="사유"></textarea>'),
             // 다른 사람이 과제를 바꿨으면 최신 일정을 보고 다시 확정하게 한다 (api 가 P 를 최신으로 바꿔 둔다)
             onConflict: function (form) {
                 opened = P.version;
-                form.querySelector('[data-baseline-ends] span').innerHTML = '기준선 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' +
+                form.querySelector('[data-baseline-ends] span').innerHTML = '계획 일정 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' +
                     esc(P.endTarget || '미정') + '</b>' + (P.slipDays ? ' (' + signed(P.slipDays) + '일)' : '');
                 return '다른 사용자가 과제를 바꿈. 확인 후 다시 확정';
             },
             onSubmit: async function (form) {
                 await api('Baseline', { id: P.id, reason: form.elements.reason.value, version: opened });
-                App.toast('기준선을 다시 확정 완료');
+                App.toast('계획 일정을 다시 확정 완료');
             }
         });
     }
@@ -2222,7 +2288,7 @@
         else if (e.target.closest('#btn-delete, #btn-delete-top')) deleteProject();
     });
 
-    // 기준선 비교 차수 고르기 → 그 차수 기준으로 다시 받아 그린다(간트 기준선 막대·'+n일'이 함께 바뀐다)
+    // 계획 일정 비교 차수 고르기 → 그 차수 기준으로 다시 받아 그린다(간트 계획 일정 막대·'+n일'이 함께 바뀐다)
     $('tab-info').addEventListener('change', function (e) {
         if (e.target.id !== 'baseline-compare') return;
         var prev = compare;

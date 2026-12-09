@@ -39,6 +39,12 @@ public class DetailModel : PageModel
     public Task<IActionResult> OnPostEditAsync(int id) =>
         RunAsync(id, () => _projects.UpdateGroupAsync(id, new GroupInput(Name, Owner, TargetDate, Description, State, Version)), edit: true);
 
+    [BindProperty] public List<int> Keep { get; set; } = new();
+    [BindProperty] public List<int> Add { get; set; } = new();
+
+    // 과제 넣기·빼기 대화상자: 체크를 푼 묶인 과제는 빼고, 체크한 후보는 넣는다
+    public Task<IActionResult> OnPostMembersAsync(int id) => RunAsync(id, () => _projects.SetGroupMembersAsync(id, Keep, Add));
+
     public Task<IActionResult> OnPostAddAsync(int id) => RunAsync(id, () => _projects.AddToGroupAsync(id, ProjectId, ProjectVersion));
 
     public Task<IActionResult> OnPostRemoveAsync(int id) => RunAsync(id, () => _projects.RemoveFromGroupAsync(id, ProjectId, ProjectVersion));

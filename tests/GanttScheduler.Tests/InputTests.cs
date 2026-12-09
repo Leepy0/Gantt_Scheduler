@@ -291,7 +291,7 @@ public class InputServiceTests : IClassFixture<TestDb>
         Assert.Equal((Day(10, 15), Day(10, 16)), (works[1].PlanStart, works[1].PlanEnd));     // 10-13 시작 → 선행 뒤 10-15 로
         await ScheduleAssert.AssertSchedulableAsync(_db, id);
 
-        // 선행으로 쓰인 템플릿을 지우면 뒤 작업은 선행 없이 남고, 단계 템플릿을 지우면 작업 템플릿도 함께 지워진다
+        // 선행으로 쓰인 템플릿을 지우면 뒤 작업은 선행 없이 남고, 단계 템플릿을 지우면 기본 작업도 함께 지워진다
         using (var s = _db.NewScope())
             await s.Masters.ToggleAsync(new MasterRef("category", 4, first, 0));
         using (var s = _db.NewScope())

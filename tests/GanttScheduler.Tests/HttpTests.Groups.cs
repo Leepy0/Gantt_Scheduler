@@ -27,7 +27,8 @@ public partial class HttpTests
         var detail = await client.GetAsync(at);
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
         var page = await detail.Content.ReadAsStringAsync();
-        Assert.Contains("아직 묶인 과제가 없음", page);
+        Assert.Contains("묶인 과제 없음", page);
+        Assert.Contains("id=\"members-dlg\"", page);    // 과제 넣기·빼기 창
 
         int pid, gid;
         using (var db = _factory.Db.Open())
@@ -43,6 +44,21 @@ public partial class HttpTests
         page = await client.GetStringAsync($"/Groups/Detail?id={gid}");
         Assert.Contains($"data-member=\"{pid}\"", page);
         Assert.Contains("id=\"gantt\"", page);
+        // 과제 넣기·빼기 창: 체크를 푼(Keep 에 없는) 과제는 빠지고 Add 의 과제는 들어간다 — 뺐다가 다시 넣는다
+        var members = await client.PostAsync($"/Groups/Detail?id={gid}&handler=Members", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenOf(page),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, members.StatusCode);
+        page = await client.GetStringAsync($"/Groups/Detail?id={gid}");
+        Assert.DoesNotContain($"data-member=\"{pid}\"", page);
+        members = await client.PostAsync($"/Groups/Detail?id={gid}&handler=Members", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Add"] = pid.ToString(), ["__RequestVerificationToken"] = TokenOf(page),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, members.StatusCode);
+        page = await client.GetStringAsync($"/Groups/Detail?id={gid}");
+        Assert.Contains($"data-member=\"{pid}\"", page);
         // 과제 상세 머리에 프로젝트 링크
         Assert.Contains("id=\"p-group\"", await client.GetStringAsync($"/Projects/Detail?id={pid}"));
 

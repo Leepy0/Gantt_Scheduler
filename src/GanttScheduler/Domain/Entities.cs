@@ -187,7 +187,7 @@ public class Project
     public AppUser? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int Version { get; set; }                // 동시 수정 감지용 — 과제 정보·상태가 바뀔 때마다 증가
-    public DateTime? BaselineAt { get; set; }       // 기준선을 확정한 시각 (없으면 미확정)
+    public DateTime? BaselineAt { get; set; }       // 계획 일정을 확정한 시각 (없으면 미확정)
     // 과제 종료일: 완료면 마지막 단계 완료일, 중단이면 중단 처리일(Rules.ClosedOn). 진행·보류는 없음.
     // 목록의 완료·중단 연도 조건과 '올해 완료'가 단계 완료일을 매번 다시 모으지 않고 DB 에서 거르기 위해 저장한다
     public DateOnly? ClosedOn { get; set; }
@@ -258,7 +258,7 @@ public class Stage
     public int SortOrder { get; set; }
     public DateOnly? TargetDate { get; set; }
     public DateOnly? CompletedDate { get; set; }
-    public DateOnly? BaselineDate { get; set; }     // 기준선 확정 당시의 목표일
+    public DateOnly? BaselineDate { get; set; }     // 계획 일정 확정 당시의 목표일
     // 앞 단계와 동시 진행(선후 관계 없음 — 규칙 23): 앞 단계 목표일을 기준으로 간격·초안·연쇄 이동을 계산하지 않고, 앞 단계와 같은 기준일에서 센다.
     // 첫 단계의 표시는 뜻이 없다(앞 단계가 없다)
     public bool Parallel { get; set; }
@@ -300,7 +300,7 @@ public class WorkItem
     public DateOnly PlanEnd { get; set; }
     public DateOnly? ActualStart { get; set; }
     public DateOnly? ActualEnd { get; set; }
-    public DateOnly? BaselineStart { get; set; }    // 기준선 확정 당시의 목표 일정
+    public DateOnly? BaselineStart { get; set; }    // 계획 일정 확정 당시의 목표 일정
     public DateOnly? BaselineEnd { get; set; }
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -440,9 +440,9 @@ public class ActivityMention
     public AppUser? User { get; set; }
 }
 
-// ── 휴지통·기준선 차수 이력 ───────────────────────────────────────────────
+// ── 휴지통·계획 일정 차수 이력 ───────────────────────────────────────────────
 
-// 기준선 한 차수. 확정할 때마다 새 차수를 더한다(덮어쓰지 않는다). Stage.BaselineDate·WorkItem.Baseline*·Project.BaselineAt 은
+// 계획 일정 한 차수. 확정할 때마다 새 차수를 더한다(덮어쓰지 않는다). Stage.BaselineDate·WorkItem.Baseline*·Project.BaselineAt 은
 // '최신 차수'의 사본으로 그대로 둔다 — 기존 화면·내보내기·리드타임이 그 열을 읽는다
 public class Baseline
 {
@@ -458,7 +458,7 @@ public class Baseline
 }
 
 // 차수에 고정한 단계 목표일(StageId, End) 또는 작업 목표 일정(WorkItemId, Start~End).
-// 단계·작업은 느슨한 참조(FK 없음)다 — 나중에 지워도 그때의 기준선 기록은 남는다
+// 단계·작업은 느슨한 참조(FK 없음)다 — 나중에 지워도 그때의 계획 일정 기록은 남는다
 public class BaselineItem
 {
     public int Id { get; set; }
@@ -484,7 +484,7 @@ public class DeletedProjectLog
     public string PurgedBy { get; set; } = "";      // 사람 이름, 또는 자동 정리('보관 기간 경과')
 }
 
-// 단계 템플릿 아래의 작업 템플릿. 과제 등록 때 단계마다 작업으로 만든다:
+// 단계 템플릿 아래의 기본 작업. 과제 등록 때 단계마다 작업으로 만든다:
 // 시작 = 단계 시작 기준일(첫 단계는 착수일, 이후는 앞 단계 목표일 다음 근무일)에서 OffsetWorkDays 근무일 뒤, 기간 DurationWorkDays 근무일.
 // 선행은 같은 단계 템플릿 안의 작업만 가리킨다(과제에서는 '끝나면 시작' 연결이 된다)
 public class TemplateWork

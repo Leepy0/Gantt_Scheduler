@@ -10,7 +10,7 @@
 //   today, holidays: [{date, name}], zoom: 'day'|'week'|'month', corner,
 //   goals: [{ date, label }]: 세로 목표선(프로젝트의 완료 목표일 — 그날이 끝나는 자리),
 //   막대의 anchor 에 문자열을 주면 그 이름으로 의존선 끝점을 등록한다(한 행에 여러 끝점 — 접힌 과제 행의 단계 막대). true 면 행 key
-//   onRowClick(row), onToggle(row), onBarDrag(row, bar, {from, to}), keepScroll,
+//   onRowClick(row), onBarClick(row, bar) — 막대를 눌렀을 때(true 를 돌려주면 onRowClick 생략), onToggle(row), onBarDrag(row, bar, {from, to}), keepScroll,
 //   onReorder(row, target, after): 행(r.reorder = true)의 손잡이를 끌어 다른 reorder 행의 앞(after=false)·뒤(true)에 놓았을 때,
 //   fit: 전체 폭(px) — 인쇄처럼 가로 스크롤 없이 모든 일정을 한 폭에 담아야 할 때. 하루 폭을 배율 값 이하로 줄여 맞춘다
 // })
@@ -239,7 +239,7 @@ window.Gantt = (function () {
                     drag = ' data-drag="' + b.drag + '" data-row="' + ri + '" data-bar="' + bi + '"';
                     inner += (b.drag === 'move' ? '<i class="g-rz l"></i>' : '') + '<i class="g-rz r"></i>';
                 }
-                t += '<div class="g-bar ' + b.cls + (drag ? ' draggable' : '') + '"' + drag + ' style="left:' + x(from) + 'px;width:' + bw + 'px;top:' + b.top +
+                t += '<div class="g-bar ' + b.cls + (drag ? ' draggable' : '') + '" data-bi="' + bi + '"' + drag + ' style="left:' + x(from) + 'px;width:' + bw + 'px;top:' + b.top +
                     'px;height:' + b.h + 'px;line-height:' + b.h + 'px"' + (b.title ? ' title="' + esc(b.title) + '"' : '') + '>' + inner + '</div>';
                 if (b.anchor) geometry[typeof b.anchor === 'string' ? b.anchor : r.key] = { x1: x(from), x2: x(to) + ppd - 1, y: top + b.top + b.h / 2, rowTop: top, rowBottom: top + height };
             });
@@ -265,6 +265,9 @@ window.Gantt = (function () {
                     if (!e.target.closest('a')) window.location.href = r.href;
                     return;
                 }
+                // 막대를 누르면 그 막대 종류에 맞는 칸으로 열 수 있게(과제 상세: 목표 → 일정, 실적 → 진행). true 를 돌려주면 행 클릭은 건너뛴다
+                var barEl = e.target.closest('.g-bar[data-bi]');
+                if (barEl && opts.onBarClick && opts.onBarClick(r, r.bars[+barEl.dataset.bi]) === true) return;
                 if (opts.onRowClick) opts.onRowClick(r);
             });
 

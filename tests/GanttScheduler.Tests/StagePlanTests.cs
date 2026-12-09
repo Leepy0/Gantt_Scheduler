@@ -169,6 +169,32 @@ public class StagePlanServiceTests : IClassFixture<TestDb>
     }
 
     [Fact]
+    public async Task 등록할_때_목표일이_지난_단계는_목표일로_완료하고_작업을_닫는다()
+    {
+        const string text = "단계,작업명,담당,목표 시작,목표 종료,선행 단계,선행 작업명,동시\n검토,,,,2026-10-05,,,\n검토,조사,,2026-10-01,2026-10-05,,,\n보고,,,,2026-10-08,,,\n적용,,,,2026-10-20,,,\n";
+        int on, off, cat, corp;
+        using (var s = _db.NewScope())
+        {
+            cat = (await s.Db.Categories.FirstAsync(c => c.Name == "물류")).Id;
+            corp = (await s.Db.Locations.FirstAsync(l => l.Level == 1 && l.Name == "한국")).Id;
+            // 미리보기도 같은 판정(Past)을 준다 — 오늘(10-09) 전에 끝나는 앞 두 단계
+            var pv = await s.Projects.PreviewProjectPasteAsync(new ProjectPasteInput(cat, Day(10, 1), text));
+            Assert.Equal(new[] { true, true, false }, pv.Stages.Select(x => x.Past));
+            Assert.Equal(Day(10, 1), pv.Stages[0].PlanFrom);
+        }
+        using (var s = _db.NewScope())
+            on = await s.Projects.CreateAsync(new ProjectInput("지난 단계 완료", cat, corp, null, Day(10, 1), null, null, null, null, PasteText: text, CompletePast: true));
+        using (var s = _db.NewScope())
+            off = await s.Projects.CreateAsync(new ProjectInput("지난 단계 그대로", cat, corp, null, Day(10, 1), null, null, null, null, PasteText: text));
+        var v = await ViewAsync(on);
+        Assert.Equal(new DateOnly?[] { Day(10, 5), Day(10, 8), null }, v.Stages.Select(x => x.CompletedDate));
+        Assert.Equal(Day(10, 5), v.Stages[0].Works.Single().ActualEnd);      // 남은 작업은 단계 완료일로 닫는다
+        Assert.Equal("적용", v.CurrentStage);
+        Assert.Contains(await ActivitiesAsync(on), a => a.Type == ActivityType.StageCompleted && a.StageId == v.Stages[0].Id);
+        Assert.All((await ViewAsync(off)).Stages, x => Assert.Null(x.CompletedDate));
+    }
+
+    [Fact]
     public async Task 단계_일정_표는_처음_정하는_목표일을_사유_없이_한_묶음으로_저장하고_간격을_준다()
     {
         var id = await NewProjectAsync("일정 표 처음 설정");
@@ -196,6 +222,8 @@ public class StagePlanServiceTests : IClassFixture<TestDb>
         await SaveAsync(id, null, Row(st[0], Day(10, 7)), Row(st[2], Day(10, 21)));
         st = (await ViewAsync(id)).Stages;
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 사유 없이 기존 목표일을 바꾸고(검토) 지우면(적용) 거절 — 처음 정하는 보고까지 아무것도 바뀌지 않는다
         var ex = await Assert.ThrowsAsync<RuleException>(() =>
             SaveAsync(id, null, Row(st[0], Day(10, 8)), Row(st[1], Day(10, 14)), Row(st[2], null)));

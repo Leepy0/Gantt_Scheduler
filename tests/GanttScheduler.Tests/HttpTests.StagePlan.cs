@@ -44,6 +44,8 @@ public partial class HttpTests
         Assert.Equal(4, saved[1].GetProperty("gapWorkDays").GetInt32());
         Assert.Equal(JsonValueKind.Null, saved[2].GetProperty("gapWorkDays").ValueKind);
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _factory.Db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 이미 정한 목표일을 사유 없이 바꾸면 400 과 사유 칸
         var noReason = await client.SendAsync(Json(token, "SaveSchedule", new
         {

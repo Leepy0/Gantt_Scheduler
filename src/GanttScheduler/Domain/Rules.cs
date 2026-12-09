@@ -206,17 +206,26 @@ public static class Rules
         return day < DateOnly.MinValue.DayNumber || day > DateOnly.MaxValue.DayNumber ? null : DateOnly.FromDayNumber((int)day);
     }
 
-    // ── 기준선 ───────────────────────────────────────────────────────────
+    // 일정 변경 사유는 계획 일정을 확정한 뒤에만 받는다 — 확정 전은 계획을 짜는 중이라 바꿀 때마다 사유를 묻으면 초안 작업이 막힌다(사용자 요청).
+    // 확정 전 변경도 활동 이력(이전 → 새 값)은 그대로 남는다
+    public static bool NeedsChangeReason(Project p) => p.BaselineAt != null;
 
-    // 기준선 대비 밀린 일수 (당겨졌으면 음수). 기준선이나 목표일이 없으면 null
+    // 등록할 때 완료로 볼 지난 단계: 순서상 앞에서부터, 목표일이 오늘보다 앞선 미완료 단계(사용자 요청 — 진행 중인 과제를 늦게 등록할 때
+    // 이미 끝난 단계를 하나씩 완료하지 않게). 목표일이 없거나 오늘 이후인 단계에서 멈춘다 — 순서를 건너뛰어 완료하지 않는다(진행 단계 판정이 순서를 본다)
+    public static List<Stage> PastStages(Project p, DateOnly today) =>
+        Ordered(p).Where(s => s.CompletedDate == null).TakeWhile(s => s.TargetDate is { } t && t < today).ToList();
+
+    // ── 계획 일정 ───────────────────────────────────────────────────────────
+
+    // 계획 일정 대비 밀린 일수 (당겨졌으면 음수). 계획 일정이나 목표일이 없으면 null
     public static int? SlipDays(Stage s) => SlipDays(s.TargetDate, s.BaselineDate);
 
-    // 지금 값이 기준값보다 밀린 달력 일수. 단계·작업·과제의 '기준선 대비 +n일'이 모두 이것을 거친다 —
+    // 지금 값이 기준값보다 밀린 달력 일수. 단계·작업·과제의 '계획 일정 대비 +n일'이 모두 이것을 거친다 —
     // 비교 기준(최신·1차·직전 차수)을 바꿔도 같은 식으로 센다(UseBaseline 이 기준값만 바꿔 넣는다)
     public static int? SlipDays(DateOnly? current, DateOnly? baseline) =>
         current == null || baseline == null ? null : current.Value.DayNumber - baseline.Value.DayNumber;
 
-    // 기준선 차수 하나를 만든다: 지금 단계 목표일과 작업 목표 일정을 그대로 고정한다(규칙 12). 단계·작업 Id 는 느슨한 참조 —
+    // 계획 일정 차수 하나를 만든다: 지금 단계 목표일과 작업 목표 일정을 그대로 고정한다(규칙 12). 단계·작업 Id 는 느슨한 참조 —
     // 나중에 지워도 그 차수의 기록은 남는다. 저장 전 새 단계·작업(Id 0)은 없다고 보고 넣지 않는다
     public static List<BaselineItem> BaselineItems(Project p)
     {
@@ -230,8 +239,8 @@ public static class Rules
         return items;
     }
 
-    // 비교 기준을 고른 차수로 바꾼다 — 읽기 전용 그래프(추적하지 않는 상세 화면용)의 기준선 열에 그 차수의 값을 넣는다.
-    // 그 차수 뒤에 생긴 단계·작업은 기준값이 없다(null → '+n일' 없음). 이후 계산(SlipDays·BaselineEnd·간트 기준선 막대)은 그대로 따라온다
+    // 비교 기준을 고른 차수로 바꾼다 — 읽기 전용 그래프(추적하지 않는 상세 화면용)의 계획 일정 열에 그 차수의 값을 넣는다.
+    // 그 차수 뒤에 생긴 단계·작업은 기준값이 없다(null → '+n일' 없음). 이후 계산(SlipDays·BaselineEnd·간트 계획 일정 막대)은 그대로 따라온다
     public static void UseBaseline(Project p, IEnumerable<BaselineItem> items, DateTime at)
     {
         var stages = new Dictionary<int, BaselineItem>();
@@ -717,7 +726,7 @@ public static class Rules
     // 단계를 목표일보다 늦게 완료함 (간트의 '목표 초과 완료' 막대·Excel 간트 색)
     public static bool IsDoneLate(Stage s) => s.CompletedDate != null && s.TargetDate != null && s.CompletedDate.Value > s.TargetDate.Value;
 
-    // 작업 목표 종료의 기준선 대비 (밀리면 양수). 기준선이 없으면 null
+    // 작업 목표 종료의 계획 일정 대비 (밀리면 양수). 계획 일정이 없으면 null
     public static int? SlipDays(WorkItem w) => SlipDays(w.PlanEnd, w.BaselineEnd);
 
     // 지연 작업이 목표 종료를 넘긴 달력 일수 (지연이 아니면 0)
@@ -746,7 +755,7 @@ public static class Rules
     public static bool CanDeleteAttachment(Attachment a, int? projectOwnerId, int? userId, bool isAdmin) =>
         isAdmin || (userId != null && (a.UploadedById == userId || projectOwnerId == userId));
 
-    // 기준선 다시 확정: 기준선 대비 밀린 기록을 0 으로 되돌리므로 과제 담당자·관리자만 (처음 확정은 누구나)
+    // 계획 일정 다시 확정: 계획 일정 대비 밀린 기록을 0 으로 되돌리므로 과제 담당자·관리자만 (처음 확정은 누구나)
     public static bool CanRebaseline(Project p, int? userId, bool isAdmin) => isAdmin || (userId != null && p.OwnerId == userId);
 
     // ── 단계 일정 계획: 목표일 초안·근무일 간격 ─────────────────────────
@@ -939,16 +948,16 @@ public static class Rules
     }
 
     // ── 지연 위험·정체 (조기 경보) ──────────────────────────────────────
-    // '지연'은 목표일이 지난 단계만 센다. 그 전에 보이는 신호(예상 초과·기한 지난 작업·기준선 대비 밀림·과제 간 연결 위반)를
+    // '지연'은 목표일이 지난 단계만 센다. 그 전에 보이는 신호(예상 초과·기한 지난 작업·계획 일정 대비 밀림·과제 간 연결 위반)를
     // 대시보드·목록·주간 보고가 같은 판정으로 보이도록 여기서 이유 목록으로 만든다
 
-    // 기준선 대비 목표 종료가 이 일수 이상 밀리면 위험 이유로 본다
+    // 계획 일정 대비 목표 종료가 이 일수 이상 밀리면 위험 이유로 본다
     public const int RiskSlipDays = 5;
     // 진행 과제가 이 일수 넘게 아무 변경(작업·단계·댓글·첨부 — 모두 UpdatedAt 을 갱신한다)이 없으면 정체
     public const int StaleDays = 14;
 
     // Kind: forecast(단계 예상 종료가 목표일을 넘음 — Days = 가장 큰 초과 일수), lateWorks(기한 지난 미완료 작업 — Count),
-    // slip(기준선 대비 목표 종료 밀림 — Days), links(과제 간 단계 연결 위반 — Count). Text 는 화면에 그대로 쓰는 한 줄
+    // slip(계획 일정 대비 목표 종료 밀림 — Days), links(과제 간 단계 연결 위반 — Count). Text 는 화면에 그대로 쓰는 한 줄
     public record RiskReason(string Kind, int Value, string Text);
 
     // 진행 과제의 위험 이유. expected: 전진 계산(ForwardPass) 결과 — 주면 작업 의존이 전파된 예상 종료로, 없으면 작업별 간단한 계산으로 본다.
@@ -971,7 +980,7 @@ public static class Rules
         if (over > 0) list.Add(new RiskReason("forecast", over, $"'{worst!.Name}' 예상 종료가 목표일보다 {over}일 늦음"));
         if (lateWorks > 0) list.Add(new RiskReason("lateWorks", lateWorks, $"기한 지난 작업 {lateWorks}건"));
         if (EndTarget(p) is { } end && BaselineEnd(p) is { } baseEnd && end.DayNumber - baseEnd.DayNumber is var slip && slip >= RiskSlipDays)
-            list.Add(new RiskReason("slip", slip, $"기준선보다 목표 종료 {slip}일 밀림"));
+            list.Add(new RiskReason("slip", slip, $"계획 일정보다 목표 종료 {slip}일 밀림"));
         if (linkViolations is > 0)
             list.Add(new RiskReason("links", linkViolations.Value, $"다른 과제 단계 연결 위반 {linkViolations}건"));
         return list;

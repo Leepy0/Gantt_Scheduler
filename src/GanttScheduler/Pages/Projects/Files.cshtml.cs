@@ -63,7 +63,7 @@ public class FilesModel : PageModel
         };
     }
 
-    // compare: 상세 화면이 고른 기준선 비교 차수 — 돌려주는 과제도 같은 기준으로 센다
+    // compare: 상세 화면이 고른 계획 일정 비교 차수 — 돌려주는 과제도 같은 기준으로 센다
     public async Task<IActionResult> OnPostUploadAsync(int projectId, int? stageId, IFormFile? file, int? compare = null)
     {
         try

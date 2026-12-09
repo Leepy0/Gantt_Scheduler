@@ -48,7 +48,7 @@
                 <button type="button" data-zoom="month">월</button>
             </div>
             <button type="button" class="btn small" id="go-today">오늘</button>
-            <button type="button" class="btn small toggle" id="show-baseline" aria-pressed="false"><svg class="ic"><use href="#i-pin" /></svg>기준선</button>
+            <button type="button" class="btn small toggle" id="show-baseline" aria-pressed="false"><svg class="ic"><use href="#i-pin" /></svg>계획 일정</button>
             <button type="button" class="btn small toggle" id="show-links" aria-pressed="false"><svg class="ic"><use href="#i-link" /></svg>의존선</button>
             <span class="spacer"></span>
             @* 오늘 기준 예측과 목표가 다른 미착수 작업이 있을 때만 보인다 (서버가 센 ProjectView.ReplanCount) *@
@@ -72,9 +72,9 @@
                 <span><i class="lg ghost"></i>시작 전</span>
                 <span><i class="lg ghost fc"></i>예상 지연</span>
                 <span><i class="lg fc"></i>예상 종료</span>
-                <span><i class="lg base"></i>기준선</span>
+                <span><i class="lg base"></i>계획 일정</span>
                 <span><i class="lg crit"></i>임계</span>
-                <span class="hide-sm">막대를 끌어 변경</span>
+                <span class="hide-sm">막대 끌기: 일정 변경 · 목표 막대 누르기: 일정 · 실적 막대 누르기: 진행</span>
             </div>
         </div>
         <div id="schedule-list" class="stage-list" hidden></div>

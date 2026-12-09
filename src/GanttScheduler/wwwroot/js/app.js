@@ -267,7 +267,7 @@
     //                                       문자열을 돌려주면 그것을 오류 문구로 보인다 }
     // 입력을 바꾼 뒤 바깥·Esc·닫기·취소로 닫으려 하면 버릴지 묻는다
     // tabs: [{key, label}] — 시트 안을 분류별 칸으로 나눈다. html 은 <div data-pane="key"> 로 묶어 넘긴다.
-    //       tab: 처음 보일 칸, tabKey: 마지막으로 본 칸을 기억할 열쇠(App.pref). 오류가 걸린 입력이 다른 칸에 있으면 그 칸으로 옮겨 보인다
+    //       tab: 처음 보일 칸, forceTab: 기억한 칸보다 먼저 보일 칸(누른 곳에 맞춰 열 때), tabKey: 마지막으로 본 칸을 기억할 열쇠(App.pref). 오류가 걸린 입력이 다른 칸에 있으면 그 칸으로 옮겨 보인다
     var sheetSeq = 0;
     App.sheet = function (opts) {
         var dlg = document.createElement('dialog');
@@ -317,7 +317,7 @@
             dlg.querySelectorAll('[data-pane-tab]').forEach(function (b) {
                 b.addEventListener('click', function () { showPane(b.dataset.paneTab); });
             });
-            showPane((opts.tabKey && App.pref.get(opts.tabKey, '')) || opts.tab || opts.tabs[0].key);
+            showPane(opts.forceTab || (opts.tabKey && App.pref.get(opts.tabKey, '')) || opts.tab || opts.tabs[0].key);
         }
 
         // 바뀌었는지 볼 입력: 이름이 있는 입력과 모든 textarea(진행 내용 등). 누르는 즉시 저장되는 체크리스트처럼
@@ -665,6 +665,24 @@
     document.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('[data-print]')) window.print();
     });
+
+    // ── 화면에 그려 둔 대화상자(서버 폼) ─────────────────────────────
+    // [data-dialog="id"] 단추가 <dialog id> 를 연다. 폼은 서버가 그리고 그대로 보낸다(새로 고침 없이 오류를 보이려고 JS 로 다시 만들지 않는다).
+    // data-open-now 가 붙은 대화상자(서버가 오류와 함께 다시 그린 화면)는 바로 연다. 안의 [data-close] 는 닫기, 바깥을 누르면 닫힌다
+    function openDialog(dlg) {
+        if (!dlg || dlg.open) return;
+        dlg.showModal();
+        var first = dlg.querySelector('[autofocus], input:not([type=hidden]):not([type=checkbox]), select, textarea');
+        if (first && !App.isMobile()) first.focus();
+    }
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('[data-dialog]');
+        if (t) { e.preventDefault(); openDialog(document.getElementById(t.getAttribute('data-dialog'))); return; }
+        var c = e.target.closest && e.target.closest('dialog.page-dialog [data-close]');
+        if (c) { e.preventDefault(); c.closest('dialog').close(); return; }
+        if (e.target.matches && e.target.matches('dialog.page-dialog')) e.target.close();
+    });
+    document.querySelectorAll('dialog.page-dialog[data-open-now="1"]').forEach(openDialog);
 
     window.App = App;
     App.localizeTimes();

@@ -704,7 +704,7 @@ dialog.sheet { overflow: hidden; }
 /* ── 켜고 끄는 버튼 ────────────────────────────────────────── */
 .btn.toggle.on { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
 
-/* ── 간트: 기준선·임계·드래그·의존선 ───────────────────────── */
+/* ── 간트: 계획 일정·임계·드래그·의존선 ───────────────────────── */
 .lg.base { height: 3px; background: var(--text-3); }
 .lg.crit { background: var(--plan); box-shadow: inset 0 0 0 2px var(--warn-mid); }
 .g-bar.base { background: var(--text-3); border-radius: 1px; opacity: .7; }
@@ -1180,8 +1180,8 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
     .year-chip { min-height: var(--tap); }
 }
 
-/* ── 휴지통·기준선 차수 이력 ───────────────────────────────────── */
-/* 상세 > 정보: 기준선 이력(비교 중인 차수 강조)과 비교 기준 고르기 */
+/* ── 휴지통·계획 일정 차수 이력 ───────────────────────────────────── */
+/* 상세 > 정보: 계획 일정 이력(비교 중인 차수 강조)과 비교 기준 고르기 */
 .baseline-compare { margin-bottom: 12px; }
 .baseline-list { list-style: none; margin: 0; padding: 0; }
 .baseline-list li { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }
@@ -1264,11 +1264,11 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .my-row.saved { animation: none; } }
 
 /* ── 입력 부담 줄이기·Excel 가져오기 ────────────────────────────── */
-/* 관리 > 유형: 단계 아래 작업 템플릿 (체크 항목 열과 따로 단계 밑에 둔다) */
+/* 관리 > 유형: 단계 아래 기본 작업 (체크 항목 열과 따로 단계 밑에 둔다) */
 .tw-panel { margin-top: 16px; min-height: 0; border-right: 0; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); overflow: hidden; }
 .tw-panel > .hint { padding: 8px 16px 0; }
 .tw-foot { padding: 8px 16px 16px; }
-/* 작업 템플릿은 시작·기간·선행 설명이 길다 — 이름을 가리지 않게 설명을 다음 줄로 넘긴다 */
+/* 기본 작업은 시작·기간·선행 설명이 길다 — 이름을 가리지 않게 설명을 다음 줄로 넘긴다 */
 .tw-panel .node-main { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; padding-bottom: 6px; }
 .tw-panel .node-name { flex: none; max-width: 100%; }
 .tw-panel .node-extra { white-space: normal; }
@@ -1625,3 +1625,52 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-goal { position: absolute; z-index: 1; top: 0; bottom: 0; border-left: 2px dashed var(--ok); pointer-events: none; }
 .eg-goal span { position: absolute; top: 0; right: 2px; padding: 0 4px; font-size: var(--fs-xs); line-height: 16px; color: #fff; background: var(--ok); border-radius: 0 0 0 4px; white-space: nowrap; }
 .embed-legend .sw-goal { display: inline-block; width: 0; height: 12px; border-left: 2px dashed var(--ok); }
+
+/* ── 임베드 간트: 칸 단위(일·주)·과제별 접기·이전/진행/다음 ───────────────── */
+.eg-unit { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; align-self: center; }
+.eg-unit button { min-height: 24px; padding: 0 10px; border: 0; border-right: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.eg-unit button:last-child { border-right: 0; }
+.eg-unit button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.eg-fold-all { align-self: center; min-height: 24px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.eg-fold-all:hover, .eg-unit button:hover { color: var(--accent); }
+/* 일 단위: 날짜 줄 두 줄(월요일 글자 + 날짜 숫자). 주 단위: 하루 칸을 좁혀 주차만 */
+.eg { --eg-head: 38px; }
+.eg .eg-wk { height: 20px; line-height: 20px; }
+.eg-head b { font-weight: 400; }
+.eg .eg-w { display: none; }
+.eg-dn { position: absolute; top: 20px; width: var(--eg-day); line-height: 18px; text-align: center; font-style: normal; font-size: 10px; color: var(--text-3); }
+.eg-dn.off { color: var(--alarm); opacity: .7; }
+.eg-dn.today { color: var(--accent); font-weight: 700; }
+.eg.eg-week { --eg-day: 6px; --eg-head: 24px; }
+.eg.eg-week .eg-dn, .eg.eg-week .eg-md { display: none; }
+.eg.eg-week .eg-w { display: inline; }
+.eg.eg-week .eg-wk { height: var(--eg-head); line-height: var(--eg-head); }
+.eg.eg-week .eg-days i { border-right: 0; }
+.eg.eg-week .eg-days i.mon { box-shadow: inset 1px 0 0 var(--line-strong); }
+.eg.eg-week .eg-days i.today { box-shadow: inset 2px 0 0 var(--accent); }
+.eg-fold { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer; }
+.eg-fold:hover { background: var(--line); color: var(--accent); }
+.eg-fold svg { width: 12px; height: 12px; transition: transform .15s; }
+.eg-name.folded .eg-fold svg { transform: rotate(-90deg); }
+.eg-group .eg-name:not(.is-project) { padding-left: 8px; }
+.eg-role { flex: none; min-width: 28px; padding: 0 4px; line-height: 16px; border-radius: 8px; text-align: center; font-size: 10px; color: var(--text-3); border: 1px solid var(--line-strong); background: var(--surface); }
+.eg-role.now { color: var(--accent); border-color: var(--accent-mid); background: var(--accent-weak); font-weight: 600; }
+[data-eg-of][hidden] { display: none !important; }
+
+/* ── 화면 대화상자(서버 폼): 새 프로젝트·과제 넣기·빼기 ───────────────── */
+@media (min-width: 768px) {
+    dialog.page-dialog { width: min(520px, calc(100vw - 32px)); }
+    dialog.page-dialog.wide { width: min(760px, calc(100vw - 32px)); }
+}
+.member-pick { max-height: 260px; }
+.member-pick .check > span { min-width: 0; }
+.members-dlg h3 .hint { font-weight: 400; margin-left: 4px; }
+.members-dlg input[type=search] { width: 100%; }
+
+/* ── 과제 등록: 단계·작업 간트 미리보기 ───────────────────────────── */
+.tree-gantt { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.tree-gantt-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tree-gantt .gantt-host { --g-left: 240px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.tree-gantt .g-scroll { max-height: 420px; }
+.tree-past { margin-left: 4px; }
+.tree-past-opt { margin-left: 8px; }

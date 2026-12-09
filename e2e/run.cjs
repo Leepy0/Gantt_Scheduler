@@ -414,6 +414,11 @@ function patchPanes(anyPage) {
 
     await step('프로젝트 — 묶인 과제 요약 막대·단계 펼치기·과제 간 연결·완료 목표선, 일/주 칸, 진행률 칩, 과제 넣고 빼기', async () => {
         await page.goto(BASE + '/Groups');
+        // 새 프로젝트는 머리 단추로 여는 창
+        await page.click('#group-new-open');
+        await page.waitForSelector('#group-new[open] input[name=Name]');
+        await shot(page, 'd02f-group-new', false);
+        await page.keyboard.press('Escape');
         await page.locator('.group-card', { hasText: '본사 물류 자동화' }).click();
         await page.waitForSelector('#gantt .g-row.project');
         assert((await page.locator('#gantt .g-row.project').count()) === 3, '묶인 과제 줄이 3개가 아님');
@@ -430,10 +435,16 @@ function patchPanes(anyPage) {
         assert((await page.locator('#gantt .g-tick').count()) > 20, '일 단위 칸이 아님');
         await page.click('#zoom [data-zoom=week]');
         // 과제 넣기 → 표에 생기고, 빼기 → 사라진다(과제는 남는다). 다른 단계가 보지 않는 막 등록한 과제로 한다(활동이 하나 늘어난다)
-        const pick = page.locator('#group-add select option', { hasText: '미주 A제품 AGV 도입 검토' });
-        const value = await pick.getAttribute('value');
-        await page.selectOption('#group-add select', value);
-        await Promise.all([page.waitForNavigation(), page.click('#group-add button[type=submit]')]);
+        // 머리의 '과제 넣기·빼기' 단추 → 창에서 검색해 체크 → 저장
+        await page.click('#members-open');
+        await page.waitForSelector('#members-dlg[open]');
+        await page.fill('#member-search', '미주 A제품 AGV');
+        const pick = page.locator('#member-candidates label:not([hidden])', { hasText: '미주 A제품 AGV 도입 검토' });
+        const value = await pick.locator('input').getAttribute('value');
+        await pick.locator('input').check();
+        assert((await page.locator('#member-summary').innerText()).includes('넣기 1'), '바뀌는 수 요약이 없음');
+        await shot(page, 'd02g2-group-members', false);
+        await Promise.all([page.waitForNavigation(), page.click('#members-save')]);
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 1, '넣은 과제가 표에 없음');
         await Promise.all([page.waitForNavigation(), page.click('[data-remove="' + value + '"]')]);
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 0, '뺀 과제가 표에 남음');
@@ -447,7 +458,19 @@ function patchPanes(anyPage) {
         await page.goto(BASE + '/Embed/Group?group=' + gid);
         assert((await page.locator('.eg-name.is-project').count()) === 3, '임베드의 과제 줄이 3개가 아님');
         assert((await page.locator('.eg-goal').count()) === 1, '임베드에 완료 목표선이 없음');
+        // 단계는 과제마다 이전·진행·다음 3줄 이하, 과제별 접기, 칸 단위 일·주(기본 주)
+        const roles = await page.$$eval('.eg-name[data-eg-of] .eg-role', (els) => els.map((e) => e.textContent));
+        assert(roles.length > 0 && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '단계 줄 표시가 이전·진행·다음이 아님: ' + roles.join(','));
+        assert(await page.locator('.eg.eg-week').count() === 1, '프로젝트 임베드 기본이 주 단위가 아님');
         await shot(page, 'd02i-group-embed');
+        const firstPid = await page.locator('[data-eg-fold]').first().getAttribute('data-eg-fold');
+        await page.locator('[data-eg-fold]').first().click();
+        assert(await page.locator('.eg-name[data-eg-of="' + firstPid + '"]:visible').count() === 0, '접은 과제의 단계 줄이 보임');
+        await page.click('[data-eg-unit] [data-unit=day]');
+        assert(await page.locator('.eg.eg-week').count() === 0 && await page.locator('.eg-dn').first().isVisible(), '일 단위로 바뀌지 않음');
+        await shot(page, 'd02j-group-embed-day-folded');
+        await page.locator('[data-eg-fold]').first().click();
+        await page.click('[data-eg-unit] [data-unit=week]');
         // 과제 상세 머리에 프로젝트 링크
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         assert((await page.locator('#p-group').innerText()).includes('본사 물류 자동화'), '과제 상세에 프로젝트 링크가 없음');
@@ -487,14 +510,27 @@ function patchPanes(anyPage) {
         assert((await page.locator('.ptable-row').count()) === corpTotal, '법인 막대 건수와 목록 건수가 다름');
     });
 
-    await step('과제 상세 간트 — 기준선·의존선 표시', async () => {
+    await step('과제 상세 간트 — 계획 일정·의존선 표시', async () => {
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         assert((await page.locator('#gantt .g-row.stage').count()) === 8, '단계 행이 8개가 아님');
         assert((await page.locator('#gantt .g-row.work').count()) === 3, '작업 행이 3개가 아님');
         assert((await page.locator('#gantt .g-links svg > path').count()) >= 1, '의존선이 없음');
-        assert((await page.locator('#gantt .g-bar.base').count()) >= 3, '작업 기준선 막대가 없음');
-        assert((await page.locator('#summary .summary-chips').innerText()).includes('기준선'), '기준선 표시가 없음');
+        assert((await page.locator('#gantt .g-bar.base').count()) >= 3, '작업 계획 일정 막대가 없음');
+        assert((await page.locator('#summary .summary-chips').innerText()).includes('계획 일정'), '계획 일정 표시가 없음');
         await shot(page, 'd03-detail-gantt');
+    });
+
+    await step('과제 상세 간트 막대 — 목표 막대는 일정 칸, 실적·진행 막대는 진행 칸으로 시트 열기', async () => {
+        const onTab = () => page.evaluate(() => { const t = document.querySelector('dialog.sheet[open] [data-pane-tab].on'); return t && t.dataset.paneTab; });
+        await page.locator('#gantt .g-row.work .g-bar.plan').first().click();
+        await page.waitForSelector(SHEET + ' [data-pane-tab]');
+        assert((await onTab()) === 'plan', '목표 막대를 눌렀는데 일정 칸이 아님: ' + await onTab());
+        await shot(page, 'd03b-bar-plan-sheet', false);
+        await closeSheet(page);
+        await page.locator('#gantt .g-row.work').locator('.g-bar.cur, .g-bar.done, .g-bar.late, .g-bar.over').first().click();
+        await page.waitForSelector(SHEET + ' [data-pane-tab]');
+        assert((await onTab()) === 'progress', '진행 막대를 눌렀는데 진행 칸이 아님: ' + await onTab());
+        await closeSheet(page);
     });
 
     await step('접근성 — 간트 이름 칸은 단추(키보드로 열기), 첫 포커스는 첫 입력칸, 요약은 aria-live 없음', async () => {
@@ -553,7 +589,7 @@ function patchPanes(anyPage) {
         const steps = await page.locator('#stepper .step').allInnerTexts();
         assert(steps[4].includes(kstToday(12).slice(5)), '검수 목표일이 바뀌지 않음: ' + steps[4]);
         assert(steps[5] !== before[5] && steps[6] !== before[6], '이후 단계가 연쇄 이동하지 않음');
-        assert(steps[4].includes('기준선 +7일'), '기준선 대비 표시가 없음: ' + steps[4]);
+        assert(steps[4].includes('계획 일정 +7일'), '계획 일정 대비 표시가 없음: ' + steps[4]);
     });
 
     await step('작업 추가·진행률 수정', async () => {
@@ -773,21 +809,21 @@ function patchPanes(anyPage) {
         await openProject(page, '본사 A제품 3라인 AGV 도입');
     });
 
-    await step('기준선 다시 확정 — 사유를 받고 직전·새 목표 종료를 이력에 남김', async () => {
+    await step('계획 일정 다시 확정 — 사유를 받고 직전·새 목표 종료를 이력에 남김', async () => {
         await page.click('#btn-baseline');
         await page.waitForSelector(SHEET + ' [data-baseline-ends]');
-        assert((await page.locator(SHEET + ' [data-baseline-ends]').innerText()).includes('기준선 목표 종료'), '직전·새 목표 종료 안내가 없음');
+        assert((await page.locator(SHEET + ' [data-baseline-ends]').innerText()).includes('계획 일정 목표 종료'), '직전·새 목표 종료 안내가 없음');
         await page.locator(SHEET + ' button[type=submit]').click();
         assert((await sheetError(page)).includes('사유'), '사유 없이 다시 확정됨');
         await page.fill(SHEET + ' textarea[name=reason]', '계약 범위 변경');
         await shot(page, 'd08g-rebaseline', false);
         await submitSheet(page);
-        await page.waitForFunction(() => document.querySelector('#summary .summary-chips').innerText.includes('기준선 유지'));
+        await page.waitForFunction(() => document.querySelector('#summary .summary-chips').innerText.includes('계획 일정 유지'));
         const act = (await projectData(page)).activities.find((a) => a.type === 'baselineSet');
-        assert(act && /기준선 다시 확정 \(\d+차, 목표 종료/.test(act.text) && act.reason === '계약 범위 변경', '기준선 다시 확정 이력이 이상함: ' + JSON.stringify(act));
+        assert(act && /계획 일정 다시 확정 \(\d+차, 목표 종료/.test(act.text) && act.reason === '계약 범위 변경', '계획 일정 다시 확정 이력이 이상함: ' + JSON.stringify(act));
     });
 
-    await step('기준선 차수 이력 — 정보 탭에 차수·시각·사람·사유, 이전 차수를 고르면 그 차수 대비 +n일로 다시 그림', async () => {
+    await step('계획 일정 차수 이력 — 정보 탭에 차수·시각·사람·사유, 이전 차수를 고르면 그 차수 대비 +n일로 다시 그림', async () => {
         await page.click('.tabs [data-tab=info]');
         await page.waitForSelector('#baseline-card .baseline-list li');
         const P = await projectData(page);
@@ -795,18 +831,18 @@ function patchPanes(anyPage) {
         assert(P.baselines[0].reason === '계약 범위 변경', '최신 차수 사유가 이상함');
         assert(await page.locator('#baseline-card li.on').count() === 1, '비교 중 차수 표시가 없음');
         await page.selectOption('#baseline-compare', '1');
-        await page.waitForFunction(() => document.querySelector('#summary .summary-chips').innerText.includes('1차 기준선'));
+        await page.waitForFunction(() => document.querySelector('#summary .summary-chips').innerText.includes('1차 계획 일정'));
         assert((await page.locator('#baseline-card li.on').getAttribute('data-baseline-no')) === '1', '1차가 비교 중으로 표시되지 않음');
         // 고른 차수는 저장 뒤에도 유지된다(요청 주소에 붙여 보냄)
         await page.click('.tabs [data-tab=activity]');
         await page.fill('#comment-text', '차수 비교 중 댓글');
         await page.click('#comment-btn');
         await page.waitForFunction(() => document.querySelector('#feed') && document.querySelector('#feed').innerText.includes('차수 비교 중 댓글'));
-        assert((await page.locator('#summary .summary-chips').innerText()).includes('1차 기준선'), '저장 뒤 비교 차수가 풀림');
+        assert((await page.locator('#summary .summary-chips').innerText()).includes('1차 계획 일정'), '저장 뒤 비교 차수가 풀림');
         await page.click('.tabs [data-tab=info]');
         await shot(page, 'd08h-baseline-history');
         await page.selectOption('#baseline-compare', '');
-        await page.waitForFunction(() => !document.querySelector('#summary .summary-chips').innerText.includes('1차 기준선'));
+        await page.waitForFunction(() => !document.querySelector('#summary .summary-chips').innerText.includes('1차 계획 일정'));
         await page.click('.tabs [data-tab=schedule]');
     });
 
@@ -823,7 +859,7 @@ function patchPanes(anyPage) {
         await page.waitForFunction(() => document.getElementById('feed').innerText.includes('재협의 완료'));
         const feed = await page.locator('#feed').innerText();
         assert(feed.includes('연쇄 이동'), '연쇄 이동 이력이 없음');
-        assert(feed.includes('기준선 다시 확정'), '기준선 이력이 없음');
+        assert(feed.includes('계획 일정 다시 확정'), '계획 일정 이력이 없음');
         await shot(page, 'd10-detail-activity');
     });
 
@@ -1377,6 +1413,12 @@ function patchPanes(anyPage) {
     await step('단계 일정 편집 — 한 시트에서 여러 단계, 기존 목표일을 바꾸면 사유 한 번, 동시 수정 뒤 같은 시트에서 다시 저장', async () => {
         // 앞 단계가 등록한 '동남아 A제품 1라인 컨베이어 개선'(단계·작업 표로 등록)의 상세에 있다 (정보 탭이 열려 있다)
         await page.click('.tabs [data-tab=schedule]');
+        // 계획 일정 확정 전에는 사유를 묻지 않는다 — 처음 확정도 확인 창을 거친다
+        await page.click('#btn-baseline');
+        await page.waitForSelector(SHEET + ' [data-baseline-after]');
+        assert(await page.locator(SHEET + ' textarea[name=reason]').count() === 0, '처음 확정에 사유 칸이 있음');
+        await shot(page, 'd42a-baseline-confirm', false);
+        await submitSheet(page);
         const url = page.url().split('#')[0];
         await page.click('#edit-schedule');
         await page.waitForSelector(SHEET + ' .sched-row');
@@ -1450,7 +1492,7 @@ function patchPanes(anyPage) {
         await page.goto(BASE + '/Insights/LeadTime');
         assert((await page.locator('.lead-table tbody tr').count()) >= 8, '리드타임 행이 부족함');
         const head = await page.locator('.lead-table thead').first().innerText();
-        assert(['평균(근무일)', '0일 표본', '처음 목표 대비', '기준선 대비'].every((x) => head.includes(x)), '리드타임 새 열이 없음: ' + head);
+        assert(['평균(근무일)', '0일 표본', '처음 목표 대비', '계획 일정 대비'].every((x) => head.includes(x)), '리드타임 새 열이 없음: ' + head);
         await shot(page, 'd15-insights-leadtime');
         await page.click('[data-zero-exclude]');
         await page.waitForURL(/zero=exclude/);
@@ -1462,9 +1504,9 @@ function patchPanes(anyPage) {
         const weekly = await page.locator('main').innerText();
         assert(weekly.includes('주행 시험 재실시로 일주일 순연'), '이번 주 일정 변경 사유가 없음');
         assert(weekly.includes('재협의 완료'), '이번 주 진행 내용이 없음');
-        // 일정 변경은 결정 단위, 대상 수를 함께 보이고 상태·기준선·과제 완료는 따로 센다
+        // 일정 변경은 결정 단위, 대상 수를 함께 보이고 상태·계획 일정·과제 완료는 따로 센다
         assert((await page.locator('[data-kpi=changes] .kpi-sub').innerText()).startsWith('대상'), '일정 변경 대상 수가 없음');
-        assert((await page.locator('[data-kpi=states]').count()) === 1 && (await page.locator('[data-kpi=completed]').count()) === 1, '상태·기준선/과제 완료 KPI 가 없음');
+        assert((await page.locator('[data-kpi=states]').count()) === 1 && (await page.locator('[data-kpi=completed]').count()) === 1, '상태·계획 일정/과제 완료 KPI 가 없음');
         // 지연 과제는 변동이 없어도 카드, 밀린 항목(D+n)
         assert((await page.locator('.weekly .weekly-late li').count()) > 0, '밀린 항목이 없음');
         assert((await page.locator('[data-weekly-asof]').count()) === 0, '이번 주인데 기준일 안내가 있음');
@@ -2002,9 +2044,9 @@ function patchPanes(anyPage) {
 
         await page.click('#admin-tabs [data-kind=category]');
         await page.waitForSelector('.columns .node');
-        assert((await page.locator('.columns .column').count()) === 3, '유형·단계·체크 항목 3열이 아님');
+        assert((await page.locator('.columns .column').count()) === 4, '유형·기본 단계·기본 작업·체크 항목 4열이 아님');
         await page.locator('.column').nth(1).locator('.node-main', { hasText: '검수' }).click();
-        await page.waitForFunction(() => document.querySelectorAll('.column')[2].innerText.includes('FAT 성적서 확인'));
+        await page.waitForFunction(() => document.querySelectorAll('.column')[3].innerText.includes('FAT 성적서 확인'));
         await shot(page, 'd18-admin-category');
 
         await page.click('#admin-tabs [data-kind=org]');
@@ -2202,6 +2244,11 @@ function patchPanes(anyPage) {
         assert(await stages.nth(3).locator('[data-f=par]').isChecked(), '동시 진행이 표에 없음');
         assert((await page.locator('#tree-body tr.tree-work').count()) === 2, '샘플의 작업 두 줄이 표에 없음');
         await shot(page, 'd60-edit-paste-tree');
+        // 표 아래 간트 미리보기 — 단계·작업 막대(끌어서 일정 조정)
+        await page.waitForSelector('#tree-gantt-box:not([hidden]) #tree-gantt .g-bar');
+        assert((await page.locator('#tree-gantt .g-row').count()) >= 6, '간트 미리보기에 단계·작업 줄이 없음');
+        await page.locator('#tree-gantt-box').scrollIntoViewIfNeeded();
+        await shot(page, 'd60b-edit-tree-gantt', false);
         // 읽지 못하는 값은 붙여넣기 창에서 줄 번호와 함께 알리고 표로 옮기지 않는다
         await page.click('#tree-paste');
         await page.waitForSelector(SHEET + ' textarea[name=text]');
@@ -2253,7 +2300,8 @@ function patchPanes(anyPage) {
         const later = new Date(end + 'T00:00:00Z'); later.setUTCDate(later.getUTCDate() + 7);
         const laterText = later.toISOString().slice(0, 10);
         await page.fill(SHEET + ' input[name=planEnd]', laterText);
-        await page.fill(SHEET + ' textarea[name=reason]', '자동 목표일 확인');
+        // 계획 일정 확정 전 과제라 사유 칸이 없다
+        assert(!(await page.locator(SHEET + ' textarea[name=reason]').isVisible()), '계획 일정 확정 전인데 사유 칸이 보임');
         await submitSheet(page);
         await page.waitForFunction(() => document.querySelector('#stepper .step').innerText.includes('목표'));
         await page.click('.tabs [data-tab=activity]');
@@ -2693,20 +2741,25 @@ function patchPanes(anyPage) {
         assert(saved.progress === 75 && saved.actualStart, '저장한 진행률(75%)·실적 시작이 없음');
         await page.click('.tabs [data-tab=activity]');
         await page.waitForFunction(() => document.getElementById('feed').textContent.includes('시운전 준비 중'));
-        // 마지막으로 본 칸을 기억하고(App.pref), 새 작업은 늘 정보 칸에서 시작한다(작업명을 먼저 정해야 하므로)
+        // 새 작업은 탭 없이 정보·일정을 한 화면에서 입력, 기본 날짜는 고른 단계의 일정 안
         await page.click('.tabs [data-tab=schedule]');
         await page.click('#add-work');
-        await page.waitForSelector(SHEET + ' [data-pane-tab]');
-        st = await panes();
-        assert(st.on === 'info' && st.hidden === 'plan,progress', '새 작업은 정보 칸이 먼저여야 함: ' + JSON.stringify(st));
-        assert(await page.locator(SHEET + ' input[name=title]').isVisible(), '새 작업인데 작업명이 보이지 않음');
-        // 다른 칸에서 저장해 작업명 오류가 나면 작업명이 있는 정보 칸으로 돌아온다
+        await page.waitForSelector(SHEET + ' [data-new-plan]');
+        assert(await page.locator(SHEET + ' [data-pane-tab]').count() === 0, '새 작업 시트에 탭이 있음');
+        assert(await page.locator(SHEET + ' input[name=title]').isVisible() && await page.locator(SHEET + ' input[name=planStart]').isVisible(), '새 작업 시트에 작업명·일정이 함께 보이지 않음');
+        const nd = await projectData(page);
+        const sid = +(await page.inputValue(SHEET + ' select[name=stageId]'));
+        const stg = nd.stages.find((x) => x.id === sid);
+        const ps = await page.inputValue(SHEET + ' input[name=planStart]'), pe = await page.inputValue(SHEET + ' input[name=planEnd]');
+        assert(ps && pe && ps <= pe && (!stg.targetDate || pe <= stg.targetDate), '새 작업 기본 날짜가 단계 일정 안이 아님: ' + ps + '~' + pe + ' / ' + stg.targetDate);
         await page.fill(SHEET + ' input[name=title]', '');
-        await page.click(SHEET + ' [data-pane-tab=plan]');
         await page.locator(SHEET + ' button[type=submit]').click();
-        await page.waitForFunction(() => document.querySelector('dialog.sheet[open] [data-pane-tab].on').dataset.paneTab === 'info');
         assert((await sheetError(page)).includes('작업명'), '작업명 오류 안내가 없음');
-        await closeSheet(page);
+        await page.fill(SHEET + ' input[name=title]', '현장 배선 점검');
+        await shot(page, 'd58b-new-work-sheet', false);
+        await page.locator(SHEET + ' [data-close]').first().click();
+        await page.click('dialog[open] [data-yes]');          // 입력한 작업명을 버릴지 묻는다
+        await page.waitForSelector(SHEET, { state: 'detached' });
     });
 
     await step('단계 순서 — 정렬(시작순·종료순)과 끌어 놓기, 단계 시트는 정보·일정·진행, 새 단계는 작업 일정에 맞춤이 기본', async () => {
@@ -2743,7 +2796,7 @@ function patchPanes(anyPage) {
 
     // ── 입력 부담 줄이기·Excel 가져오기 ──
     // 이 단계들은 '본사 A제품 5라인 AGV 도입'(복제본)에 담당 없는 작업을 더하고(내 할 일이 바뀌지 않게), 관리 > 유형 '물류' 의 '검토'에
-    // 작업 템플릿 2개를 더하며, 과제 'e2e 가져오기 과제'(담당 e2e가져오기담당)와 복제본 'e2e 동남아 복제'(담당 김물류)를 만든다
+    // 기본 작업 2개를 더하며, 과제 'e2e 가져오기 과제'(담당 e2e가져오기담당)와 복제본 'e2e 동남아 복제'(담당 김물류)를 만든다
     const PASTE = '본사 A제품 5라인 AGV 도입';
     let importTemplate = null;     // 내려받은 가져오기 양식 (모바일 단계도 쓴다)
 
@@ -2808,31 +2861,34 @@ function patchPanes(anyPage) {
         assert(titles.includes('연속 추가 1') && titles.includes('연속 추가 2'), '연속 추가한 작업이 없음');
     });
 
-    await step('관리 — 단계 아래 작업 템플릿 추가·선행, 등록 화면에 템플릿 작업 n개 함께 만들기', async () => {
+    await step('관리 — 단계 아래 기본 작업 추가·선행, 등록 화면에 템플릿 작업 n개 함께 만들기', async () => {
         await page.goto(BASE + '/Admin#category');
         await page.waitForSelector('.columns .node');
         await page.locator('.column').first().locator('.node-main', { has: page.locator('.node-name', { hasText: /^물류$/ }) }).click();
         await page.locator('.column').nth(1).locator('.node-main', { hasText: '검토' }).click();
         await page.waitForSelector('[data-template-works]');
-        assert((await page.locator('[data-template-works] .column-head').innerText()).includes('검토'), '작업 템플릿 판에 단계 이름이 없음');
-        for (const [name, offset, days, pred] of [['현장 조사', '0', '3', ''], ['개선안 작성', '3', '4', '현장 조사']]) {
-            await page.click('[data-template-works] [data-tw-add]');
-            await page.waitForSelector(SHEET + ' input[name=offsetWorkDays]');
-            await page.fill(SHEET + ' input[name=name]', name);
-            await page.fill(SHEET + ' input[name=offsetWorkDays]', offset);
-            await page.fill(SHEET + ' input[name=durationWorkDays]', days);
-            if (pred) await page.selectOption(SHEET + ' select[name=predecessorId]', { label: pred });
-            await submitSheet(page);
-        }
+        assert((await page.locator('[data-template-works] .column-head').innerText()).includes('기본 작업'), '기본 작업 열이 기본 단계 옆에 없음');
+        // 이름만 적어 바로 추가(앞 작업 뒤에 이어 붙고 선행이 걸린다). 첫 작업은 눌러서 기간을 고친다
+        const quick = async (name) => {
+            await page.fill('[data-template-works] [data-tw-quick] input[name=name]', name);
+            await page.press('[data-template-works] [data-tw-quick] input[name=name]', 'Enter');
+            await page.waitForFunction((n) => Array.from(document.querySelectorAll('[data-template-works] .node-name')).some((e) => e.textContent === n), name);
+        };
+        await quick('현장 조사');
+        await page.locator('[data-template-works] .node-main', { hasText: '현장 조사' }).click();
+        await page.waitForSelector(SHEET + ' input[name=durationWorkDays]');
+        await page.fill(SHEET + ' input[name=durationWorkDays]', '3');
+        await submitSheet(page);
+        await quick('개선안 작성');
         const rows = page.locator('[data-template-works] .node');
-        assert((await rows.count()) === 2, '작업 템플릿이 2개가 아님');
+        assert((await rows.count()) === 2, '기본 작업이 2개가 아님');
         assert((await rows.nth(1).innerText()).includes('선행: 현장 조사'), '선행 표시가 없음');
         assert((await rows.nth(1).innerText()).includes('시작 +3근무일'), '시작 표시가 없음');
         await shot(page, 'd62-admin-template-works');
         await page.goto(BASE + '/Projects/Edit');
         await page.locator('.choice').filter({ has: page.getByText('물류', { exact: true }) }).click();
         await page.locator('#cascade select[data-level="1"]').selectOption({ index: 1 });
-        // 등록 화면의 단계·작업 표는 기본 단계에 작업 템플릿을 함께 채운다
+        // 등록 화면의 단계·작업 표는 기본 단계에 기본 작업을 함께 채운다
         await page.waitForFunction(() => document.querySelectorAll('#tree-body tr.tree-work').length === 2);
         await page.waitForSelector('#tree-status [data-tree-ok]');
         assert((await page.locator('#tree-template option').first().innerText()).includes('작업 2'), '템플릿 목록에 작업 수가 없음');
@@ -3409,7 +3465,7 @@ function patchPanes(anyPage) {
         await closeSheet(m);
     });
 
-    await step('모바일 가져오기·관리 작업 템플릿·복제 시트', async () => {
+    await step('모바일 가져오기·관리 기본 작업·복제 시트', async () => {
         await m.goto(BASE + '/Projects');
         await m.click('#btn-import');
         await m.waitForSelector('#import-form');
@@ -3428,7 +3484,7 @@ function patchPanes(anyPage) {
         await m.locator('.column').nth(1).locator('.node-main', { hasText: '검토' }).click();
         await m.waitForSelector('[data-template-works] .node');
         await m.locator('[data-template-works]').scrollIntoViewIfNeeded();
-        await noOverflow('관리 작업 템플릿');
+        await noOverflow('관리 기본 작업');
         await shot(m, 'm21-admin-template-works', false);
         await openProject(m, PASTE);
         await m.click('#btn-clone');

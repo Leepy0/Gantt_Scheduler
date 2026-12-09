@@ -35,6 +35,20 @@ public class EmbedTests
     public void 댓글_체크_첨부_과제정보는_싣지_않는다(ActivityType type, string text) =>
         Assert.Null(ChangeText.Of(type, text, null, null));
 
+    private static GroupStage GS(string name, string status) =>
+        new(0, name, status, null, null, null, null, null, 0, false, null, null, null);
+
+    [Fact]
+    public void 프로젝트_임베드는_단계를_이전_진행_다음_세_줄만_보인다()
+    {
+        var list = new List<GroupStage> { GS("검토", "done"), GS("품의", "done"), GS("발주", "current"), GS("제작", "planned"), GS("설치", "planned") };
+        Assert.Equal(new[] { "품의:이전", "발주:진행", "제작:다음" }, EmbedService.AroundCurrent(list).Select(x => x.Stage.Name + ":" + x.Role));
+        // 첫 단계 진행 중이면 이전 없음, 모두 완료면 마지막 단계만 이전
+        Assert.Equal(new[] { "진행", "다음" }, EmbedService.AroundCurrent(new() { GS("a", "late"), GS("b", "planned") }).Select(x => x.Role));
+        Assert.Equal(new[] { "b:이전" }, EmbedService.AroundCurrent(new() { GS("a", "done"), GS("b", "done") }).Select(x => x.Stage.Name + ":" + x.Role));
+        Assert.Empty(EmbedService.AroundCurrent(new()));
+    }
+
     [Fact]
     public void 막대는_목표까지_진행_색_넘긴_부분은_지연분이다()
     {

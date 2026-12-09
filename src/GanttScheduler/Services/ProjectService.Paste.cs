@@ -8,8 +8,10 @@ public record ProjectPasteInput(int CategoryId, DateOnly? StartDate, string? Tex
 
 // 해석한 단계 한 줄. Line: 처음 나온 줄 번호, FromTemplate: 유형의 기본 단계와 이름이 같아 종류·체크리스트를 이어받음,
 // AutoTarget: 목표일을 적지 않고 작업이 있어 작업 일정에 맞춤(규칙 1 의 예외), GapWorkDays: 앞 단계 목표일(동시 진행은 묶음 기준일)부터의 근무일
+// PlanFrom: 단계 시작 기준일(앞 단계 목표일 다음 근무일 — Rules.StageStarts, 등록 화면 간트 미리보기의 단계 막대 시작).
+// Past: 등록하면 '지난 단계 완료'로 목표일에 완료될 단계(Rules.PastStages)
 public record PasteStageView(int Line, string? Name, string Kind, bool Parallel, bool AutoTarget, DateOnly? TargetDate, int? GapWorkDays,
-                             bool FromTemplate, int Checks, int WorkCount, List<RowIssue> Issues)
+                             bool FromTemplate, int Checks, int WorkCount, List<RowIssue> Issues, DateOnly? PlanFrom = null, bool Past = false)
 {
     public bool Ok => Issues.Count == 0;
 }
@@ -107,8 +109,10 @@ public partial class ProjectService
         var cal = await CalendarAsync();
         var stages = plans.Select(x => x.Stage!).ToList();
         var gaps = Rules.TargetGaps(start, stages.Select(s => s.TargetDate).ToList(), cal, Rules.ParallelFlags(stages));
+        var starts = Rules.StageStarts(start, stages.Select(s => s.TargetDate).ToList(), cal, Rules.ParallelFlags(stages));
+        var past = Rules.PastStages(p, _clock.Today).ToHashSet();
         var stageViews = plans.Select((x, i) => new PasteStageView(x.Line, x.Name, Views.Key(x.Stage!.Kind), x.Stage.Parallel, x.Stage.AutoTarget,
-            x.Stage.TargetDate, gaps[i], x.Template != null, x.Stage.Checks.Count, x.Works.Count, x.Issues)).ToList();
+            x.Stage.TargetDate, gaps[i], x.Template != null, x.Stage.Checks.Count, x.Works.Count, x.Issues, starts[i], past.Contains(x.Stage))).ToList();
         var workViews = workPlans.Select(w => new PasteWorkView(w.Input.Line, w.Stage.Name, w.Title, w.Owner, w.NewOwner, w.Start, w.End,
             w.Input.Predecessor?.Trim(), w.WorkDays, w.Issues, w.Input.PredecessorStage?.Trim())).ToList();
         var errors = stageViews.Count(s => !s.Ok) + workViews.Count(w => !w.Ok);
@@ -154,7 +158,7 @@ public partial class ProjectService
 
     // 단계·작업 템플릿(기본 단계 또는 템플릿 묶음을 해석한 것)을 착수일에서 날짜로 펼친 붙여넣기 글. 목표일은 기본 기간 초안(Rules.DraftTargets),
     // 작업은 단계 시작일에서 근무일로(Rules.PlaceTemplateWork). lead(법인 해상 운송일)가 있으면 기본 기간이 없는 입고 단계에 추천 입고일을 넣는다.
-    // exampleWorks: 작업 템플릿이 하나도 없으면 첫 단계에 작업 두 줄을 예로 넣는다(샘플 CSV — 선행 쓰는 법을 보이려고)
+    // exampleWorks: 기본 작업이 하나도 없으면 첫 단계에 작업 두 줄을 예로 넣는다(샘플 CSV — 선행 쓰는 법을 보이려고)
     private static string TemplateText(List<StageTemplate> templates, DateOnly start, WorkCalendar cal, bool exampleWorks, int? lead, Func<string?[], string> row)
     {
         var flags = templates.Select((t, i) => i > 0 && t.Parallel).ToList();

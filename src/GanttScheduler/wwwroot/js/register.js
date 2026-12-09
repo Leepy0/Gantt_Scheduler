@@ -246,7 +246,7 @@
                     '<td><input type="date" data-f="end" value="' + esc(r.end) + '" aria-label="단계 목표일" title="비우면 ' + placeholder + '" />' +
                     (!r.end && c.target ? '<span class="tree-calc" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : (!r.end ? '<span class="tree-calc">' + placeholder + '</span>' : '')) + '</td>' +
                     '<td class="num tree-calc">' + (c.gap != null ? (c.gap < 0 ? '<span class="warn">' + c.gap + '</span>' : '+' + c.gap) : '') + '</td>' +
-                    '<td>' + (i > 0 ? '<label class="check tree-par"><input type="checkbox" data-f="par"' + (r.par ? ' checked' : '') + ' />앞 단계와 동시</label>' : '') + '</td>' +
+                    '<td>' + (i > 0 ? '<label class="check tree-par"><input type="checkbox" data-f="par"' + (r.par ? ' checked' : '') + ' />앞 단계와 동시</label>' : '') + pastHtml(r) + '</td>' +
                     actionsHtml(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-id="' + r.id + '">' +
@@ -263,6 +263,66 @@
         bodyEl.innerHTML = html;
         renderStatus();
     }
+
+    // 등록하면 목표일로 완료될 지난 단계(서버 미리보기의 past — '지난 단계 완료 처리'가 켜져 있을 때)
+    var completePast = document.getElementById('complete-past');
+    function pastOn(r) { return !!(completePast && completePast.checked && calc[r.id] && calc[r.id].past); }
+    function pastHtml(r) { return pastOn(r) ? '<span class="chip ok tree-past" data-past>' + icon('check') + '완료 처리</span>' : ''; }
+
+    // ── 간트 미리보기 ──
+    // 막대는 표의 값과 서버 미리보기 값(단계 시작 기준일·작업 기준 목표일)으로만 그린다. 끌면 표의 날짜를 바꾸고 다시 미리보기를 받는다
+    var ganttBox = document.getElementById('tree-gantt-box');
+    var ganttHost = document.getElementById('tree-gantt');
+    function stageWorks(index) {
+        var list = [];
+        for (var i = index + 1; i < rows.length && rows[i].k === 'w'; i++) list.push(rows[i]);
+        return list;
+    }
+    function renderGantt() {
+        if (!ganttHost || !window.Gantt) return;
+        var grows = [];
+        rows.forEach(function (r, i) {
+            var c = calc[r.id] || {};
+            if (r.k === 's') {
+                var target = r.end || c.target;
+                var works = stageWorks(i);
+                var from = c.from;
+                works.forEach(function (w) { if (w.start && (!from || w.start < from)) from = w.start; });
+                var bars = [];
+                if (target && from) {
+                    var past = pastOn(r);
+                    bars.push({ from: from > target ? target : from, to: target, top: 14, h: 16, cls: past ? 'done' : 'plan' + (grows.length % 2 ? ' alt' : ''),
+                        kind: 'plan', title: (r.name || '단계') + ' 목표 ' + target + (past ? ' · 등록 시 완료' : ''),
+                        // 작업 기준(목표일을 비운 단계)은 작업 일정이 정하므로 끌지 않는다
+                        drag: r.end || !works.length ? 'end' : null });
+                }
+                grows.push({ key: 'r' + r.id, cls: 'stage', title: r.name || '(단계명 없음)', sub: target ? '목표 ' + target.slice(5) + (r.end ? '' : c.auto ? ' (작업 기준)' : '') : '목표일 미정',
+                    height: 44, bars: bars, data: { id: r.id } });
+            } else {
+                var wb = [];
+                if (r.start && r.end && r.start <= r.end) wb.push({ from: r.start, to: r.end, top: 12, h: 14, cls: 'plan', drag: 'move', kind: 'workPlan',
+                    title: (r.name || '작업') + ' ' + r.start + ' ~ ' + r.end + (c.days != null ? ' (근무일 ' + c.days + '일)' : '') });
+                grows.push({ key: 'r' + r.id, cls: 'work', title: r.name || '(작업명 없음)', sub: r.owner || '', height: 38, bars: wb, data: { id: r.id } });
+            }
+        });
+        var any = grows.some(function (g) { return g.bars.length; });
+        ganttBox.hidden = !any;
+        if (!any) return;
+        Gantt.render(ganttHost, {
+            rows: grows, today: App.today, zoom: 'week', corner: '단계 · 작업', keepScroll: true,
+            onRowClick: function (g) { focusRow(g.data.id); },
+            onBarDrag: function (g, bar, range) {
+                var r = byId(g.data.id);
+                if (!r) return;
+                if (r.k === 'w') { r.start = range.from; r.end = range.to; }
+                else r.end = range.to;
+                render();
+                changed();
+                renderGantt();
+            }
+        });
+    }
+    if (completePast) completePast.addEventListener('change', function () { updateCalc(); renderGantt(); });
 
     function renderStatus() {
         var stages = rows.filter(function (r) { return r.k === 's'; }).length;
@@ -297,6 +357,9 @@
                 if (hint) hint.remove();
                 if (!r.end) endCell.insertAdjacentHTML('beforeend', c.target ? '<span class="tree-calc" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : '<span class="tree-calc">' + (c.auto ? '작업 기준' : '미정') + '</span>');
                 cells[4].innerHTML = c.gap != null ? (c.gap < 0 ? '<span class="warn">' + c.gap + '</span>' : '+' + c.gap) : '';
+                var oldPast = cells[5].querySelector('[data-past]');
+                if (oldPast) oldPast.remove();
+                cells[5].insertAdjacentHTML('beforeend', pastHtml(r));
             }
         });
         renderStatus();
@@ -322,7 +385,10 @@
             r.preview.stages.forEach(function (s) {
                 var row = byLine[s.line];
                 if (!row) return;
-                if (row.k === 's') { calc[row.id].target = s.targetDate; calc[row.id].auto = s.autoTarget; calc[row.id].gap = s.gapWorkDays; }
+                if (row.k === 's') {
+                    calc[row.id].target = s.targetDate; calc[row.id].auto = s.autoTarget; calc[row.id].gap = s.gapWorkDays;
+                    calc[row.id].from = s.planFrom; calc[row.id].past = s.past;
+                }
                 calc[row.id].issues = calc[row.id].issues.concat(s.issues);
             });
             r.preview.works.forEach(function (w) {
@@ -332,6 +398,7 @@
                 calc[row.id].issues = calc[row.id].issues.concat(w.issues);
             });
             if (redraw) render(); else updateCalc();
+            renderGantt();
         } catch (err) {
             if (my !== previewSeq) return;
             summary = { errorCount: 1, newOwners: [] };

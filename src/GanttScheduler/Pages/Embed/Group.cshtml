@@ -42,6 +42,8 @@
                     @if (d.Delayed > 0) { <b class="late"> · 지연 과제 @d.Delayed</b> }
                 </span>
                 <span class="spacer"></span>
+                <button type="button" class="eg-fold-all" data-eg-fold-all>모두 접기</button>
+                <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
                 <span class="embed-asof num">반영 @d.AsOf</span>
             </header>
             @if (d.Rows.Count == 0)
@@ -50,27 +52,27 @@
             }
             else
             {
-                <div class="eg eg-group" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex">
+                <div class="eg eg-group" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex" data-fold-key="@d.GroupId">
                     <div class="eg-names">
                         <div class="eg-corner">과제 · 단계</div>
                         @foreach (var r in d.Rows)
                         {
                             var href = Url.Page("/Projects/Detail", new { id = r.ProjectId });
-                            <div class="eg-name @(r.IsProject ? "is-project" : "")"><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a>@if (r.Progress != null)
-                            {<span class="eg-pct num @Tone(r.Tone)">@(r.Progress)%</span>}</div>
+                            @* 과제 줄: 접기 단추(단계 줄 숨김 — embed.js 가 기억). 단계 줄: 이전·진행·다음 표시 *@
+                            if (r.IsProject)
+                            {
+                                <div class="eg-name is-project" data-eg-p="@r.ProjectId"><button type="button" class="eg-fold" data-eg-fold="@r.ProjectId" aria-expanded="true" aria-label="@r.Name 단계 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a>@if (r.Progress != null)
+                                {<span class="eg-pct num @Tone(r.Tone)">@(r.Progress)%</span>}</div>
+                            }
+                            else
+                            {
+                                <div class="eg-name" data-eg-of="@r.ProjectId"><span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                            }
                         }
                     </div>
                     <div class="eg-scroll" data-eg-scroll>
                         <div class="eg-time">
-                            <div class="eg-head">
-                                @for (var i = 0; i < d.Days.Count; i++)
-                                {
-                                    if (d.Days[i].Monday)
-                                    {
-                                        <span class="num" style="left: calc(@i * var(--eg-day))">@d.Days[i].Date.ToString("MM/dd") (W@(d.Days[i].Week.ToString("00")))</span>
-                                    }
-                                }
-                            </div>
+                            <partial name="_EmbedTimeHead" model="d.Days" />
                             <div class="eg-body">
                                 <div class="eg-days" aria-hidden="true">
                                     @foreach (var day in d.Days)
@@ -86,7 +88,7 @@
                                 @foreach (var r in d.Rows)
                                 {
                                     var href = Url.Page("/Projects/Detail", new { id = r.ProjectId });
-                                    <div class="eg-row @(r.IsProject ? "is-project" : "")">
+                                    <div class="eg-row @(r.IsProject ? "is-project" : "")" data-eg-of="@(r.IsProject ? null : r.ProjectId)">
                                         @for (var i = 0; i < r.Parts.Count; i++)
                                         {
                                             var p = r.Parts[i];
@@ -107,7 +109,7 @@
                     <li><i class="sw t-planned"></i>예정</li>
                     <li><i class="sw sw-off"></i>주말·공휴일</li>
                     <li><i class="sw-goal"></i>완료 목표</li>
-                    <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 옆 숫자는 진행률</li>
+                    <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 숫자 = 진행률 · 단계: 이전·진행·다음</li>
                 </ul>
             }
 

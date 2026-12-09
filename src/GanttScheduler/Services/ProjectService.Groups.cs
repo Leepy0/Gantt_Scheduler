@@ -172,6 +172,39 @@ public partial class ProjectService
         await _db.SaveChangesAsync();
     }
 
+    // 과제 넣기·빼기 한 번에: keep 에 없는 묶인 과제는 빼고 add 의 과제는 넣는다. 하나라도 거절되면 아무것도 저장하지 않는다(한 번의 SaveChanges)
+    public async Task SetGroupMembersAsync(int groupId, IReadOnlyCollection<int> keep, IReadOnlyCollection<int> add)
+    {
+        var g = await RequireGroupAsync(groupId);
+        var now = _clock.UtcNow;
+        var members = await _db.LiveProjects.Where(p => p.GroupId == groupId).ToListAsync();
+        var keepSet = keep.ToHashSet();
+        var changed = 0;
+        foreach (var p in members.Where(p => !keepSet.Contains(p.Id)))
+        {
+            Ungroup(p, $"프로젝트 '{g.Name}'에서 뺌");
+            changed++;
+        }
+        var addIds = add.Distinct().Where(id => members.All(m => m.Id != id)).ToList();
+        if (addIds.Count > 0)
+        {
+            var adding = await _db.LiveProjects.Where(p => addIds.Contains(p.Id)).ToListAsync();
+            if (adding.Count != addIds.Count) throw new RuleException("고른 과제 중 찾을 수 없는 과제가 있음. 새로고침");
+            foreach (var p in adding)
+            {
+                if (p.GroupId != null) throw new RuleException($"'{p.Title}'은(는) 이미 다른 프로젝트에 있음. 그 프로젝트에서 먼저 빼기");
+                p.GroupId = groupId;
+                p.Activities.Add(NewActivity(ActivityType.Edited, $"과제 정보 수정: 프로젝트 → {g.Name}"));
+                p.Version++;
+                p.UpdatedAt = now;
+                changed++;
+            }
+        }
+        if (changed == 0) return;
+        g.UpdatedAt = now;
+        await _db.SaveChangesAsync();
+    }
+
     public async Task RemoveFromGroupAsync(int groupId, int projectId, int? version = null)
     {
         var g = await RequireGroupAsync(groupId);

@@ -143,7 +143,8 @@
             });
 
             var reasonBox = form.querySelector('[data-reason]');
-            reasonBox.hidden = targetMoves.length === 0;
+            // 계획 일정 확정 전에는 사유를 묻지 않는다(Rules.NeedsChangeReason — 서버도 같은 판단)
+            reasonBox.hidden = targetMoves.length === 0 || !ctx.project().baselineAt;
             form.querySelector('[data-reason-note] span').textContent =
                 '이미 정한 목표일을 바꾸는 단계 ' + targetMoves.length + '개: ' + targetMoves.join(', ');
             var n = changedRows().length;

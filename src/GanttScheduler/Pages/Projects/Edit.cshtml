@@ -145,7 +145,13 @@
                 <thead><tr><th class="tree-name">단계 / 작업</th><th>담당</th><th>시작</th><th>목표 종료</th><th class="num">근무일</th><th>선행 · 동시</th><th class="tree-act"><span class="sr-only">편집</span></th></tr></thead>
                 <tbody id="tree-body"></tbody>
             </table></div>
-            <div class="inline-btns"><button type="button" class="btn small" id="tree-add-stage"><svg class="ic"><use href="#i-plus" /></svg>단계 추가</button></div>
+            <div class="inline-btns"><button type="button" class="btn small" id="tree-add-stage"><svg class="ic"><use href="#i-plus" /></svg>단계 추가</button>
+                <label class="check tree-past-opt"><input type="checkbox" asp-for="Form.CompletePast" id="complete-past" />목표일이 지난 단계는 목표일로 완료 처리</label></div>
+            @* 간트 미리보기: 표와 같은 일정(서버 미리보기 값)을 막대로 보인다. 막대를 끌면 표의 날짜가 바뀐다(register.js) *@
+            <div class="tree-gantt" id="tree-gantt-box" hidden>
+                <div class="tree-gantt-head"><span class="label">간트 미리보기</span><span class="hint">작업 막대 끌기: 시작·종료 이동 · 단계 막대 오른쪽 끝 끌기: 목표일</span></div>
+                <div id="tree-gantt" class="gantt-host"></div>
+            </div>
             <textarea asp-for="Form.PasteText" id="paste-text" hidden></textarea>
             <span class="hint">Enter 아래에 새 줄 · Alt+→ 작업으로 · Alt+← 단계로 · Alt+↑↓ 순서 이동. 단계 목표일을 비우면 작업 일정에 맞추고, 작업이 없으면 미정. 작업 담당을 비우면 과제 담당</span>
         </div>
@@ -175,6 +181,7 @@
     <script src="~/js/edit.js" asp-append-version="true"></script>
     @if (Model.IsNew)
     {
+        <script src="~/js/gantt.js" asp-append-version="true"></script>
         <script src="~/js/register.js" asp-append-version="true"></script>
     }
 }

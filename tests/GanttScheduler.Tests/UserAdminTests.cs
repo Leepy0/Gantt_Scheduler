@@ -460,7 +460,7 @@ public class UserAdminTests : IClassFixture<TestDb>
         }
         int lineId;
         using (var s = _db.NewScope())
-            lineId = await s.Db.Locations.Where(l => l.Name == "사용 수 제품군").Select(l => l.Id).SingleAsync();
+            lineId = await s.Db.Locations.Where(l => l.Name == "사용 수 제품군" && l.ParentId == corpId).Select(l => l.Id).SingleAsync();   // 제품군은 모든 법인에 생긴다
         int deleted;
         using (var s = _db.NewScope())
         {
@@ -477,6 +477,51 @@ public class UserAdminTests : IClassFixture<TestDb>
             Assert.Equal(2, locs.Single(n => n.Id == corpId).Uses);                    // 하위 위치의 과제를 상위로 올려 센다
             Assert.Equal(1, locs.Single(n => n.Id == lineId).Uses);
         }
+    }
+
+    [Fact]
+    public async Task 제품군은_모든_법인에_공통으로_맞춘다()
+    {
+        int a;
+        using (var s = _db.NewScope(admin: true))
+        {
+            await s.Masters.SaveAsync(MS("location", 1, null, null, "공통 법인A"));
+            a = await s.Db.Locations.Where(l => l.Name == "공통 법인A").Select(l => l.Id).SingleAsync();
+            await s.Masters.SaveAsync(MS("location", 2, null, a, "공통 제품X"));
+        }
+        // 새 제품군은 모든 법인에, 새 법인에는 공통 제품군이 생긴다
+        using (var s = _db.NewScope(admin: true)) await s.Masters.SaveAsync(MS("location", 1, null, null, "공통 법인B"));
+        using (var s = _db.NewScope())
+        {
+            var corps = await s.Db.Locations.Where(l => l.Level == 1).Select(l => l.Id).ToListAsync();
+            var xs = await s.Db.Locations.Where(l => l.Level == 2 && l.Name == "공통 제품X").Select(l => l.ParentId).ToListAsync();
+            Assert.Equal(corps.OrderBy(x => x), xs.Select(x => x!.Value).OrderBy(x => x));
+        }
+        // 같은 법인에 같은 이름은 거절
+        using (var s = _db.NewScope(admin: true))
+            await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(MS("location", 2, null, a, "공통 제품X")));
+        // 이름 바꾸기·사용 중지는 모든 법인의 같은 제품군에 함께
+        using (var s = _db.NewScope(admin: true))
+        {
+            var x = await s.Db.Locations.Where(l => l.ParentId == a && l.Name == "공통 제품X").Select(l => l.Id).SingleAsync();
+            await s.Masters.SaveAsync(MS("location", 2, x, a, "공통 제품Y"));
+            await s.Masters.ToggleAsync(new MasterRef("location", 2, x, 0, false));
+        }
+        using (var s = _db.NewScope())
+        {
+            Assert.Equal(0, await s.Db.Locations.CountAsync(l => l.Name == "공통 제품X"));
+            var ys = await s.Db.Locations.Where(l => l.Level == 2 && l.Name == "공통 제품Y").ToListAsync();
+            Assert.Equal(await s.Db.Locations.CountAsync(l => l.Level == 1), ys.Count);
+            Assert.All(ys, y => Assert.False(y.IsActive));
+        }
+        // 삭제도 함께(쓰는 과제·하위 항목이 없을 때)
+        using (var s = _db.NewScope(admin: true))
+        {
+            var y = await s.Db.Locations.Where(l => l.ParentId == a && l.Name == "공통 제품Y").Select(l => l.Id).SingleAsync();
+            await s.Masters.DeleteAsync(new MasterRef("location", 2, y, 0));
+        }
+        using (var s = _db.NewScope())
+            Assert.Equal(0, await s.Db.Locations.CountAsync(l => l.Name == "공통 제품Y"));
     }
 
     [Fact]

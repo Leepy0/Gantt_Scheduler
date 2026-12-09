@@ -9,10 +9,11 @@ public record ItemInput(int TypeId, int Quantity, string? Note);
 // StageTargets: 등록할 때 함께 정하는 단계 목표일(단계 템플릿 Id 별 — 등록 화면의 목표일 초안을 사람이 고친 값). 수정에서는 쓰지 않는다
 // WithTemplateWorks: 등록할 때 유형 템플릿 작업을 함께 만든다(없으면 만든다). 수정에서는 쓰지 않는다
 // PasteText: 등록 화면의 '단계·작업 붙여넣기'(CSV). 있으면 유형의 기본 단계·템플릿 작업·StageTargets 대신 붙여 넣은 단계·작업으로 만든다
+// CompletePast: 등록할 때 이미 지난 단계(목표일이 오늘 전)를 목표일로 완료 처리한다(Rules.IsPastStage). 수정에서는 쓰지 않는다
 public record ProjectInput(
     string? Title, int CategoryId, int LocationId, string? Owner, DateOnly? StartDate,
     string? Vendor, string? Description, List<ItemInput>? Equipments, List<ItemInput>? Containers, int? Version = null,
-    List<StageTargetInput>? StageTargets = null, bool? WithTemplateWorks = null, string? PasteText = null);
+    List<StageTargetInput>? StageTargets = null, bool? WithTemplateWorks = null, string? PasteText = null, bool CompletePast = false);
 
 // CloseWorks: 완료하면서 남은 작업을 완료일로 닫는다. CascadeWorks: 목표일을 옮길 때 이후 단계의 미착수 작업도 같은 근무일만큼 옮긴다.
 // Parallel: 앞 단계와 동시 진행(규칙 23). AutoTarget: 목표일을 작업 일정에 맞춤. 둘 다 null 이면 그대로 둔다(옛 화면 호환)
@@ -154,7 +155,7 @@ public partial class ProjectService
     // 상세 화면 데이터. 저장 직후 응답에도 쓰므로 추적하지 않고 DB 에서 새로 읽는다(변경에 쓴 추적 그래프를 다시 쓰지 않는다).
     // activityLimit: 싣는 최근 활동 수 — null 이면 전부(Excel 내보내기)
     // since: 이 시각 뒤에 다른 사람이 남긴 활동을 '새 활동'으로 표시한다(상세를 열 때 — OpenAsync)
-    // compare: '기준선 대비'를 셀 차수(없거나 최신이면 최신 차수 — 저장된 기준선 열)
+    // compare: '계획 일정 대비'를 셀 차수(없거나 최신이면 최신 차수 — 저장된 계획 일정 열)
     public async Task<ProjectView?> ViewAsync(int id, int? activityLimit = ActivityPageSize, DateTime? since = null, int? compare = null)
     {
         var p = await LoadAsync(id);
@@ -264,7 +265,28 @@ public partial class ProjectService
         var p = await BuildProjectAsync(input);
         _db.Projects.Add(p);
         await _db.SaveChangesAsync();
+        // 지난 단계 완료는 단계 Id 가 정해진 뒤에 한다 — 완료 활동·닫는 작업 활동이 단계·작업을 가리키게(상세 화면의 단계 완료와 같은 기록).
+        // 검사할 것이 없는 변경이라(목표일·체크·작업 닫기) 두 번째 저장이 규칙으로 거절되지 않는다
+        if (input.CompletePast && CompletePastStages(p)) await _db.SaveChangesAsync();
         return p.Id;
+    }
+
+    // 등록할 때 이미 지난 단계를 완료한다: 목표일이 오늘 전인 단계를 순서대로(앞에서부터 이어진 만큼) 목표일로 완료하고 남은 작업을 닫는다.
+    // 지난 일을 옮겨 적는 과제라 체크리스트도 끝난 것으로 본다. 활동은 상세에서 단계를 완료할 때와 같다(묶음 하나)
+    private bool CompletePastStages(Project p)
+    {
+        var today = _clock.Today;
+        var past = Rules.PastStages(p, today);
+        if (past.Count == 0) return false;
+        var batch = Guid.NewGuid();
+        foreach (var s in past)
+        {
+            foreach (var c in s.Checks.Where(c => !c.IsDone)) c.IsDone = true;
+            SetCompleted(p, s, s.TargetDate, closeWorks: true, batch);
+        }
+        SyncState(p);
+        p.Version++;
+        return true;
     }
 
     // 새 과제를 만들되 저장하지 않는다 — 등록(CreateAsync)과 Excel 가져오기(ImportAsync)가 같은 검증·규칙을 쓴다.
@@ -554,8 +576,8 @@ public partial class ProjectService
         await _db.SaveChangesAsync();
     }
 
-    // 지금의 목표 일정을 기준선으로 고정한다. 이후의 변경은 기준선 대비 며칠 밀렸는지로 보여 준다.
-    // 다시 확정하면 '기준선 대비 +n일'이 0 으로 돌아가 지연 기록이 사라지므로 담당자·관리자만, 사유를 받아서 하고
+    // 지금의 목표 일정을 계획 일정으로 고정한다. 이후의 변경은 계획 일정 대비 며칠 밀렸는지로 보여 준다.
+    // 다시 확정하면 '계획 일정 대비 +n일'이 0 으로 돌아가 지연 기록이 사라지므로 담당자·관리자만, 사유를 받아서 하고
     // 직전·새 종료일을 OldValue/NewValue 로 남긴다(누가 언제 무엇을 지웠는지 이력으로 추적)
     public async Task SetBaselineAsync(int id, string? reason = null, int? version = null)
     {
@@ -566,8 +588,8 @@ public partial class ProjectService
         if (again)
         {
             if (!Rules.CanRebaseline(p, _me.User?.Id, _me.IsAdmin))
-                throw new RuleException("기준선 다시 확정은 과제 담당자 또는 관리자만 할 수 있음");
-            if (reason == null) throw new RuleException("기준선을 다시 확정하는 사유 입력", "reason");
+                throw new RuleException("계획 일정 다시 확정은 과제 담당자 또는 관리자만 할 수 있음");
+            if (reason == null) throw new RuleException("계획 일정을 다시 확정하는 사유 입력", "reason");
         }
         var oldEnd = Rules.BaselineEnd(p);
         var newEnd = Rules.EndTarget(p);
@@ -581,10 +603,10 @@ public partial class ProjectService
             }
         }
         p.BaselineAt = _clock.UtcNow;
-        // 덮어쓰기 전 기준선은 차수 이력에 남는다 — 확정할 때마다 새 차수(규칙 12)
+        // 덮어쓰기 전 계획 일정은 차수 이력에 남는다 — 확정할 때마다 새 차수(규칙 12)
         var round = await AddBaselineRoundAsync(p, reason);
         p.Activities.Add(NewActivity(ActivityType.BaselineSet,
-            again ? $"기준선 다시 확정 ({round.No}차, 목표 종료 {Fmt(oldEnd)} → {Fmt(newEnd)})" : $"기준선 확정 ({round.No}차, 목표 종료 {Fmt(newEnd)})", reason,
+            again ? $"계획 일정 다시 확정 ({round.No}차, 목표 종료 {Fmt(oldEnd)} → {Fmt(newEnd)})" : $"계획 일정 확정 ({round.No}차, 목표 종료 {Fmt(newEnd)})", reason,
             oldValue: again ? Fmt(oldEnd) : null, newValue: Fmt(newEnd)));
         p.Version++;
         Touch(p);
@@ -593,7 +615,7 @@ public partial class ProjectService
 
     // 과제 복제: 단계·체크리스트·작업·의존 관계·내역을 복사하고, 날짜는 원본 착수일로부터의 근무일 거리 그대로 새 착수일에 맞춰 옮긴다.
     // 달력 일수로 옮기면 요일이 바뀌어 주말에 놓이거나 근무일 기간이 줄고 의존 위반이 생긴다.
-    // 실적·진행률·활동·첨부·기준선은 복사하지 않는다
+    // 실적·진행률·활동·첨부·계획 일정은 복사하지 않는다
     public async Task<int> CloneAsync(CloneInput input)
     {
         var src = await RequireAsync(input.ProjectId, withItems: true);
@@ -744,7 +766,7 @@ public partial class ProjectService
                 }
                 else
                 {
-                    if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
+                    if (reason == null && Rules.NeedsChangeReason(p)) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
                     var batch = Guid.NewGuid();
                     var old = s.TargetDate.Value;
                     SetTarget(p, s, wantedTarget, reason, batch);
@@ -822,7 +844,7 @@ public partial class ProjectService
         }
         else
         {
-            if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
+            if (reason == null && Rules.NeedsChangeReason(p)) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
             p.Activities.Add(NewActivity(ActivityType.TargetChanged, $"[{s.Name}] 목표일 {Fmt(s.TargetDate)} → {Fmt(target)}", reason,
                 s.Id, oldValue: Fmt(s.TargetDate), newValue: Fmt(target), batch: batch));
         }
@@ -1086,7 +1108,7 @@ public partial class ProjectService
             CheckVersion(input.Version, w.Version, p.Id);
 
             planChanged = w.PlanStart != input.PlanStart.Value || w.PlanEnd != input.PlanEnd.Value;
-            if (planChanged && reason == null)
+            if (planChanged && reason == null && Rules.NeedsChangeReason(p))
                 throw new RuleException("목표 일정을 바꿀 때는 변경 사유 입력", "reason");
             // 검사를 모두 통과한 뒤에만 값을 바꾼다
             ValidateWorkDates(p, w, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd);
@@ -1267,12 +1289,12 @@ public partial class ProjectService
     // 활동은 처음 → 마지막 일정으로 작업당 1건만 남도록 처음 값과 이유를 기억한다
     private sealed class PlanBatch
     {
-        private readonly List<(WorkItem Work, DateOnly Start, DateOnly End, string Note, string Reason)> _first = new();
+        private readonly List<(WorkItem Work, DateOnly Start, DateOnly End, string Note, string? Reason)> _first = new();
 
         public IEnumerable<WorkItem> Works => _first.Select(x => x.Work);
-        public IReadOnlyList<(WorkItem Work, DateOnly Start, DateOnly End, string Note, string Reason)> Entries => _first;
+        public IReadOnlyList<(WorkItem Work, DateOnly Start, DateOnly End, string Note, string? Reason)> Entries => _first;
 
-        public void Move(WorkItem w, DateOnly start, DateOnly end, string note, string reason)
+        public void Move(WorkItem w, DateOnly start, DateOnly end, string note, string? reason)
         {
             if (!_first.Any(x => ReferenceEquals(x.Work, w))) _first.Add((w, w.PlanStart, w.PlanEnd, note, reason));
             w.PlanStart = start;

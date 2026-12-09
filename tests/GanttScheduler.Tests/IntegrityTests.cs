@@ -145,12 +145,12 @@ public class IntegrityTests : IClassFixture<TestDb>
         Assert.Equal((2, 0, 0), (v.Stages.Count, v.Stages[0].Works.Count, v.Stages[1].Checks.Count));
     }
 
-    // ── 기준선 ──
+    // ── 계획 일정 ──
 
     [Fact]
-    public async Task 기준선_다시_확정은_담당자_관리자만_사유와_함께_하고_직전_새_종료일을_남긴다()
+    public async Task 계획일정_다시_확정은_담당자_관리자만_사유와_함께_하고_직전_새_종료일을_남긴다()
     {
-        var id = await NewProjectAsync("테스트 기준선 재확정", owner: "기준선담당");
+        var id = await NewProjectAsync("테스트 계획 일정 재확정", owner: "계획 일정담당");
         var st = (await ViewAsync(id)).Stages;
         using (var s = _db.NewScope())
         {
@@ -160,7 +160,7 @@ public class IntegrityTests : IClassFixture<TestDb>
         var v = await ViewAsync(id);
 
         // 처음 확정은 누구나(사유 없이). 과제 버전을 확인하고 올린다
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
         {
             await Assert.ThrowsAsync<ConflictException>(() => s.Projects.SetBaselineAsync(id, null, v.Version + 1));
             await s.Projects.SetBaselineAsync(id, null, v.Version);
@@ -174,16 +174,16 @@ public class IntegrityTests : IClassFixture<TestDb>
             await s.Projects.SaveStageAsync(new StageInput(id, v.Stages[2].Id, v.Stages[2].Name, Day(11, 27), null, "범위 추가", false, v.Stages[2].Version));
         v = await ViewAsync(id);
         Assert.Equal(7, v.SlipDays);
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
             await Assert.ThrowsAsync<RuleException>(() => s.Projects.SetBaselineAsync(id, "계약 변경", v.Version));
-        using (var s = _db.NewScope("기준선담당"))
+        using (var s = _db.NewScope("계획 일정담당"))
         {
             var ex = await Assert.ThrowsAsync<RuleException>(() => s.Projects.SetBaselineAsync(id, " ", v.Version));
             Assert.Equal("reason", ex.Field);
             Assert.True((await s.Projects.ViewAsync(id))!.CanRebaseline);
             await s.Projects.SetBaselineAsync(id, "계약 변경", v.Version);
         }
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
             Assert.False((await s.Projects.ViewAsync(id))!.CanRebaseline);
 
         var again = (await ActivitiesAsync(id)).Last();

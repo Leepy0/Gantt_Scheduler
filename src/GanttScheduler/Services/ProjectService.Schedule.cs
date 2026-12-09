@@ -139,7 +139,7 @@ public partial class ProjectService
             changes.Add((s, r));
         }
         if (changes.Count == 0) return;
-        if (reason == null && changes.Any(c => c.Stage.TargetDate != null && c.Stage.TargetDate != c.Row.TargetDate))
+        if (reason == null && Rules.NeedsChangeReason(p) && changes.Any(c => c.Stage.TargetDate != null && c.Stage.TargetDate != c.Row.TargetDate))
             throw new RuleException("이미 정한 목표일을 바꾸는 단계가 있어 변경 사유가 필요", "reason");
 
         var batch = Guid.NewGuid();

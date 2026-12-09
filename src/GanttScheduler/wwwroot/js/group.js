@@ -147,6 +147,34 @@
     var todayBtn = document.getElementById('go-today');
     if (todayBtn) todayBtn.addEventListener('click', function () { if (gantt) gantt.scrollToToday(); });
 
+    // 과제 넣기·빼기 창: 후보 검색(글자 포함)과 바뀌는 수 요약
+    var dlg = document.getElementById('members-dlg');
+    if (dlg) {
+        var search = document.getElementById('member-search');
+        var none = document.getElementById('member-none');
+        var summary = document.getElementById('member-summary');
+        var filter = function () {
+            var q = (search.value || '').trim().toLowerCase();
+            var shown = 0;
+            dlg.querySelectorAll('#member-candidates [data-search]').forEach(function (row) {
+                var hit = !q || row.dataset.search.toLowerCase().indexOf(q) >= 0 || row.querySelector('input').checked;
+                row.hidden = !hit;
+                if (hit) shown++;
+            });
+            none.hidden = shown > 0 || !q;
+        };
+        var sum = function () {
+            var out = dlg.querySelectorAll('[data-member-keep]:not(:checked)').length;
+            var add = dlg.querySelectorAll('input[name=Add]:checked').length;
+            summary.textContent = add || out ? [add ? '넣기 ' + add : '', out ? '빼기 ' + out : ''].filter(Boolean).join(' · ') : '';
+        };
+        if (search) {
+            search.addEventListener('input', filter);
+            search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+        }
+        dlg.addEventListener('change', sum);
+    }
+
     // 되돌리기 어려운 동작(프로젝트 삭제)은 화면 확인 창을 거친다
     document.querySelectorAll('[data-confirm]').forEach(function (btn) {
         btn.addEventListener('click', async function (e) {

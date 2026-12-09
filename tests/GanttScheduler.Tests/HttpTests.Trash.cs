@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GanttScheduler.Tests;
 
-// 휴지통 화면·과제 삭제 핸들러·자동 정리, 기준선 비교 차수(?compare=n)
+// 휴지통 화면·과제 삭제 핸들러·자동 정리, 계획 일정 비교 차수(?compare=n)
 public partial class HttpTests
 {
     // 통합테스터가 등록한 '물류' 과제 (지우려면 관리자여야 한다 — AsAdmin)
@@ -152,10 +152,10 @@ public partial class HttpTests
     }
 
     [Fact]
-    public async Task 기준선_비교_차수는_조회와_저장_응답에_같이_쓰인다()
+    public async Task 계획일정_비교_차수는_조회와_저장_응답에_같이_쓰인다()
     {
         var client = await RegisteredClientAsync();
-        var id = await OwnProjectAsync("HTTP 기준선 차수");
+        var id = await OwnProjectAsync("HTTP 계획 일정 차수");
         using (var s = _factory.Db.NewScope("통합테스터"))
         {
             var st = (await s.Projects.ViewAsync(id))!.Stages[0];

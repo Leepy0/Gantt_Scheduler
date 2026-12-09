@@ -72,6 +72,8 @@ public class ServiceTests : IClassFixture<TestDb>
             await s.Projects.SaveStageAsync(new StageInput(id, stages[2].Id, "발주", Day(11, 11), null, null, false));
         }
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 바꿀 때는 사유 필수
         using (var s = _db.NewScope())
         {
@@ -159,6 +161,8 @@ public class ServiceTests : IClassFixture<TestDb>
         Assert.Equal(9, p.Progress);                       // 70 / 8 단계 = 8.75 → 9
         Assert.Equal(D(3), p.Stages[0].Forecast);
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 목표 일정 변경은 사유 필수
         using (var s = _db.NewScope())
         {

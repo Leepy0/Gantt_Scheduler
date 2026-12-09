@@ -15,15 +15,18 @@ public static class DbInitializer
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
 
         // 두 DB 모두 마이그레이션으로 구조를 올린다 (SQL Server: Data/Migrations, SQLite: Data/Migrations/Sqlite — SqliteAppDb 가 고른다).
-        // SQLite 는 마이그레이션을 도입(0.6.0)하기 전에 EnsureCreated 로 만든 DB 가 있을 수 있어 먼저 기준선을 잡는다
+        // SQLite 는 마이그레이션을 도입(0.6.0)하기 전에 EnsureCreated 로 만든 DB 가 있을 수 있어 먼저 적용 이력을 맞춘다
         if (!db.Database.IsSqlServer()) await BaselineLegacySqliteAsync(db, cfg, env, clock, log);
         await db.Database.MigrateAsync();
 
         await Seeder.SeedMastersAsync(db);
         if (cfg.GetValue<bool>("Seed:Demo")) await Seeder.SeedDemoAsync(db, clock);
-        // 기준선 차수 이력이 생기기 전에 확정한 과제에 1차를 만든다(멱등 — 이미 차수가 있으면 건너뛴다)
+        // 제품군을 모든 법인 공통으로 바꾸기 전(0.10.2)에 법인마다 따로 넣은 제품군: 빠진 법인에 같은 이름을 채운다(멱등 — 지우거나 합치지 않는다)
+        var groups = await GanttScheduler.Services.MasterService.SyncCommonGroupsAsync(db);
+        if (groups > 0) log.LogInformation("제품군 법인 공통: 법인별로 빠진 제품군 {Count}개를 채움", groups);
+        // 계획 일정 차수 이력이 생기기 전에 확정한 과제에 1차를 만든다(멱등 — 이미 차수가 있으면 건너뛴다)
         var migrated = await GanttScheduler.Services.BaselineHistory.EnsureFirstRoundsAsync(db);
-        if (migrated > 0) log.LogInformation("기준선 차수 이력: 과제 {Count}건의 기존 기준선을 1차로 옮김", migrated);
+        if (migrated > 0) log.LogInformation("계획 일정 차수 이력: 과제 {Count}건의 기존 계획 일정을 1차로 옮김", migrated);
         // 종료일 열이 생기기 전에 끝난(완료·중단) 과제의 종료일을 한 번 채운다(멱등 — 값이 있으면 건너뛴다)
         var closed = await GanttScheduler.Services.ClosedDates.FillAsync(db, clock.Today);
         if (closed > 0) log.LogInformation("과제 종료일: 완료·중단 과제 {Count}건의 종료일을 채움", closed);
@@ -49,7 +52,7 @@ public static class DbInitializer
                 await db.Database.ExecuteSqlRawAsync(
                     "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);");
                 await db.Database.ExecuteSqlRawAsync("INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, {1});", new object[] { first, product });
-                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씀 (기준선 {Migration})", first);
+                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씀 (적용 표시 {Migration})", first);
             }
             else if (env.IsDevelopment())
             {
@@ -402,7 +405,7 @@ public static class Seeder
             return w;
         }
 
-        // 기준선: 단계별 최초 목표일 오프셋을 순서대로 지정. 작업 기준선은 단계가 밀린 만큼 앞당겨 잡는다
+        // 계획 일정: 단계별 최초 목표일 오프셋을 순서대로 지정. 작업 계획 일정은 단계가 밀린 만큼 앞당겨 잡는다
         void Baseline(Project p, params int?[] offsets)
         {
             p.BaselineAt = p.CreatedAt.AddDays(1);

@@ -13,6 +13,9 @@ public class GroupModel : EmbedPage
 
     public EmbedGroupGantt? Data { get; private set; }
 
+    // 프로젝트는 과제 여럿의 긴 기간을 보므로 주 단위로 시작한다(프로젝트 상세 간트와 같은 기본)
+    protected override string FallbackUnit => "week";
+
     public async Task<IActionResult> OnGetAsync()
     {
         var id = GroupParam ?? IdParam;

@@ -370,6 +370,8 @@ public class AccessTests : IClassFixture<TestDb>
     public async Task 저장에_실패하면_새_담당자_이름이_남지_않는다()
     {
         var id = await NewProjectAsync("테스트 유령 담당자");
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         var view = await ViewAsync(id);
         var stage = view.Stages[0];
         using (var s = _db.NewScope())

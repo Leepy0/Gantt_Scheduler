@@ -55,7 +55,9 @@ public class EditModel : PageModel
         public bool TemplateWorks { get; set; } = true;                   // 등록할 때 유형 템플릿 작업도 만든다(기본 켬)
         public string? PasteText { get; set; }                            // 등록할 때만: 단계·작업 표(붙여넣기 글 형식 — 있으면 기본 단계 대신)
         public string? Purpose { get; set; }                              // 등록할 때만: 구분 — 과제명 규칙에만 쓰고 저장하지 않는다
-        public bool TitleAuto { get; set; } = true;                       // 등록할 때만: 과제명을 규칙으로 채우는 중(사람이 고치면 false)
+        public bool TitleAuto { get; set; } = true;
+        // 등록할 때만: 목표일이 지난 단계를 목표일로 완료. 화면은 처음에 켠 채로 연다(OnGet) — 이 칸 없이 보낸 요청(옛 화면·스크립트)은 끈 것으로 본다
+        public bool CompletePast { get; set; }                       // 등록할 때만: 과제명을 규칙으로 채우는 중(사람이 고치면 false)
     }
 
     [BindProperty(SupportsGet = true)] public int? Id { get; set; }
@@ -79,6 +81,7 @@ public class EditModel : PageModel
         {
             Form.Owner = _me.Name;
             Form.StartDate = _clock.Today;
+            Form.CompletePast = true;
         }
         else
         {
@@ -127,7 +130,8 @@ public class EditModel : PageModel
             Form.Vendor, Form.Description, items, items, Form.Version,
             IsNew ? Form.StageTargets.Select(t => new StageTargetInput(t.TemplateId, t.TargetDate)).ToList() : null,
             IsNew ? Form.TemplateWorks : null,
-            IsNew ? Form.PasteText : null);
+            IsNew ? Form.PasteText : null,
+            IsNew && Form.CompletePast);
         try
         {
             var id = Id;

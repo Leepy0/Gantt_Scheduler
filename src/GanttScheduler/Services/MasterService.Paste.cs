@@ -217,6 +217,8 @@ public partial class MasterService
                 rows.Add(new MasterPasteRow(l.Line, RowText(l, LocationDepth), "add", created.Count < names.Count(n => n != null) ? $"새로 만드는 항목: {string.Join(" › ", created)}" : null));
             }
         }
+        // 제품군은 법인 공통 — 새 법인·새 제품군이 들어왔으면 모든 법인에 맞춘다
+        if (added.Count > 0) EnsureCommonGroups(_db, all);
     }
 
     // 조직: 그룹 › 파트
@@ -375,7 +377,7 @@ public partial class MasterService
             var workTitle = l.At(6);
             if (CheckName(catName, Limits.CategoryName, "유형") is { } bad) { Error(rows, l, bad, 2); continue; }
             if (stageName?.Length > Limits.StageName) { Error(rows, l, $"단계명은 {Limits.StageName}자 이내로 입력", 2); continue; }
-            if (workTitle != null && stageName == null) { Error(rows, l, "작업 템플릿 줄에는 단계도 입력", 2); continue; }
+            if (workTitle != null && stageName == null) { Error(rows, l, "기본 작업 줄에는 단계도 입력", 2); continue; }
             var created = new List<string>();
 
             var cat = cats.FirstOrDefault(c => Same(c.Name, catName!));
@@ -432,7 +434,7 @@ public partial class MasterService
                 continue;
             }
 
-            // 작업 템플릿
+            // 기본 작업
             if (workTitle.Length > Limits.WorkTitle) { Error(rows, l, $"작업명은 {Limits.WorkTitle}자 이내로 입력", 2); continue; }
             var offset = 0;
             var duration = 1;

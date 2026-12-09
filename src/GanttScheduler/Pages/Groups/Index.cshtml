@@ -10,12 +10,13 @@
     <span class="count">@Model.Rows.Count</span>
     <span class="spacer"></span>
     <a class="btn" asp-page="/Projects/Index"><svg class="ic"><use href="#i-list" /></svg>과제 목록</a>
+    <button type="button" class="btn primary" id="group-new-open" data-dialog="group-new"><svg class="ic"><use href="#i-plus" /></svg>새 프로젝트</button>
 </div>
 <p class="muted group-intro">여러 과제를 하나의 목표(완료일)로 묶어 일정을 함께 봄. 예: 물류 자동화 = 시뮬레이션 · 용기 · AGV · AMR 과제</p>
 
 @if (Model.Rows.Count == 0)
 {
-    <section class="card"><p class="empty">아직 프로젝트가 없음. 아래에서 만들어 과제를 넣어 보기</p></section>
+    <section class="card"><p class="empty">프로젝트 없음. '새 프로젝트'로 만든 뒤 과제 넣기</p></section>
 }
 else
 {
@@ -47,24 +48,24 @@ else
     </div>
 }
 
-<section class="card group-new" id="group-new">
-    <header class="card-head"><h2>새 프로젝트</h2></header>
-    <form method="post" class="form">
-        @if (Model.Error != null)
-        {
-            <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
-        }
-        <div class="field-row">
+@* 새 프로젝트: 머리의 '새 프로젝트' 단추로 여는 대화상자(app.js data-dialog). 오류로 다시 그린 화면이면 바로 연다 *@
+<dialog class="sheet page-dialog group-new" id="group-new" aria-labelledby="group-new-title" data-open-now="@(Model.Error != null ? "1" : null)">
+    <form method="post" class="sheet-form">
+        <div class="sheet-head"><h2 id="group-new-title">새 프로젝트</h2>
+            <button type="button" class="btn icon ghost" data-close aria-label="닫기"><svg class="ic"><use href="#i-x" /></svg></button></div>
+        <div class="sheet-body">
+            @if (Model.Error != null)
+            {
+                <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
+            }
             <label class="field">
                 <span class="label">프로젝트 이름</span>
-                <input name="Name" value="@Model.Name" maxlength="@Limits.GroupName" required autocomplete="off" placeholder="예: 본사 물류 자동화" />
+                <input name="Name" value="@Model.Name" maxlength="@Limits.GroupName" required autocomplete="off" placeholder="예: 본사 물류 자동화" autofocus />
             </label>
             <label class="field">
                 <span class="label">담당자 <span class="opt">비우면 나</span></span>
                 <input name="Owner" value="@Model.Owner" maxlength="@Limits.UserName" list="group-users" autocomplete="off" />
             </label>
-        </div>
-        <div class="field-row">
             <label class="field">
                 <span class="label">완료 목표일 <span class="opt">선택</span></span>
                 <input type="date" name="TargetDate" value="@Model.TargetDate?.ToString("yyyy-MM-dd")" />
@@ -73,8 +74,11 @@ else
                 <span class="label">설명 <span class="opt">선택</span></span>
                 <input name="Description" value="@Model.Description" maxlength="@Limits.Description" autocomplete="off" />
             </label>
+            <span class="hint">만든 뒤 상세 화면의 '과제 넣기·빼기'로 과제 묶기</span>
         </div>
-        <div><button type="submit" class="btn primary" id="group-create"><svg class="ic"><use href="#i-plus" /></svg>프로젝트 만들기</button></div>
+        <div class="sheet-foot"><span class="spacer"></span>
+            <button type="button" class="btn" data-close>취소</button>
+            <button type="submit" class="btn primary" id="group-create"><svg class="ic"><use href="#i-plus" /></svg>만들기</button></div>
     </form>
     <datalist id="group-users">@foreach (var u in Model.Users) { <option value="@u"></option> }</datalist>
-</section>
+</dialog>

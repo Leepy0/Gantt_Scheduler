@@ -61,7 +61,7 @@ public partial class ProjectService
     }
 
     // 휴지통의 과제를 영구 삭제한다(되돌릴 수 없다). 관리자만 — auto 면 보관 기간이 지난 자동 정리(권한 검사 없음, 행위자는 지운 사람).
-    // 과제 행과 의존 관계만 읽고 단계·작업·체크·첨부·활동·기준선 차수·방문·관심은 DB cascade 가 지운다(그래프를 읽으면 EF 가 행마다 DELETE 를 보낸다).
+    // 과제 행과 의존 관계만 읽고 단계·작업·체크·첨부·활동·계획 일정 차수·방문·관심은 DB cascade 가 지운다(그래프를 읽으면 EF 가 행마다 DELETE 를 보낸다).
     // 과제·활동이 사라지므로 '누가 지웠고 언제 영구 삭제됐는지'를 DeletedProjectLog 에 남긴다. 첨부 파일 폴더는 부른 쪽이 지운다(TrashService)
     // version 은 화면이 본 과제 Version — 수동 영구 삭제는 관리자가 본 그 삭제 건일 때만 지운다(자동 정리는 넘기지 않는다)
     public async Task<PurgeLogView> PurgeAsync(int id, bool auto = false, int? version = null)

@@ -313,7 +313,7 @@ public class AppDb : DbContext
             e.HasIndex(x => new { x.ActivityId, x.UserId }).IsUnique();
         });
 
-        // ── 기준선 차수 이력·휴지통 정리 기록 ──
+        // ── 계획 일정 차수 이력·휴지통 정리 기록 ──
         b.Entity<Baseline>(e =>
         {
             e.Property(x => x.Reason).HasMaxLength(Limits.Reason);

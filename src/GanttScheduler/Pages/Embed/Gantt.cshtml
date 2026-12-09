@@ -30,6 +30,7 @@
             <header class="embed-head">
                 <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
+                <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
                 <span class="embed-asof num">반영 @d.AsOf</span>
             </header>
             @if (d.Rows.Count == 0)
@@ -48,15 +49,7 @@
                     </div>
                     <div class="eg-scroll" data-eg-scroll>
                         <div class="eg-time">
-                            <div class="eg-head">
-                                @for (var i = 0; i < d.Days.Count; i++)
-                                {
-                                    if (d.Days[i].Monday)
-                                    {
-                                        <span class="num" style="left: calc(@i * var(--eg-day))">@d.Days[i].Date.ToString("MM/dd") (W@(d.Days[i].Week.ToString("00")))</span>
-                                    }
-                                }
-                            </div>
+                            <partial name="_EmbedTimeHead" model="d.Days" />
                             <div class="eg-body">
                                 <div class="eg-days" aria-hidden="true">
                                     @foreach (var day in d.Days)

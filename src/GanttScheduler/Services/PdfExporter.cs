@@ -49,12 +49,12 @@ public class PdfExporter
         InfoRow(info, "상태", p.Chip.Text,
             "기간", $"{p.StartDate:yyyy-MM-dd} ~ {(p.EndTarget == null ? "미정" : p.EndTarget.Value.ToString("yyyy-MM-dd"))}",
             "진행률", p.Progress + "%");
-        InfoRow(info, "기준선", baseline, "목표일 변경", p.TargetChanges + "회", "임계 작업", p.CriticalCount + "건");
+        InfoRow(info, "계획 일정", baseline, "목표일 변경", p.TargetChanges + "회", "임계 작업", p.CriticalCount + "건");
         sec.AddParagraph().Format.SpaceAfter = Unit.FromPoint(6);
 
         var t = NewTable(sec, 8,
             ("구분", 1.2), ("단계 · 작업", 6.6), ("담당", 2.8), ("상태", 2.0), ("진행률", 1.4),
-            ("기준선 종료", 2.2), ("목표 시작", 2.2), ("목표 종료", 2.2), ("실적 시작", 2.2), ("실적 종료", 2.2), ("대비(일)", 1.5));
+            ("계획 일정 종료", 2.2), ("목표 시작", 2.2), ("목표 종료", 2.2), ("실적 시작", 2.2), ("실적 종료", 2.2), ("대비(일)", 1.5));
 
         foreach (var s in p.Stages)
         {
@@ -100,8 +100,8 @@ public class PdfExporter
 
         Heading(sec, report.Title, $"{report.From:yyyy-MM-dd} ~ {report.To:yyyy-MM-dd} · {report.Scope ?? "전체"} · 작성일 {report.Today:yyyy-MM-dd}(한국 시간)");
 
-        // 일정 변경은 결정 단위(묶음은 1건)로 세고 옮겨진 대상 수를 함께 적는다. 상태·기준선과 자동 완료는 따로 센다
-        var sum = NewTable(sec, 9, ("진행 과제", 3.0), ("지연", 3.0), ($"{report.PeriodWord} 완료", 3.0), ("일정 변경", 3.0), ("상태·기준선", 3.0), ("과제 완료", 3.0));
+        // 일정 변경은 결정 단위(묶음은 1건)로 세고 옮겨진 대상 수를 함께 적는다. 상태·계획 일정과 자동 완료는 따로 센다
+        var sum = NewTable(sec, 9, ("진행 과제", 3.0), ("지연", 3.0), ($"{report.PeriodWord} 완료", 3.0), ("일정 변경", 3.0), ("상태·계획 일정", 3.0), ("과제 완료", 3.0));
         var sr = sum.AddRow();
         sr.Format.Font.Size = 14;
         sr.Format.Font.Bold = true;
@@ -200,7 +200,7 @@ public class PdfExporter
                 p.Changes.Select(x => x.Text
                     + (x.More == null ? "" : $"\n 함께 옮겨진 {x.More.Count}건: " + string.Join(", ", x.More))
                     + (x.Reason == null ? "" : $"\n사유: {x.Reason}") + $"  ({x.User})"));
-            Block(t, "상태·기준선", (p.States ?? new()).Select(x => x.Text + (x.Reason == null ? "" : $"\n사유: {x.Reason}") + $"  ({x.User})"));
+            Block(t, "상태·계획 일정", (p.States ?? new()).Select(x => x.Text + (x.Reason == null ? "" : $"\n사유: {x.Reason}") + $"  ({x.User})"));
             Block(t, "진행 내용", p.Comments.Select(x => $"{x.Text}  ({x.User} {x.Date:MM-dd})"));
             Block(t, "밀린 항목", (p.Overdue ?? new()).Select(x => $"[D+{x.LateDays}] {x.Kind} {x.Title} · 목표 {x.Due:MM-dd}" + (x.Owner == null ? "" : $" ({x.Owner})")));
             Block(t, $"{report.NextWord} 계획", p.Next);

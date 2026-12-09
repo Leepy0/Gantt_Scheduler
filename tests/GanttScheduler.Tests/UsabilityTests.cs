@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GanttScheduler.Tests;
 
-// 화면 사용성·정확성: 표시 규칙 모으기(임박·초과 완료·기준선 대비·상태 칩), 접속자의 오늘, 삭제 권한, 변경 시각
+// 화면 사용성·정확성: 표시 규칙 모으기(임박·초과 완료·계획 일정 대비·상태 칩), 접속자의 오늘, 삭제 권한, 변경 시각
 public class UsabilityRulesTests
 {
     private static readonly DateOnly Today = new(2026, 10, 9);
@@ -59,7 +59,7 @@ public class UsabilityRulesTests
     }
 
     [Fact]
-    public void 단계_초과_완료와_작업_기준선_대비_지연_일수()
+    public void 단계_초과_완료와_작업_계획일정_대비_지연_일수()
     {
         Assert.True(Rules.IsDoneLate(new Stage { TargetDate = Today, CompletedDate = Today.AddDays(1) }));
         Assert.False(Rules.IsDoneLate(new Stage { TargetDate = Today, CompletedDate = Today }));
@@ -139,7 +139,7 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public async Task 서버가_칩_초과_완료_기준선_대비_지연_일수를_채운다()
+    public async Task 서버가_칩_초과_완료_계획일정_대비_지연_일수를_채운다()
     {
         var id = await NewProjectAsync("테스트 표시 값");
         var view = await ViewAsync(id);
@@ -175,7 +175,7 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
         var late = soon.Works.Single();
         Assert.True(late.Late);
         Assert.Equal(1, late.LateDays);                 // 목표 종료 10-08 → 오늘 10-09
-        Assert.Equal(1, late.SlipDays);                 // 기준선 10-07 → 10-08
+        Assert.Equal(1, late.SlipDays);                 // 계획 일정 10-07 → 10-08
         Assert.Equal("지연", late.Chip.Text);
         Assert.Equal(view.DelayDays > 0 ? "지연" : "진행", view.StateLabel);
     }
@@ -254,7 +254,7 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
         var work = (await ViewAsync(id)).Stages[0].Works.Single();
         await Changes("작업 삭제", async s => await s.Projects.DeleteWorkAsync(work.Id));
         await Changes("단계 순서", async s => await s.Projects.MoveStageAsync(stage.Id, 1));
-        await Changes("기준선", s => s.Projects.SetBaselineAsync(id));
+        await Changes("계획 일정", s => s.Projects.SetBaselineAsync(id));
         await Changes("상태", s => s.Projects.SetStateAsync(id, ProjectState.Hold, "대기"));
         var last = (await ViewAsync(id)).Stages.Last();
         await Changes("단계 삭제", async s => await s.Projects.DeleteStageAsync(last.Id));

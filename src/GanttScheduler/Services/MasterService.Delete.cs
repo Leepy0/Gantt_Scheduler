@@ -18,9 +18,12 @@ public partial class MasterService
             case "location":
             {
                 var e = await _db.Locations.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
-                await NoChildrenAsync(_db.Locations.Where(x => x.ParentId == e.Id).CountAsync());
-                await NotUsedByProjectsAsync(_db.Projects.Where(p => p.LocationId == e.Id || p.CorporationId == e.Id));
-                _db.Locations.Remove(e);
+                // 제품군은 법인 공통 — 모든 법인의 같은 제품군을 함께 지운다(어느 법인에서든 하위 항목이 있거나 과제가 쓰면 거절)
+                var targets = e.Level == 2 ? await SameGroupsAsync(e.Name) : new List<Location> { e };
+                var ids = targets.Select(x => x.Id).ToList();
+                await NoChildrenAsync(_db.Locations.Where(x => x.ParentId != null && ids.Contains(x.ParentId.Value)).CountAsync());
+                await NotUsedByProjectsAsync(_db.Projects.Where(p => ids.Contains(p.LocationId) || ids.Contains(p.CorporationId)));
+                _db.Locations.RemoveRange(targets);
                 LogToggle("location", e.Id, LocationLevels[e.Level - 1], e.Name, null, null);
                 break;
             }
@@ -29,7 +32,7 @@ public partial class MasterService
                 var e = await _db.Categories.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 await NotUsedByProjectsAsync(_db.Projects.Where(p => p.CategoryId == e.Id));
                 // 딸린 단계·작업 템플릿과 템플릿 묶음은 과제가 등록할 때 복사해 가므로(규칙 9) 함께 지워도 기존 과제는 그대로다.
-                // 작업 템플릿끼리의 선행은 DB 의 자기 참조 FK 가 cascade 하지 않으므로 먼저 끊는다
+                // 기본 작업끼리의 선행은 DB 의 자기 참조 FK 가 cascade 하지 않으므로 먼저 끊는다
                 var stages = await _db.StageTemplates.Include(x => x.CheckItems).Include(x => x.Works).Where(x => x.CategoryId == e.Id).ToListAsync();
                 foreach (var t in stages)
                 {

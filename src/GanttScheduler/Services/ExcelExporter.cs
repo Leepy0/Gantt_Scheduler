@@ -32,7 +32,7 @@ public class ExcelExporter
 
         const int head = 4;
         Header(ws, head, ("No", 5), ("과제명", 38), ("유형", 13), ("법인", 11), ("위치", 22), ("담당", 10), ("상태", 9),
-            ("현재 단계", 12), ("단계 목표일", 12), ("진행률", 9), ("지연(일)", 9), ("착수일", 12), ("목표 종료", 12), ("기준선 대비(일)", 13));
+            ("현재 단계", 12), ("단계 목표일", 12), ("진행률", 9), ("지연(일)", 9), ("착수일", 12), ("목표 종료", 12), ("계획 일정 대비(일)", 13));
 
         var r = head + 1;
         foreach (var p in rows)
@@ -89,14 +89,14 @@ public class ExcelExporter
         Pair(ws, 4, 1, "상태", p.Chip.Text);
         Pair(ws, 4, 4, "기간", $"{p.StartDate:yyyy-MM-dd} ~ {(p.EndTarget == null ? "미정" : p.EndTarget.Value.ToString("yyyy-MM-dd"))}");
         Pair(ws, 4, 8, "진행률", p.Progress + "%");
-        Pair(ws, 5, 1, "기준선", baseline);
+        Pair(ws, 5, 1, "계획 일정", baseline);
         Pair(ws, 5, 4, "목표일 변경", p.TargetChanges + "회");
         Pair(ws, 5, 8, "임계 작업", p.CriticalCount + "건");
 
         const int head = 7;
         Header(ws, head, ("구분", 7), ("단계 · 작업", 34), ("담당", 16), ("상태", 10), ("진행률", 8),
-            ("기준선 시작", 12), ("기준선 종료", 12), ("목표 시작", 12), ("목표 종료", 12), ("근무일", 8),
-            ("실적 시작", 12), ("실적 종료", 12), ("기준선 대비(일)", 13), ("선행 작업", 22), ("메모", 30));
+            ("계획 일정 시작", 12), ("계획 일정 종료", 12), ("목표 시작", 12), ("목표 종료", 12), ("근무일", 8),
+            ("실적 시작", 12), ("실적 종료", 12), ("계획 일정 대비(일)", 13), ("선행 작업", 22), ("메모", 30));
 
         var titles = p.Stages.SelectMany(s => s.Works).ToDictionary(w => w.Id, w => w.Title);
         // 선행 이름 뒤에 유형·간격 (끝나면 시작·간격 0 은 그대로 이름만 — 예전 양식과 같게)
@@ -349,11 +349,11 @@ public class ExcelExporter
         var asOf = report.Past && report.AsOf != null ? $" · 지연은 {report.AsOf.Value:yyyy-MM-dd} 기준, 진행률·현재 단계는 작성일 기준" : "";
         Title(ws, $"{report.Title} ({report.From:yyyy-MM-dd} ~ {report.To:MM-dd})" + (report.Scope == null ? "" : $" · {report.Scope}"),
             $"진행 과제 {report.Active} · 지연 {report.Delayed} · 이번 주 완료 {report.DoneCount}건 · 일정 변경 {report.ChangeCount}건(대상 {report.ChangeTargets}건)" +
-            $" · 상태·기준선 {report.StateCount}건 · 과제 완료 {report.Completed}건 · 작성일 {report.Today:yyyy-MM-dd}(한국 시간){asOf}");
+            $" · 상태·계획 일정 {report.StateCount}건 · 과제 완료 {report.Completed}건 · 작성일 {report.Today:yyyy-MM-dd}(한국 시간){asOf}");
 
         const int head = 4;
         Header(ws, head, ("과제", 30), ("유형", 12), ("법인", 9), ("담당", 9), ("상태", 12), ("진행률", 8), ("현재 단계", 16),
-            ($"{report.PeriodWord} 실적", 36), ("일정 변경 · 사유", 44), ("상태 · 기준선", 30), ("진행 내용", 38), ("밀린 항목", 32), ($"{report.NextWord} 계획", 34));
+            ($"{report.PeriodWord} 실적", 36), ("일정 변경 · 사유", 44), ("상태 · 계획 일정", 30), ("진행 내용", 38), ("밀린 항목", 32), ($"{report.NextWord} 계획", 34));
 
         var r = head + 1;
         foreach (var p in report.Cards())
@@ -521,7 +521,7 @@ public class ExcelExporter
         Pair(ws, row, 5, $"{report.PeriodWord} 완료", report.DoneCount.ToString());
         row++;
         Pair(ws, row, 1, "일정 변경", $"{report.ChangeCount} (대상 {report.ChangeTargets})");
-        Pair(ws, row, 3, "상태·기준선", report.StateCount.ToString());
+        Pair(ws, row, 3, "상태·계획 일정", report.StateCount.ToString());
         Pair(ws, row, 5, "과제 완료", report.Completed.ToString());
         if (report.ActiveDelta != null)
         {
@@ -693,7 +693,7 @@ public class ExcelExporter
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
     }
 
-    // 기준선 대비 일수: 밀리면 빨강(+n), 당겨지면 초록(-n). 글자가 아니라 숫자로 넣고 표시 형식으로 부호를 붙인다 —
+    // 계획 일정 대비 일수: 밀리면 빨강(+n), 당겨지면 초록(-n). 글자가 아니라 숫자로 넣고 표시 형식으로 부호를 붙인다 —
     // 글자('+3')면 정렬·필터가 사전순이 되고 합계를 낼 수 없다
     private static void Slip(IXLCell cell, int? days)
     {

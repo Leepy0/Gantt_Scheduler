@@ -144,7 +144,7 @@ public partial class HttpTests
         var client = await RegisteredClientAsync();
         var weekly = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/Weekly"));
         Assert.Contains("data-kpi=\"changes\"", weekly);
-        Assert.Contains("상태·기준선", weekly);
+        Assert.Contains("상태·계획 일정", weekly);
         Assert.Contains("과제 완료", weekly);
         // 지난 주 보고는 기준일을 밝힌다
         var last = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/Weekly?day=2026-01-05"));
@@ -154,7 +154,7 @@ public partial class HttpTests
         var lead = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/LeadTime?zero=exclude"));
         Assert.Contains("평균(근무일)", lead);
         Assert.Contains("처음 목표 대비", lead);
-        Assert.Contains("기준선 대비", lead);
+        Assert.Contains("계획 일정 대비", lead);
         Assert.Contains("0일 표본", lead);
     }
 }

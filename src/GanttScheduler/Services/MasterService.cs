@@ -37,7 +37,7 @@ public record MasterSave(
 public record MasterRef(string Kind, int Level, int Id, int Dir, bool? Active = null);
 
 // 기준 정보(계층·유형·단계 템플릿·체크리스트·기기·용기·협력사·조직·사용자·공휴일) 관리.
-// 유형 트리는 1 유형 → 2 단계 템플릿 → 3 체크 항목이고, 단계 템플릿 아래의 작업 템플릿은 4 로 둔다(관리 화면은 단계 아래 따로 그린다)
+// 유형 트리는 1 유형 → 2 단계 템플릿 → 3 체크 항목이고, 단계 템플릿 아래의 기본 작업은 4 로 둔다(관리 화면은 단계 아래 따로 그린다)
 public partial class MasterService
 {
     public const int LocationDepth = 4;
@@ -280,6 +280,15 @@ public partial class MasterService
                 {
                     e = await _db.Locations.FirstOrDefaultAsync(l => l.Id == input.Id.Value) ?? throw NotFound();
                 }
+                // 제품군(2단계)은 법인 공통 — 같은 법인 안에 같은 이름이 있으면 거절하고(모든 법인이 같은 목록이라 어디서 봐도 같다),
+                // 바꾼 이름은 모든 법인의 같은 제품군에 함께 적는다
+                if (e.Level == 2)
+                {
+                    var siblings2 = await _db.Locations.Where(l => l.Level == 2 && l.ParentId == e.ParentId && l.Id != e.Id).ToListAsync();
+                    if (siblings2.Any(o => Same(o.Name, name))) throw new RuleException($"제품군 '{name}' 이(가) 이미 있음(모든 법인 공통)", "name");
+                    if (e.Id != 0 && !Same(e.Name, name))
+                        foreach (var o in await SameGroupsAsync(e.Name)) if (o.Id != e.Id) o.Name = name;
+                }
                 Diff("이름", e.Name, name);
                 e.Name = name;
                 if (e.Level == 1)
@@ -302,6 +311,13 @@ public partial class MasterService
                     }
                 }
                 LogSave("location", e, () => e.Id, LocationLevels[e.Level - 1], name);
+                // 새 법인·새 제품군: 모든 법인에 공통 제품군이 있게 맞춘다(새 제품군은 다른 법인에도 생긴다)
+                if (input.Id == null && e.Level <= 2)
+                {
+                    var locations = await _db.Locations.ToListAsync();     // 저장 전이라 새 항목(e)은 목록에 없다
+                    locations.Add(e);
+                    EnsureCommonGroups(_db, locations);
+                }
                 break;
             }
 
@@ -587,6 +603,8 @@ public partial class MasterService
                 var e = await _db.Locations.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var was = e.IsActive;
                 e.IsActive = Wanted();
+                // 제품군은 법인 공통 — 모든 법인의 같은 제품군을 함께 사용 중지·다시 사용
+                if (e.Level == 2) foreach (var o in await SameGroupsAsync(e.Name)) o.IsActive = e.IsActive;
                 LogToggle("location", e.Id, LocationLevels[e.Level - 1], e.Name, was, e.IsActive);
                 break;
             }
@@ -612,13 +630,13 @@ public partial class MasterService
                 foreach (var next in await _db.TemplateWorks.Where(x => x.PredecessorTemplateWorkId == e.Id).ToListAsync())
                     next.PredecessorTemplateWorkId = null;
                 _db.TemplateWorks.Remove(e);
-                LogToggle("templateWork", e.Id, "작업 템플릿", e.Title, null, null);
+                LogToggle("templateWork", e.Id, "기본 작업", e.Title, null, null);
                 break;
             }
             case "category":
             {
                 var e = await _db.StageTemplates.Include(x => x.CheckItems).Include(x => x.Works).FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
-                // 작업 템플릿끼리의 선행을 먼저 끊고 함께 지운다 (DB 의 자기 참조 FK 는 cascade 가 없다)
+                // 기본 작업끼리의 선행을 먼저 끊고 함께 지운다 (DB 의 자기 참조 FK 는 cascade 가 없다)
                 foreach (var w in e.Works) w.PredecessorTemplateWorkId = null;
                 _db.TemplateWorks.RemoveRange(e.Works);
                 _db.StageTemplates.Remove(e);
@@ -826,7 +844,17 @@ public partial class MasterService
             {
                 var e = await _db.Locations.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.Locations.Where(x => x.ParentId == e.ParentId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("location", e.Id, LocationLevels[e.Level - 1], e.Name, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v))
+                {
+                    LogMove("location", e.Id, LocationLevels[e.Level - 1], e.Name, r.Dir);
+                    // 제품군은 법인 공통 — 다른 법인의 같은 이름 제품군도 같은 순서 값으로(이름이 없는 법인 고유 항목은 그대로 뒤에)
+                    if (e.Level == 2)
+                    {
+                        var order = siblings.ToDictionary(x => Key(x.Name), x => x.SortOrder);
+                        foreach (var o in await _db.Locations.Where(x => x.Level == 2 && x.ParentId != e.ParentId).ToListAsync())
+                            if (order.TryGetValue(Key(o.Name), out var v)) o.SortOrder = v;
+                    }
+                }
                 break;
             }
             case "category" when r.Level == 1:
@@ -847,7 +875,7 @@ public partial class MasterService
             {
                 var e = await _db.TemplateWorks.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.TemplateWorks.Where(x => x.StageTemplateId == e.StageTemplateId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("templateWork", e.Id, "작업 템플릿", e.Title, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("templateWork", e.Id, "기본 작업", e.Title, r.Dir);
                 break;
             }
             case "category":
@@ -916,7 +944,7 @@ public partial class MasterService
         return true;
     }
 
-    // 단계 템플릿 아래 작업 템플릿 추가·수정. 선행은 같은 단계 템플릿의 다른 작업만 — 순환은 막는다
+    // 단계 템플릿 아래 기본 작업 추가·수정. 선행은 같은 단계 템플릿의 다른 작업만 — 순환은 막는다
     private async Task SaveTemplateWorkAsync(MasterSave input, string title)
     {
         var offset = input.OffsetWorkDays ?? 0;
@@ -938,12 +966,12 @@ public partial class MasterService
             var family = await _db.TemplateWorks.AsNoTracking().Where(t => t.StageTemplateId == e.StageTemplateId)
                 .Select(t => new { t.Id, t.PredecessorTemplateWorkId }).ToListAsync();
             if (pred == e.Id || family.All(t => t.Id != pred))
-                throw new RuleException("선행 작업은 같은 단계의 다른 작업 템플릿에서 선택", "predecessorId");
+                throw new RuleException("선행 작업은 같은 단계의 다른 기본 작업에서 선택", "predecessorId");
             // 고른 선행에서 거슬러 올라가 이 작업이 나오면 순환이다
             var edges = family.Where(t => t.Id != e.Id && t.PredecessorTemplateWorkId != null)
                 .Select(t => (From: t.PredecessorTemplateWorkId!.Value, To: t.Id)).ToList();
             if (e.Id != 0 && Rules.Reaches(edges, e.Id, pred))
-                throw new RuleException("선행으로 두면 작업 템플릿의 순서가 순환함", "predecessorId");
+                throw new RuleException("선행으로 두면 기본 작업의 순서가 순환함", "predecessorId");
         }
         Diff("이름", e.Title, title);
         Diff("시작(근무일)", e.Id == 0 ? null : e.OffsetWorkDays, offset);
@@ -958,7 +986,7 @@ public partial class MasterService
         e.OffsetWorkDays = offset;
         e.DurationWorkDays = duration;
         e.PredecessorTemplateWorkId = input.PredecessorId;
-        LogSave("templateWork", e, () => e.Id, "작업 템플릿", title);
+        LogSave("templateWork", e, () => e.Id, "기본 작업", title);
     }
 
     // 단계 템플릿 기본 기간 옆의 참고값 — 완료된 과제의 같은 유형·같은 이름 단계 리드타임(근무일). 완료 과제만 읽는다

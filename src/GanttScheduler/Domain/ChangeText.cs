@@ -7,7 +7,7 @@ namespace GanttScheduler.Domain;
 // 활동 문구를 새로 만들지 않고 이미 남긴 기록을 읽기만 한다 — 기록 형식(ProjectService)이 바뀌면 여기와 ChangeTextTests 를 같이 본다
 public static class ChangeText
 {
-    // 일정·진행·구성 변경만 싣는다. 댓글·체크·첨부·연결·기준선·과제 정보 수정은 주간 업무의 '변경 사항'으로 보기 어렵다
+    // 일정·진행·구성 변경만 싣는다. 댓글·체크·첨부·연결·계획 일정·과제 정보 수정은 주간 업무의 '변경 사항'으로 보기 어렵다
     public static string? Of(ActivityType type, string text, string? oldValue, string? newValue)
     {
         var (name, rest) = Split(text);

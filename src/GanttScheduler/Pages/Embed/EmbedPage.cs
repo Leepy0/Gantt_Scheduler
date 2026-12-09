@@ -25,6 +25,11 @@ public abstract class EmbedPage : PageModel
     [BindProperty(SupportsGet = true, Name = "id")] public int? IdParam { get; set; }
     public int? ProjectId => ProjectParam ?? IdParam;
 
+    // 간트 칸 단위의 처음 값: 주소의 ?unit=day|week, 없으면 화면별 기본. 보는 사람이 고른 단위는 embed.js 가 브라우저에 기억해 이보다 앞선다
+    [BindProperty(SupportsGet = true, Name = "unit")] public string? UnitParam { get; set; }
+    protected virtual string FallbackUnit => "day";
+    public string DefaultUnit => UnitParam is "day" or "week" ? UnitParam : FallbackUnit;
+
     // 상황판과 같은 데이터 버전 확인(embed.js 가 1분마다 묻는다). 빌드가 바뀌면 화면 전체를 다시 읽는다
     public IActionResult OnGetStamp() => new JsonResult(new { ok = true, stamp = Embed.Stamp(), build = BuildId });
 }

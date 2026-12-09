@@ -62,7 +62,7 @@
 
     function deleteMessage(n) {
         var name = '"' + n.name + '"';
-        if (kind === 'category') return name + ' 유형을 삭제함. 딸린 기본 단계·작업 템플릿·템플릿 묶음도 함께 삭제됨. 되돌릴 수 없음';
+        if (kind === 'category') return name + ' 유형을 삭제함. 딸린 기본 단계·기본 작업·템플릿 묶음도 함께 삭제됨. 되돌릴 수 없음';
         if (conf().byName && n.uses) return name + ' 항목을 삭제함. 기존 과제 ' + n.uses + '건에 적힌 이름은 그대로 남음. 되돌릴 수 없음';
         return name + ' 항목을 삭제함. 되돌릴 수 없음';
     }
@@ -273,7 +273,10 @@
             var hasNext = level < c.levels.length;
             var canAdd = isAdmin && (level === 1 || parentId != null);
 
-            html += '<div class="column"><div class="column-head"><span>' + c.levels[level - 1] + '</span><span class="count">' + list.length + '</span></div><div class="column-list">';
+            html += '<div class="column"><div class="column-head"><span>' + c.levels[level - 1] + '</span><span class="count">' + list.length + '</span>' +
+                // 제품군은 모든 법인 공통(서버가 같은 이름을 모든 법인에 맞춘다) — 추가·이름·순서·사용 중지·삭제가 모든 법인에 함께 적용
+                (kind === 'location' && level === 2 ? '<span class="hint" data-common-groups title="추가·이름·순서·사용 중지·삭제가 모든 법인에 함께 적용">모든 법인 공통</span>' : '') +
+                '</div><div class="column-list">';
             if (!list.length) {
                 html += '<p class="column-empty">' + (level > 1 && parentId == null ? '상위 항목을 먼저 선택' : '등록된 항목이 없음') + '</p>';
             }
@@ -303,15 +306,17 @@
             }
             html += '</div>';
             parentId = selected[level];
+            // 유형·단계: 기본 단계 열 바로 옆에 그 단계의 기본 작업 열(체크 항목과 나란히 — 둘 다 단계에 딸린 목록)
+            if (kind === 'category' && level === 2) html += templateWorksHtml(selected[2]);
         }
         html += '</div>';
-        if (kind === 'category') html += templateWorksHtml() + '<section class="column tw-panel" data-template-sets></section>';
+        if (kind === 'category') html += '<section class="column tw-panel" data-template-sets></section>';
         body.innerHTML = html;
         // 템플릿 묶음: 고른 유형의 묶음 목록(따로 받는다 — admin-templates.js)
         if (kind === 'category' && selected[1]) AdminTemplates.render(body.querySelector('[data-template-sets]'), find(1, selected[1]), isAdmin, url);
     }
 
-    // ── 유형 > 단계 아래의 작업 템플릿 (서버 노드 level 4) ──
+    // ── 유형 > 단계 아래의 기본 작업 (서버 노드 level 4) ──
     // 체크 항목 열과 따로 그린다: 체크 항목의 하위가 아니라 단계의 또 다른 목록이기 때문이다
     function templateWorksOf(stageId) {
         return nodes.filter(function (n) { return n.level === 4 && n.parentId === stageId; });
@@ -323,15 +328,12 @@
             .filter(Boolean).join(' · ');
     }
 
-    function templateWorksHtml() {
-        var stage = selected[2] ? find(2, selected[2]) : null;
-        if (!stage) return '';
-        var list = templateWorksOf(stage.id);
-        var html = '<section class="column tw-panel" data-template-works><div class="column-head"><span>작업 템플릿 · ' + esc(stage.name) +
-            '</span><span class="count">' + list.length + '</span></div>' +
-            '<p class="hint">과제를 등록할 때 이 단계에 함께 만드는 작업. 시작은 단계 시작일(첫 단계는 착수일, 이후는 앞 단계 목표일 다음 근무일)부터 센 근무일. 담당은 과제 담당이 됨</p>' +
-            '<div class="column-list">';
-        if (!list.length) html += '<p class="column-empty">등록된 작업 템플릿이 없음</p>';
+    function templateWorksHtml(stageId) {
+        var stage = stageId ? find(2, stageId) : null;
+        var list = stage ? templateWorksOf(stage.id) : [];
+        var html = '<div class="column" data-template-works><div class="column-head"><span>기본 작업</span><span class="count">' + list.length + '</span></div><div class="column-list">';
+        if (!stage) html += '<p class="column-empty">기본 단계를 먼저 선택</p>';
+        else if (!list.length) html += '<p class="column-empty">등록된 기본 작업이 없음</p>';
         list.forEach(function (n, i) {
             html += '<div class="node">' +
                 '<button type="button" class="node-main" data-tw-edit="' + n.id + '"><span class="node-name">' + esc(n.name) + '</span>' +
@@ -345,8 +347,13 @@
             html += '</div>';
         });
         html += '</div>';
-        if (isAdmin) html += '<div class="tw-foot"><button type="button" class="btn" data-tw-add="' + stage.id + '">' + icon('plus') + '작업 템플릿 추가</button></div>';
-        return html + '</section>';
+        // 이름만 적어 바로 추가: 앞 작업이 끝난 다음 근무일에 시작, 기간은 단계 기본 기간(없으면 5근무일). 자세한 값은 눌러서 고친다
+        if (isAdmin && stage) {
+            html += '<form class="add-row" data-tw-quick="' + stage.id + '">' +
+                '<input name="name" maxlength="' + maxLen(4) + '" required placeholder="기본 작업 이름" aria-label="기본 작업 이름" />' +
+                '<button type="submit" class="btn">' + icon('plus') + '<span class="hide-sm">추가</span></button></form>';
+        }
+        return html + '</div>';
     }
 
     function openTemplateWork(stageId, id) {
@@ -365,13 +372,13 @@
                 '</select>') +
             '<span class="hint">선행을 고르면 과제에서 \'끝나면 시작\' 연결이 됨. 선행이 끝나기 전에 시작하도록 적혀 있으면 등록할 때 선행 뒤로 밀어 만듦</span>';
         App.sheet({
-            title: (n ? '작업 템플릿 · ' + n.name : '작업 템플릿 추가') + (stage ? ' (' + stage.name + ')' : ''),
+            title: (n ? '기본 작업 · ' + n.name : '기본 작업 추가') + (stage ? ' (' + stage.name + ')' : ''),
             html: html,
             primary: isAdmin ? (n ? '저장' : '추가') : null,
             danger: !isAdmin || !n ? null : {
                 label: '삭제',
                 onClick: async function (sheet) {
-                    var ok = await App.confirm({ title: '삭제', message: '"' + n.name + '" 작업 템플릿을 삭제함. 이미 등록한 과제의 작업은 그대로 남음', verb: '삭제' });
+                    var ok = await App.confirm({ title: '삭제', message: '"' + n.name + '" 기본 작업을 삭제함. 이미 등록한 과제의 작업은 그대로 남음', verb: '삭제' });
                     if (!ok) return;
                     try {
                         await change('Toggle', { kind: kind, level: 4, id: n.id, dir: 0, active: null });
@@ -394,7 +401,7 @@
                     offsetWorkDays: +f.offsetWorkDays.value, durationWorkDays: +f.durationWorkDays.value,
                     predecessorId: f.predecessorId.value ? +f.predecessorId.value : null
                 });
-                App.toast(n ? '저장 완료' : '작업 템플릿 추가 완료');
+                App.toast(n ? '저장 완료' : '기본 작업 추가 완료');
             }
         });
     }
@@ -705,6 +712,23 @@
 
     body.addEventListener('submit', async function (e) {
         if (conf().custom) return;
+        var quick = e.target.closest('[data-tw-quick]');
+        if (quick) {
+            e.preventDefault();
+            var stageId = +quick.dataset.twQuick;
+            var stage = find(2, stageId);
+            var last = templateWorksOf(stageId).slice(-1)[0];
+            try {
+                await change('Save', {
+                    kind: kind, level: 4, id: null, parentId: stageId, name: quick.elements.name.value,
+                    offsetWorkDays: last ? (last.offsetWorkDays || 0) + (last.durationWorkDays || 1) : 0,
+                    durationWorkDays: stage && stage.defaultWorkDays ? Math.min(stage.defaultWorkDays, 999) : 5,
+                    predecessorId: last ? last.id : null
+                });
+                App.toast('기본 작업 추가 완료');
+            } catch (err) { App.toast(err.message, 'error'); }
+            return;
+        }
         var form = e.target.closest('[data-add]');
         if (!form) return;
         e.preventDefault();

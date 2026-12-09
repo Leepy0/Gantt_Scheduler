@@ -15,7 +15,7 @@
     @if (s.Delayed > 0) { <span class="chip alarm"><svg class="ic"><use href="#i-alert" /></svg>지연 과제 @s.Delayed</span> }
     <span class="chip accent">담당 @g.Owner</span>
     <span class="spacer"></span>
-    <a class="btn" href="#group-members"><svg class="ic"><use href="#i-plus" /></svg>과제 넣기·빼기</a>
+    <button type="button" class="btn primary" id="members-open" data-dialog="members-dlg"><svg class="ic"><use href="#i-plus" /></svg>과제 넣기·빼기</button>
     @* 주간 업무 사이트 등에 넣을 프로젝트 간트 임베드 주소(embed-share.js — 과제 상세와 같은 복사 창) *@
     <button type="button" class="btn" id="embed-btn" data-embed-group="@g.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
     <a class="btn" href="#group-edit" id="group-edit-open"><svg class="ic"><use href="#i-edit" /></svg>정보 수정</a>
@@ -53,7 +53,7 @@
     </header>
     @if (g.Members.Count == 0)
     {
-        <p class="empty" id="gantt-empty">아직 묶인 과제가 없음. 아래 '과제 넣기'에서 과제 선택</p>
+        <p class="empty" id="gantt-empty">묶인 과제 없음. '과제 넣기·빼기'로 과제 선택</p>
     }
     else
     {
@@ -109,20 +109,44 @@
             </table>
         </div>
     }
-    <form method="post" asp-page-handler="Add" asp-route-id="@g.Id" class="group-add" id="group-add">
-        <label class="field">
-            <span class="label">과제 넣기 <span class="opt">어느 프로젝트에도 없는 과제만 고를 수 있음</span></span>
-            <select name="ProjectId" required>
-                <option value="">과제 고르기</option>
-                @foreach (var c in Model.Candidates)
-                {
-                    <option value="@c.Id">@c.Title (@c.Corporation · @c.State)</option>
-                }
-            </select>
-        </label>
-        <button type="submit" class="btn primary"><svg class="ic"><use href="#i-plus" /></svg>넣기</button>
-    </form>
 </section>
+
+@* 과제 넣기·빼기: 묶인 과제는 체크를 풀면 빠지고, 넣을 과제는 체크하면 들어간다. 한 번에 보내 한 번에 저장(ProjectService.SetGroupMembersAsync) *@
+<dialog class="sheet wide page-dialog members-dlg" id="members-dlg" aria-labelledby="members-title">
+    <form method="post" asp-page-handler="Members" asp-route-id="@g.Id" class="sheet-form">
+        <div class="sheet-head"><h2 id="members-title">과제 넣기·빼기</h2>
+            <button type="button" class="btn icon ghost" data-close aria-label="닫기"><svg class="ic"><use href="#i-x" /></svg></button></div>
+        <div class="sheet-body">
+            <section class="sheet-section first">
+                <h3>묶인 과제 <span class="count">@g.Members.Count</span> <span class="hint">체크 해제 = 빼기 (과제는 그대로 남음)</span></h3>
+                @if (g.Members.Count == 0) { <p class="hint">없음</p> }
+                <div class="pick-list member-pick">
+                    @foreach (var m in g.Members)
+                    {
+                        <label class="check"><input type="checkbox" name="Keep" value="@m.Id" checked data-member-keep />
+                            <span>@m.Title <span class="muted">@m.Corporation · @m.StateLabel</span></span></label>
+                    }
+                </div>
+            </section>
+            <section class="sheet-section">
+                <h3>넣을 과제 <span class="count">@Model.Candidates.Count</span> <span class="hint">어느 프로젝트에도 없는 과제만</span></h3>
+                <input type="search" id="member-search" placeholder="과제명·법인 검색" autocomplete="off" aria-label="넣을 과제 검색" />
+                @if (Model.Candidates.Count == 0) { <p class="hint">넣을 수 있는 과제 없음</p> }
+                <div class="pick-list member-pick" id="member-candidates">
+                    @foreach (var c in Model.Candidates)
+                    {
+                        <label class="check" data-search="@(c.Title + " " + c.Corporation)"><input type="checkbox" name="Add" value="@c.Id" />
+                            <span>@c.Title <span class="muted">@c.Corporation · @c.State</span></span></label>
+                    }
+                </div>
+                <p class="hint" id="member-none" hidden>찾은 과제 없음</p>
+            </section>
+        </div>
+        <div class="sheet-foot"><span class="hint" id="member-summary"></span><span class="spacer"></span>
+            <button type="button" class="btn" data-close>취소</button>
+            <button type="submit" class="btn primary" id="members-save">저장</button></div>
+    </form>
+</dialog>
 
 <details class="card group-edit" id="group-edit" open="@Model.EditOpen">
     <summary><h2>프로젝트 정보 수정</h2></summary>

@@ -32,7 +32,7 @@ public class DetailModel : PageModel
     public record MoveInput(int Id, int Dir, int? Version = null, int? OtherId = null, int? OtherVersion = null);
     public record StateInput(int ProjectId, string? State, string? Reason, int? Version);
     public record ToggleInput(int Id, bool Done, int? Version = null);
-    // 기준선 확정·다시 확정 (다시 확정은 사유 필수, 담당자·관리자만)
+    // 계획 일정 확정·다시 확정 (다시 확정은 사유 필수, 담당자·관리자만)
     public record BaselineInput(int Id, string? Reason = null, int? Version = null);
     public record DeleteInput(int Id, string? Reason = null, int? Version = null);
     public record PreviewInput(int ProjectId, List<StagePlanRow>? Rows);
@@ -99,7 +99,7 @@ public class DetailModel : PageModel
         return stamp == null ? Missing() : new JsonResult(new { ok = true, updatedAt = stamp });
     }
 
-    // 화면이 고른 기준선 비교 차수(?compare=n). 상세 화면은 모든 요청 주소에 붙여 보내므로, 저장 뒤 돌려주는 과제도 같은 기준으로 센다
+    // 화면이 고른 계획 일정 비교 차수(?compare=n). 상세 화면은 모든 요청 주소에 붙여 보내므로, 저장 뒤 돌려주는 과제도 같은 기준으로 센다
     private int? Compare => int.TryParse(Request.Query["compare"], out var n) ? n : null;
 
     // 화면이 JSON 으로 묻는 과제가 없을 때 (삭제됨) — 본문 없는 404 대신 이유를 알린다

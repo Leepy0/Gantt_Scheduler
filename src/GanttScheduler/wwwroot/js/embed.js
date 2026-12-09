@@ -31,6 +31,72 @@
         if (c) c.open = openNow;
     }
 
+    // 간트 칸 단위(일·주): 보는 사람이 고른 값을 화면 종류별로 기억한다(없으면 주소 ?unit= 또는 화면 기본 — data-default).
+    // 막대 위치는 서버가 준 날짜 칸 번호 그대로이고 하루 칸 너비만 CSS(eg-week)로 바뀐다
+    var UNIT_KEY = 'embed-unit-' + location.pathname.split('/').pop().toLowerCase();
+    function savedUnit() { try { return localStorage.getItem(UNIT_KEY); } catch (e) { return null; } }
+    var unitNow = savedUnit();
+    function applyUnit() {
+        var box = document.querySelector('[data-eg-unit]');
+        var g = document.querySelector('[data-embed-gantt]');
+        var unit = unitNow || (box && box.getAttribute('data-default')) || 'day';
+        if (g) g.classList.toggle('eg-week', unit === 'week');
+        if (box) box.querySelectorAll('[data-unit]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-unit') === unit)); });
+    }
+
+    // 프로젝트 임베드의 과제별 접기: 접은 과제(번호)를 프로젝트마다 기억한다. 30초마다 바뀌는 화면에도 다시 건다
+    function foldKey() { var g = document.querySelector('[data-fold-key]'); return g ? 'embed-fold-' + g.getAttribute('data-fold-key') : null; }
+    function savedFold() {
+        var k = foldKey();
+        try { return k ? (localStorage.getItem(k) || '').split(',').filter(Boolean) : []; } catch (e) { return []; }
+    }
+    var folded = savedFold();
+    function saveFold() { var k = foldKey(); try { if (k) localStorage.setItem(k, folded.join(',')); } catch (e) { /* 기억 못 해도 접기는 된다 */ } }
+    function applyFold() {
+        var g = document.querySelector('[data-fold-key]');
+        if (!g) return;
+        var all = [];
+        g.querySelectorAll('[data-eg-fold]').forEach(function (b) {
+            var id = b.getAttribute('data-eg-fold');
+            all.push(id);
+            var closed = folded.indexOf(id) >= 0;
+            b.setAttribute('aria-expanded', String(!closed));
+            b.closest('.eg-name').classList.toggle('folded', closed);
+        });
+        g.querySelectorAll('[data-eg-of]').forEach(function (el) { el.hidden = folded.indexOf(el.getAttribute('data-eg-of')) >= 0; });
+        var allBtn = document.querySelector('[data-eg-fold-all]');
+        if (allBtn) allBtn.textContent = all.length && all.every(function (id) { return folded.indexOf(id) >= 0; }) ? '모두 펼치기' : '모두 접기';
+    }
+
+    document.addEventListener('click', function (e) {
+        var u = e.target.closest('[data-unit]');
+        if (u) {
+            unitNow = u.getAttribute('data-unit');
+            try { localStorage.setItem(UNIT_KEY, unitNow); } catch (err) { /* 기억 못 해도 바뀐다 */ }
+            applyUnit();
+            scrollToToday();
+            return;
+        }
+        var f = e.target.closest('[data-eg-fold]');
+        if (f) {
+            var id = f.getAttribute('data-eg-fold');
+            var at = folded.indexOf(id);
+            if (at >= 0) folded.splice(at, 1); else folded.push(id);
+            saveFold();
+            applyFold();
+            postHeight();
+            return;
+        }
+        if (e.target.closest('[data-eg-fold-all]')) {
+            var ids = Array.prototype.map.call(document.querySelectorAll('[data-eg-fold]'), function (b) { return b.getAttribute('data-eg-fold'); });
+            var allClosed = ids.every(function (x) { return folded.indexOf(x) >= 0; });
+            folded = allClosed ? [] : ids;
+            saveFold();
+            applyFold();
+            postHeight();
+        }
+    });
+
     function replace(html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var next = doc.getElementById('embed');
@@ -41,6 +107,8 @@
         var left = box ? box.scrollLeft : null;
         cur.replaceWith(next);
         applyOpen();
+        applyUnit();
+        applyFold();
         var nbox = next.querySelector('[data-eg-scroll]');
         if (nbox && left != null) nbox.scrollLeft = left; else scrollToToday();
         postHeight();
@@ -79,6 +147,8 @@
     }
 
     applyOpen();
+    applyUnit();
+    applyFold();
     scrollToToday();
     postHeight();
     // toggle 은 버블링되지 않아 붙잡기 단계에서 받는다(30초마다 바뀌는 #embed 에도 그대로 듣는다)
