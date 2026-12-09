@@ -666,6 +666,53 @@
         if (e.target.closest && e.target.closest('[data-print]')) window.print();
     });
 
+    // ── 날짜 칸 복사·붙여넣기 ─────────────────────────────────────────
+    // 브라우저의 날짜 칸(input[type=date])은 글자 복사·붙여넣기를 받지 않는다 — 모든 화면에서 같은 동작이 되게 여기서 한 번 처리한다.
+    // 복사는 'yyyy-MM-dd', 붙여넣기는 Excel·메일에서 흔한 모양을 읽는다: 2026-12-09, 2026.12.9, 2026/12/09, 20261209, 2026년 12월 9일,
+    // 26.12.09, 12/09·12-09(올해). 읽지 못하면 칸을 그대로 두고 알린다. 값을 넣은 뒤 input·change 를 보내 화면 계산이 따라오게 한다
+    App.parseDate = function (text) {
+        var t = String(text || '').trim().replace(/\s*\([^)]*\)\s*$/, '');
+        var m, y, mo, d;
+        if ((m = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{2})[-./](\d{1,2})[-./](\d{1,2})$/.exec(t))) { y = 2000 + +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?$/.exec(t))) { y = +String(App.today || new Date().toISOString()).slice(0, 4); mo = +m[1]; d = +m[2]; }
+        else return null;
+        var dt = new Date(Date.UTC(y, mo - 1, d));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+        return dt.toISOString().slice(0, 10);
+    };
+    function dateInput(el) { return el && el.matches && el.matches('input[type=date]') ? el : null; }
+    document.addEventListener('copy', function (e) {
+        var el = dateInput(e.target);
+        if (!el || !el.value || !e.clipboardData) return;
+        e.clipboardData.setData('text/plain', el.value);
+        e.preventDefault();
+    }, true);
+    document.addEventListener('cut', function (e) {
+        var el = dateInput(e.target);
+        if (!el || !el.value || !e.clipboardData || el.readOnly || el.disabled) return;
+        e.clipboardData.setData('text/plain', el.value);
+        e.preventDefault();
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
+    document.addEventListener('paste', function (e) {
+        var el = dateInput(e.target);
+        if (!el || el.readOnly || el.disabled || !e.clipboardData) return;
+        var text = e.clipboardData.getData('text/plain');
+        // 표에서 여러 칸을 복사했으면 첫 칸만 본다
+        var first = String(text || '').split(/[\t\r\n]/)[0];
+        var v = App.parseDate(first);
+        e.preventDefault();
+        if (!v) { if (first.trim()) App.toast('날짜로 읽을 수 없음: ' + first.trim().slice(0, 20), 'error'); return; }
+        if (el.value === v) return;
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
+
     // ── 화면에 그려 둔 대화상자(서버 폼) ─────────────────────────────
     // [data-dialog="id"] 단추가 <dialog id> 를 연다. 폼은 서버가 그리고 그대로 보낸다(새로 고침 없이 오류를 보이려고 JS 로 다시 만들지 않는다).
     // data-open-now 가 붙은 대화상자(서버가 오류와 함께 다시 그린 화면)는 바로 연다. 안의 [data-close] 는 닫기, 바깥을 누르면 닫힌다

@@ -1084,7 +1084,7 @@ public partial class ProjectService
 
         if (input.Id == null)
         {
-            ValidateWorkDates(p, null, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd);
+            ValidateWorkDates(p, null, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd, stage);
             var wanted = ValidatePredecessors(p, null, all, WantedLinks(p, null, input.Links, input.Predecessors), input.PlanStart.Value, input.PlanEnd.Value, Rules.IsMovable(actualStart, stage), planChanged: true, cal);
             w = new WorkItem
             {
@@ -1111,7 +1111,7 @@ public partial class ProjectService
             if (planChanged && reason == null && Rules.NeedsChangeReason(p))
                 throw new RuleException("목표 일정을 바꿀 때는 변경 사유 입력", "reason");
             // 검사를 모두 통과한 뒤에만 값을 바꾼다
-            ValidateWorkDates(p, w, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd);
+            ValidateWorkDates(p, w, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd, stage);
             // 실적 시작을 지우거나 열린 단계로 옮겨 이번 저장으로 밀기 대상이 되는 작업은 일정을 새로 잡는 것과 같으므로 선행을 검사한다
             var movable = Rules.IsMovable(actualStart, stage);
             var becameMovable = movable && !Rules.IsMovable(w, p.Stages.First(s => s.Id == w.StageId));
@@ -1174,8 +1174,10 @@ public partial class ProjectService
     }
 
     // 작업 날짜 범위 검사. 기존 작업은 바뀐 날짜만 본다 — 범위가 생기기 전에 들어간 값이 남아 있어도 다른 수정은 막지 않는다
-    private static void ValidateWorkDates(Project p, WorkItem? w, DateOnly planStart, DateOnly planEnd, DateOnly? actualStart, DateOnly? actualEnd)
+    private static void ValidateWorkDates(Project p, WorkItem? w, DateOnly planStart, DateOnly planEnd, DateOnly? actualStart, DateOnly? actualEnd, Stage stage)
     {
+        // 단계 시작일보다 이른 시작은 새로 정하거나 바꿀 때·다른 단계로 옮길 때만 거절(옛 값이 남아 있어도 다른 수정은 막지 않는다)
+        if (w == null || w.PlanStart != planStart || w.StageId != stage.Id) Rules.ValidateWorkStart(p, stage, planStart);
         if (w == null || w.PlanStart != planStart) Rules.ValidateDate(planStart, p.StartDate, "목표 시작일", "planStart");
         if (w == null || w.PlanEnd != planEnd) Rules.ValidateDate(planEnd, p.StartDate, "목표 종료일", "planEnd");
         if (w == null || w.ActualStart != actualStart) Rules.ValidateDate(actualStart, p.StartDate, "실적 시작일", "actualStart");

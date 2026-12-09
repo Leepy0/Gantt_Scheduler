@@ -54,7 +54,9 @@ public record EmbedStageCol(int Id, string Name, DateOnly? Target, DateOnly? Com
 
 public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 칸 번호(0부터)와 칸 수
 
-public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip);
+// StageId: 단계 줄은 그 단계, 작업 줄은 속한 단계(간략히·접기 기준). Role: 단계의 자리(이전·진행·다음, 그 밖은 null — 간략히에서 숨김).
+// HasWorks: 작업이 있는 단계 줄 — 막대(Parts)는 단계 요약으로, 작업을 접었을 때만 보인다
+public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, int StageId = 0, string? Role = null, bool HasWorks = false);
 
 // Week: ISO 주차(월요일 시작 — 사내 주간 업무의 'W50' 과 같은 셈). 날짜 줄의 월요일 글자에 붙인다
 public record EmbedDay(DateOnly Date, bool Off, bool Monday, bool Today, int Week);
@@ -136,29 +138,26 @@ public class EmbedService
             .Select(a => new { a.Type, a.Text, a.OldValue, a.NewValue, a.StageId, a.WorkItemId, a.At, a.Reason, a.ReasonCode })
             .ToListAsync();
 
-        // 줄: 단계마다 머리 줄 하나, 그 아래 작업. 작업이 없는 단계는 머리 줄에 단계 막대를 그린다
-        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip)>();
+        // 줄: 단계마다 머리 줄 하나, 그 아래 작업. 작업이 없는 단계는 머리 줄에 단계 막대를 그린다.
+        // 작업이 있는 단계도 머리 줄에 요약 막대(단계 시작 ~ 목표)를 둔다 — 작업을 접었을 때 단계 일정이 보이게
+        var roles = AroundCurrent(v.Stages, s => s.Status).ToDictionary(x => x.Item.Id, x => x.Role);
+        var bars = new List<(string Name, bool IsStage, Rules.Tone Tone, List<Rules.BarPart> Parts, string Tip, int StageId, bool HasWorks)>();
         foreach (var s in v.Stages)
         {
             var tone = ToneOf(s);
-            if (s.Works.Count == 0)
-            {
-                var parts = new List<Rules.BarPart>();
-                if (s.TargetDate != null)
-                {
-                    var from = s.PlanFrom ?? s.TargetDate.Value;
-                    parts = Rules.Bar(from, s.TargetDate.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
-                }
-                bars.Add((s.Name, true, tone, parts, StageTip(s)));
-                continue;
-            }
-            bars.Add((s.Name, true, tone, new(), StageTip(s)));
+            var hasWorks = s.Works.Count > 0;
+            var parts = new List<Rules.BarPart>();
+            var from = s.PlanFrom ?? (hasWorks ? s.Works.Min(w => w.PlanStart) : s.TargetDate);
+            var to = s.TargetDate ?? (hasWorks ? s.Works.Max(w => w.PlanEnd) : null);
+            if (from != null && to != null)
+                parts = Rules.Bar(from.Value <= to.Value ? from.Value : to.Value, to.Value, s.CompletedDate, s.Status == "current" || s.ActualFrom != null, today);
+            bars.Add((s.Name, true, tone, parts, StageTip(s), s.Id, hasWorks));
             foreach (var w in s.Works)
             {
                 var doneOn = w.ActualEnd ?? w.ClosedOn;
-                var parts = Rules.Bar(w.PlanStart, w.PlanEnd, doneOn, w.ActualStart != null, today);
-                bars.Add((w.Title, false, parts.Any(x => x.Tone == Rules.Tone.Late) ? Rules.Tone.Late : parts[0].Tone,
-                    parts, WorkTip(w)));
+                var wparts = Rules.Bar(w.PlanStart, w.PlanEnd, doneOn, w.ActualStart != null, today);
+                bars.Add((w.Title, false, wparts.Any(x => x.Tone == Rules.Tone.Late) ? Rules.Tone.Late : wparts[0].Tone,
+                    wparts, WorkTip(w), s.Id, false));
             }
         }
 
@@ -172,7 +171,7 @@ public class EmbedService
 
         var rows = bars.Select(b => new EmbedRow(b.Name, b.IsStage, b.Tone,
             b.Parts.Select(x => new EmbedBarPart(x.From.DayNumber - start.DayNumber, x.To.DayNumber - x.From.DayNumber + 1, x.Tone)).ToList(),
-            b.Tip)).ToList();
+            b.Tip, b.StageId, b.IsStage && roles.TryGetValue(b.StageId, out var role) ? role : null, b.HasWorks)).ToList();
 
         var (changes, more) = await ChangesAsync(acts.Select(a => new ActRow(a.Type, a.Text, a.OldValue, a.NewValue, a.At, a.Reason, a.ReasonCode, null)).ToList());
 
@@ -272,12 +271,15 @@ public class EmbedService
 
     // 진행 단계 = 순서상 첫 미완료 단계(상세의 '진행 중' 판정과 같은 순서). 그 앞 한 단계(이전)와 뒤 한 단계(다음)까지.
     // 모두 완료면 마지막 단계만 '이전'으로
-    public static List<(GroupStage Stage, string Role)> AroundCurrent(List<GroupStage> stages)
+    public static List<(GroupStage Stage, string Role)> AroundCurrent(List<GroupStage> stages) =>
+        AroundCurrent(stages, s => s.Status).Select(x => (x.Item, x.Role)).ToList();
+
+    public static List<(T Item, string Role)> AroundCurrent<T>(List<T> stages, Func<T, string> status)
     {
         if (stages.Count == 0) return new();
-        var cur = stages.FindIndex(s => s.Status != "done");
+        var cur = stages.FindIndex(s => status(s) != "done");
         if (cur < 0) return new() { (stages[^1], "이전") };
-        var list = new List<(GroupStage, string)>();
+        var list = new List<(T, string)>();
         if (cur > 0) list.Add((stages[cur - 1], "이전"));
         list.Add((stages[cur], "진행"));
         if (cur + 1 < stages.Count) list.Add((stages[cur + 1], "다음"));

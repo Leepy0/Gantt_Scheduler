@@ -54,6 +54,7 @@ public record StageView
     public int Progress { get; init; }
     public int LateDays { get; init; }
     public DateOnly? PlanFrom { get; init; }
+    public DateOnly WorkMin { get; init; }          // 작업 목표 시작의 하한 = 단계 시작일(Rules.StageStart)
     public DateOnly? ActualFrom { get; init; }
     public DateOnly? ActualTo { get; init; }
     public DateOnly? Forecast { get; init; }
@@ -375,7 +376,7 @@ public static class Views
                 TargetDate = s.TargetDate, CompletedDate = s.CompletedDate,
                 BaselineDate = s.BaselineDate, SlipDays = Rules.SlipDays(s),
                 Status = Key(status), Progress = Rules.StageProgress(s), LateDays = lateDays,
-                PlanFrom = planFrom, ActualFrom = actualFrom, ActualTo = actualTo,
+                PlanFrom = planFrom, WorkMin = Rules.StageStart(p, s), ActualFrom = actualFrom, ActualTo = actualTo,
                 Forecast = Rules.Forecast(s, today, expected), ForecastOver = Rules.ForecastOverDays(s, today, expected),
                 InboundHint = s.Kind == StageKind.Inbound && s.CompletedDate == null ? inbound : null,
                 Checks = checks, CheckDone = checks.Count(c => c.Done), CheckTotal = checks.Count,

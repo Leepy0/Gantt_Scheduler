@@ -54,6 +54,12 @@ public partial class HttpTests
         Assert.Contains("<details class=\"eg-changes\" data-eg-changes>", html);
         Assert.Matches(@"eg-count num"">\d+건", html);
         Assert.Contains("eg-bar", html);
+        // 간략히·자세히(기본 간략히)와 단계별 작업 접기: 단계 줄마다 자리(이전·진행·다음 — 그 밖은 빈 값), 작업 줄은 속한 단계 번호
+        Assert.Contains("data-eg-mode data-default=\"brief\"", html);
+        Assert.Contains("data-eg-sfold-all", html);
+        Assert.Contains("data-eg-role=\"진행\"", html);
+        Assert.Matches(@"data-eg-sw=""\d+""", html);
+        Assert.Contains("data-eg-mode data-default=\"full\"", WebUtility.HtmlDecode(await client.GetStringAsync($"/Embed/Gantt?project={projectId}&view=full")));
         // 날짜 줄의 월요일 글자에 ISO 주차
         Assert.Matches(@"\d{2}/\d{2} \(W\d{2}\)", html);
         // 바뀐 막대에 테두리를 두르지 않는다(범례에도 없다)

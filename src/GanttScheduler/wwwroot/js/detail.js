@@ -1675,10 +1675,10 @@
     // 새 작업의 기본 목표 일정: 단계 일정 안(간트의 단계 목표 막대와 같은 구간 — 앞 단계 목표일 다음 날 ~ 단계 목표일).
     // 오늘이 그 구간 안이면 오늘부터. 목표일이 없는 단계는 오늘부터 1주
     function stageWindow(stage) {
-        var i = P.stages.indexOf(stage);
-        if (!stage.targetDate) return { from: today, to: D.add(today, 7) };
-        var from = stage.planFrom || stage.targetDate;
-        if (i > 0 && from < stage.targetDate) from = D.add(from, 1);
+        // 시작 하한(workMin)은 서버가 정한 단계 시작일(Rules.StageStart) — 작업은 이보다 먼저 시작할 수 없다
+        var from = stage.workMin || today;
+        if (!stage.targetDate) { if (today > from) from = today; return { from: from, to: D.add(from, 7) }; }
+        if (from > stage.targetDate) from = stage.targetDate;
         if (today > from && today <= stage.targetDate) from = today;
         return { from: from, to: stage.targetDate };
     }
@@ -1787,7 +1787,7 @@
 
         var planPane = planStatus +
             '<div class="field-row">' +
-            field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + planStart + '" />') +
+            field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + planStart + '"' + (isNew && stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
             field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + planEnd + '" />') +
             '</div><span class="hint" data-plan-hint></span>' +
             (isNew ? '' : '<div data-reason hidden>' +
@@ -1925,7 +1925,8 @@
                     onResult: function (r) { planHint.textContent = r && r.workDays != null ? '근무일 ' + r.workDays + '일' : ''; }
                 });
                 ['planStart', 'planEnd', 'actualStart', 'actualEnd', 'progress'].forEach(function (n) { f[n].addEventListener('input', function () { preview.update(); }); });
-                f.stageId.addEventListener('change', function () { preview.update(); });
+                // 단계를 바꾸면 시작 하한(단계 시작일)도 그 단계로
+                f.stageId.addEventListener('change', function () { var st = stageById(+f.stageId.value); if (isNew && st && st.workMin) f.planStart.min = st.workMin; preview.update(); });
                 var preList = form.querySelector('[data-pre-list]');
                 formRef = form;
                 filterPre();

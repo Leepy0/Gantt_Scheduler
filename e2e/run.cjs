@@ -476,6 +476,31 @@ function patchPanes(anyPage) {
         assert((await page.locator('#p-group').innerText()).includes('본사 물류 자동화'), '과제 상세에 프로젝트 링크가 없음');
     });
 
+    await step('과제 임베드 — 간략히(이전·진행·다음 단계)·자세히, 단계별 작업 접기(기본 모두 접힘)', async () => {
+        await openProject(page, '본사 A제품 3라인 AGV 도입');
+        const pid = new URL(page.url()).searchParams.get('id');
+        await page.goto(BASE + '/Embed/Gantt?project=' + pid);
+        await page.evaluate(() => { localStorage.removeItem('embed-mode-gantt'); localStorage.removeItem('embed-sopen-' + document.querySelector('[data-sfold-key]').dataset.sfoldKey); });
+        await page.reload();
+        const stagesShown = () => page.locator('.eg-names .eg-name.is-stage:visible').count();
+        const worksShown = () => page.locator('.eg-names [data-eg-sw]:visible').count();
+        const n = await stagesShown();
+        assert(n >= 1 && n <= 3, '간략히인데 단계 줄이 ' + n + '개');
+        const roles = await page.$$eval('.eg-names .eg-name.is-stage:not([hidden]) .eg-role', (els) => els.map((e) => e.textContent));
+        assert(roles.length === n && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '간략히 단계 표시가 이전·진행·다음이 아님: ' + roles.join(','));
+        assert((await worksShown()) === 0, '기본이 모두 접힘이 아님');
+        await shot(page, 'd02k-task-embed-brief');
+        await page.locator('.eg-names [data-eg-sfold]:visible').first().click();
+        assert((await worksShown()) > 0, '단계를 펼쳤는데 작업이 보이지 않음');
+        await page.click('[data-eg-mode] [data-mode=full]');
+        assert((await stagesShown()) === 8, '자세히인데 모든 단계가 보이지 않음');
+        await shot(page, 'd02l-task-embed-full');
+        assert((await page.locator('[data-eg-sfold-all]').innerText()).includes('모두 접기'), '펼친 단계가 있는데 모두 접기가 아님');
+        await page.click('[data-eg-sfold-all]');
+        assert((await worksShown()) === 0, '모두 접기 뒤 작업이 보임');
+        await page.click('[data-eg-mode] [data-mode=brief]');
+    });
+
     await step('대시보드 숫자·막대 — 누르면 같은 판정의 목록(7일 내 목표·올해 완료·유형), 조건 안내와 해제', async () => {
         await page.goto(BASE + '/');
         const due = +(await page.locator('[data-kpi=due] .kpi-value').innerText());
@@ -1331,6 +1356,8 @@ function patchPanes(anyPage) {
         await stages.nth(0).locator('[data-f=end]').fill(kstWorkday(30));
         await stages.nth(0).locator('[data-f=end]').dispatchEvent('change');
         const firstTarget = await stages.nth(0).locator('[data-f=end]').inputValue();
+        // 첫 단계가 늦어져 다음 단계와 겹치면 뒤 단계가 같이 밀린다 — 입고 목표일은 그 뒤의 값으로 본다
+        const inboundAfter = await stages.nth(5).locator('[data-f=end]').inputValue();
         // 범위 밖 날짜는 그 줄 아래에 이유를 적고 등록을 막는다
         const order = stages.nth(2).locator('[data-f=end]');
         const orderDate = await order.inputValue();
@@ -1362,7 +1389,7 @@ function patchPanes(anyPage) {
         assert((await page.locator('#summary').innerText()).includes('동남아 · A제품 · 1라인'), '위치가 저장되지 않음');
         assert((await page.locator('#stepper .step').nth(4).innerText()).includes('체크 0/3'), '체크리스트 템플릿이 복사되지 않음');
         assert((await page.locator('#stepper .step').nth(0).innerText()).includes('목표 ' + firstTarget.slice(5)), '고친 목표일로 등록되지 않음');
-        assert((await page.locator('#stepper .step').nth(5).innerText()).includes('목표 ' + inboundDate.slice(5)), '추천 입고일이 등록되지 않음');
+        assert((await page.locator('#stepper .step').nth(5).innerText()).includes('목표 ' + inboundAfter.slice(5)), '추천 입고일이 등록되지 않음');
         await page.click('.tabs [data-tab=activity]');
         assert((await page.locator('#feed').innerText()).includes('[검토] 목표일 설정 ' + firstTarget), '목표일 설정 이력이 없음');
         await page.click('.tabs [data-tab=schedule]');
@@ -2249,6 +2276,17 @@ function patchPanes(anyPage) {
         assert((await page.locator('#tree-gantt .g-row').count()) >= 6, '간트 미리보기에 단계·작업 줄이 없음');
         await page.locator('#tree-gantt-box').scrollIntoViewIfNeeded();
         await shot(page, 'd60b-edit-tree-gantt', false);
+        // 앞 단계 목표일을 다음 단계 일정보다 늦추면 뒤 단계 전부가 같은 일수만큼 밀린다
+        const stEnd = (i) => page.locator('#tree-body tr.tree-stage').nth(i).locator('[data-f=end]');
+        const plusDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+        const e0 = await stEnd(0).inputValue(), e1 = await stEnd(1).inputValue(), e2 = await stEnd(2).inputValue();
+        const newE0 = plusDays(e1, 2);
+        const delta = Math.round((Date.parse(newE0) - Date.parse(e0)) / 86400000);
+        await stEnd(0).fill(newE0);
+        await stEnd(0).dispatchEvent('change');
+        await page.waitForFunction(() => document.getElementById('toasts').textContent.includes('뒤 단계'));
+        assert((await stEnd(1).inputValue()) === plusDays(e1, delta) && (await stEnd(2).inputValue()) === plusDays(e2, delta),
+            '앞 단계를 늦췄는데 뒤 단계가 같이 밀리지 않음: ' + (await stEnd(1).inputValue()));
         // 읽지 못하는 값은 붙여넣기 창에서 줄 번호와 함께 알리고 표로 옮기지 않는다
         await page.click('#tree-paste');
         await page.waitForSelector(SHEET + ' textarea[name=text]');
@@ -2752,6 +2790,16 @@ function patchPanes(anyPage) {
         const stg = nd.stages.find((x) => x.id === sid);
         const ps = await page.inputValue(SHEET + ' input[name=planStart]'), pe = await page.inputValue(SHEET + ' input[name=planEnd]');
         assert(ps && pe && ps <= pe && (!stg.targetDate || pe <= stg.targetDate), '새 작업 기본 날짜가 단계 일정 안이 아님: ' + ps + '~' + pe + ' / ' + stg.targetDate);
+        assert(ps >= stg.workMin, '새 작업 기본 시작이 단계 시작일보다 이름');
+        // 날짜 칸 붙여넣기: '2026.12.9' 같은 글을 날짜로 읽어 넣는다
+        const dotted = pe.replace(/-/g, '.');
+        await page.$eval(SHEET + ' input[name=planEnd]', (el, t) => {
+            el.value = '';
+            const dt = new DataTransfer();
+            dt.setData('text/plain', t);
+            el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        }, dotted);
+        assert((await page.inputValue(SHEET + ' input[name=planEnd]')) === pe, '날짜 칸에 붙여넣은 글을 날짜로 읽지 않음');
         await page.fill(SHEET + ' input[name=title]', '');
         await page.locator(SHEET + ' button[type=submit]').click();
         assert((await sheetError(page)).includes('작업명'), '작업명 오류 안내가 없음');

@@ -104,7 +104,7 @@ public partial class ProjectService
             {
                 Rules.ValidateActuals(actuals.ActualStart, actuals.ActualEnd, actuals.Progress);
             }
-            ValidateWorkDates(p, isNew ? null : w, from, to, actualStart, actualEnd);
+            ValidateWorkDates(p, isNew ? null : w, from, to, actualStart, actualEnd, stage);
             var movable = Rules.IsMovable(actualStart, stage);
             var becameMovable = !isNew && movable && !Rules.IsMovable(w, p.Stages.First(s => s.Works.Contains(w)));
             wanted = ValidatePredecessors(p, isNew ? null : w, all, WantedLinks(p, isNew ? null : w, links, null), from, to, movable,

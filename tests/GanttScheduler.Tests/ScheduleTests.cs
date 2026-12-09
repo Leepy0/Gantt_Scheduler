@@ -477,7 +477,7 @@ public class ScheduleServiceTests : IClassFixture<TestDb>
         var stages = (await ViewAsync(id)).Stages;
         using (var s = _db.NewScope())
         {
-            await s.Projects.SaveStageAsync(new StageInput(id, stages[0].Id, stages[0].Name, Day(10, 23), null, null, false));
+            await s.Projects.SaveStageAsync(new StageInput(id, stages[0].Id, stages[0].Name, Day(10, 20), null, null, false));
             await s.Projects.SaveStageAsync(new StageInput(id, stages[1].Id, stages[1].Name, Day(10, 31), null, null, false));   // 토요일
         }
         var a = await AddWorkAsync(id, stages[0].Id, "A", Day(10, 12), Day(10, 14));
@@ -608,6 +608,34 @@ public class ScheduleServiceTests : IClassFixture<TestDb>
     }
 
     [Fact]
+    public async Task 작업_시작은_단계_시작일보다_앞설_수_없다()
+    {
+        var id = await NewProjectAsync("테스트 단계 시작일");
+        var stages = (await ViewAsync(id)).Stages;      // 물류: 검토, 보고, 적용
+        using (var s = _db.NewScope())
+        {
+            await s.Projects.SaveStageAsync(new StageInput(id, stages[0].Id, stages[0].Name, Day(10, 14), null, null, false));
+            await s.Projects.SaveStageAsync(new StageInput(id, stages[1].Id, stages[1].Name, Day(10, 28), null, null, false));
+        }
+        var p = await ViewAsync(id);
+        Assert.Equal(p.StartDate, p.Stages[0].WorkMin);            // 첫 단계는 착수일
+        Assert.Equal(Day(10, 15), p.Stages[1].WorkMin);            // 앞 단계 목표일 다음 날
+
+        using (var bad = _db.NewScope())
+        {
+            var ex = await Assert.ThrowsAsync<RuleException>(() => bad.Projects.SaveWorkAsync(Work(null, stages[1].Id, "이른 작업", Day(10, 14), Day(10, 16))));
+            Assert.Equal("planStart", ex.Field);
+            Assert.Contains("2026-10-15", ex.Message);
+        }
+        await AddWorkAsync(id, stages[1].Id, "제때 작업", Day(10, 15), Day(10, 16));
+        // 다른 단계로 옮길 때도 본다: 앞 단계 작업을 같은 날짜로 뒤 단계에 넣으면 거절
+        var early = await AddWorkAsync(id, stages[0].Id, "앞 작업", Day(10, 12), Day(10, 13));
+        var w = WorkOf(await ViewAsync(id), "앞 작업");
+        using (var bad = _db.NewScope())
+            await Assert.ThrowsAsync<RuleException>(() => bad.Projects.SaveWorkAsync(Work(early, stages[1].Id, "앞 작업", w.PlanStart, w.PlanEnd, version: w.Version)));
+    }
+
+    [Fact]
     public async Task 연쇄_이동에_이후_단계의_미착수_작업을_포함할_수_있다()
     {
         var id = await NewProjectAsync("테스트 연쇄 작업");
@@ -621,7 +649,7 @@ public class ScheduleServiceTests : IClassFixture<TestDb>
         await AddWorkAsync(id, stages[1].Id, "보고서 작성", Day(10, 15), Day(10, 20), first);       // 앞 단계 작업이 선행
         await AddWorkAsync(id, stages[1].Id, "검토 회의", Day(10, 21), Day(10, 22));
         using (var s = _db.NewScope())
-            await s.Projects.SaveWorkAsync(Work(null, stages[2].Id, "현장 적용", Day(10, 26), Day(10, 30), actualStart: Day(10, 8)));   // 이미 시작
+            await s.Projects.SaveWorkAsync(Work(null, stages[2].Id, "현장 적용", Day(10, 29), Day(11, 2), actualStart: Day(10, 8)));   // 이미 시작
         var p = await ViewAsync(id);
         Assert.Equal(2, p.Stages[0].LaterWorks);        // 시작한 작업은 세지 않는다
 
@@ -632,7 +660,7 @@ public class ScheduleServiceTests : IClassFixture<TestDb>
         Assert.Equal(Day(11, 4), p.Stages[1].TargetDate);
         Assert.Equal((Day(10, 22), Day(10, 27)), (WorkOf(p, "보고서 작성").PlanStart, WorkOf(p, "보고서 작성").PlanEnd));
         Assert.Equal((Day(10, 28), Day(10, 29)), (WorkOf(p, "검토 회의").PlanStart, WorkOf(p, "검토 회의").PlanEnd));
-        Assert.Equal(Day(10, 26), WorkOf(p, "현장 적용").PlanStart);
+        Assert.Equal(Day(10, 29), WorkOf(p, "현장 적용").PlanStart);
         Assert.Equal((Day(10, 12), Day(10, 14)), (WorkOf(p, "자료 정리").PlanStart, WorkOf(p, "자료 정리").PlanEnd));   // 자기 단계 작업은 그대로
         await ScheduleAssert.AssertSchedulableAsync(_db, id);
 

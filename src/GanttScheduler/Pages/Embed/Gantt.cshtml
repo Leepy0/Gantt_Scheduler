@@ -30,6 +30,11 @@
             <header class="embed-head">
                 <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
+                @* 간략히: 이전·진행·다음 단계만. 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
+                <span class="eg-unit" role="group" aria-label="보기" data-eg-mode data-default="@Model.DefaultView">
+                    <button type="button" data-mode="brief">간략히</button><button type="button" data-mode="full">자세히</button>
+                </span>
+                <button type="button" class="eg-fold-all" data-eg-sfold-all>모두 펼치기</button>
                 <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
                 <span class="embed-asof num">반영 @d.AsOf</span>
             </header>
@@ -39,12 +44,23 @@
             }
             else
             {
-                <div class="eg" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex">
+                <div class="eg eg-task" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex" data-sfold-key="@d.ProjectId">
                     <div class="eg-names">
                         <div class="eg-corner">작업</div>
                         @foreach (var r in d.Rows)
                         {
-                            <div class="eg-name @(r.IsStage ? "is-stage" : "")"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                            @if (r.IsStage)
+                            {
+                                <div class="eg-name is-stage @(r.HasWorks ? "has-works" : "")" data-eg-st="@r.StageId" data-eg-role="@(r.Role ?? "")">@if (r.HasWorks)
+                                {<button type="button" class="eg-fold" data-eg-sfold="@r.StageId" aria-expanded="false" aria-label="@r.Name 작업 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>}
+                                else
+                                {<span class="eg-fold-gap" aria-hidden="true"></span>}@if (r.Role != null)
+                                {<span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                            }
+                            else
+                            {
+                                <div class="eg-name" data-eg-sw="@r.StageId"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a></div>
+                            }
                         }
                     </div>
                     <div class="eg-scroll" data-eg-scroll>
@@ -59,7 +75,7 @@
                                 </div>
                                 @foreach (var r in d.Rows)
                                 {
-                                    <div class="eg-row @(r.IsStage ? "is-stage" : "")">
+                                    <div class="eg-row @(r.IsStage ? "is-stage" : "") @(r.HasWorks ? "has-works" : "")" data-eg-st="@(r.IsStage ? (int?)r.StageId : null)" data-eg-role="@(r.IsStage ? r.Role ?? "" : null)" data-eg-sw="@(r.IsStage ? null : (int?)r.StageId)">
                                         @for (var i = 0; i < r.Parts.Count; i++)
                                         {
                                             var p = r.Parts[i];

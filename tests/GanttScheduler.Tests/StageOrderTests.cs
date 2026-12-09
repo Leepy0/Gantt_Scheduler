@@ -82,13 +82,13 @@ public class StageOrderTests : IClassFixture<TestDb>
             if (st[2].TargetDate != null)
                 await s.Projects.SaveStageAsync(new StageInput(id, st[2].Id, "적용", null, null, "정렬 시험", false, st[2].Version, AutoTarget: false));
         }
+        // 시작일순 준비: 검토가 첫 단계일 때 이른 작업을 넣는다(작업 시작은 단계 시작일 이후 — 정렬 뒤에는 넣을 수 없는 날짜)
+        using (var s = _db.NewScope())
+            await s.Projects.SaveWorkAsync(new WorkInput(null, st[0].Id, "먼저 시작", null, null, Day(10, 2), Day(10, 3), null, null, 0, null, null));
         using (var s = _db.NewScope()) await s.Projects.SortStagesAsync(id, "end");
         Assert.Equal(new[] { "보고", "검토", "적용" }, (await ViewAsync(id)).Stages.Select(x => x.Name));
 
         // 시작일순: 작업이 있는 단계는 가장 이른 작업 시작, 없으면 목표일
-        var v = await ViewAsync(id);
-        using (var s = _db.NewScope())
-            await s.Projects.SaveWorkAsync(new WorkInput(null, v.Stages.First(x => x.Name == "검토").Id, "먼저 시작", null, null, Day(10, 2), Day(10, 3), null, null, 0, null, null));
         using (var s = _db.NewScope()) await s.Projects.SortStagesAsync(id, "start");
         Assert.Equal(new[] { "검토", "보고", "적용" }, (await ViewAsync(id)).Stages.Select(x => x.Name));
 

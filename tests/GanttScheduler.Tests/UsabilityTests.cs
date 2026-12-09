@@ -149,8 +149,8 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
         {
             // 첫 단계: 목표일 지나 완료(초과 완료), 둘째 단계: 목표일 3일 뒤(임박)
             await s.Projects.SaveStageAsync(new StageInput(id, first.Id, first.Name, Today.AddDays(-5), null, null, false));
-            await s.Projects.SaveWorkAsync(new WorkInput(null, second.Id, "늦은 작업", null, null, Today.AddDays(-6), Today.AddDays(-2),
-                Today.AddDays(-6), null, 50, null, null));
+            await s.Projects.SaveWorkAsync(new WorkInput(null, second.Id, "늦은 작업", null, null, Today.AddDays(-4), Today.AddDays(-2),
+                Today.AddDays(-4), null, 50, null, null));      // 작업 시작은 단계 시작일(앞 단계 목표 다음 날) 이후
         }
         using (var s = _db.NewScope()) await s.Projects.SetBaselineAsync(id);
         var stages = (await ViewAsync(id)).Stages;

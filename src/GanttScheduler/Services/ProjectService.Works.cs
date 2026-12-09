@@ -149,6 +149,7 @@ public partial class ProjectService
                 else
                 {
                     TryRule(x, WorkColumns.Start, () => Rules.ValidateDate(x.Start, p.StartDate, "목표 시작일", "planStart"));
+                    TryRule(x, WorkColumns.Start, () => Rules.ValidateWorkStart(p, x.Stage, x.Start.Value));
                     TryRule(x, WorkColumns.End, () => Rules.ValidateDate(x.End, p.StartDate, "목표 종료일", "planEnd"));
                     x.WorkDays = Math.Max(1, cal.WorkingDays(x.Start.Value, x.End.Value));
                 }

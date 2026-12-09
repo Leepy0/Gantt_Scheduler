@@ -68,6 +68,79 @@
         if (allBtn) allBtn.textContent = all.length && all.every(function (id) { return folded.indexOf(id) >= 0; }) ? '모두 펼치기' : '모두 접기';
     }
 
+    // 과제 임베드 보기: 간략히(이전·진행·다음 단계만, 기본)·자세히(모든 단계). 고른 보기는 이 브라우저에 기억
+    var MODE_KEY = 'embed-mode-gantt';
+    function savedMode() { try { return localStorage.getItem(MODE_KEY); } catch (e) { return null; } }
+    var modeNow = savedMode();
+    // 단계별 작업 접기: 기본은 모두 접힘 — 펼친 단계(번호)만 과제마다 기억한다
+    function sopenKey() { var g = document.querySelector('[data-sfold-key]'); return g ? 'embed-sopen-' + g.getAttribute('data-sfold-key') : null; }
+    function savedSopen() {
+        var k = sopenKey();
+        try { return k ? (localStorage.getItem(k) || '').split(',').filter(Boolean) : []; } catch (e) { return []; }
+    }
+    var sopen = savedSopen();
+    function saveSopen() { var k = sopenKey(); try { if (k) localStorage.setItem(k, sopen.join(',')); } catch (e) { /* 기억 못 해도 접기는 된다 */ } }
+    function applyStages() {
+        var g = document.querySelector('[data-sfold-key]');
+        if (!g) return;
+        var box = document.querySelector('[data-eg-mode]');
+        var mode = modeNow || (box && box.getAttribute('data-default')) || 'brief';
+        if (box) box.querySelectorAll('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode)); });
+        var shown = {};
+        g.querySelectorAll('.eg-names [data-eg-st]').forEach(function (n) {
+            shown[n.getAttribute('data-eg-st')] = mode === 'full' || n.getAttribute('data-eg-role') !== '';
+        });
+        var visibleIds = [];
+        // 서버가 빈 값으로 둔 속성(작업 줄의 data-eg-st, 단계 줄의 data-eg-sw)은 건너뛴다
+        g.querySelectorAll('[data-eg-st]:not([data-eg-st=""])').forEach(function (el) {
+            var id = el.getAttribute('data-eg-st');
+            var closed = sopen.indexOf(id) < 0;
+            el.hidden = !shown[id];
+            el.classList.toggle('folded', closed);
+            var b = el.querySelector('[data-eg-sfold]');
+            if (b) { b.setAttribute('aria-expanded', String(!closed)); if (shown[id] && visibleIds.indexOf(id) < 0) visibleIds.push(id); }
+        });
+        g.querySelectorAll('[data-eg-sw]:not([data-eg-sw=""])').forEach(function (el) {
+            var id = el.getAttribute('data-eg-sw');
+            el.hidden = !shown[id] || sopen.indexOf(id) < 0;
+        });
+        var allBtn = document.querySelector('[data-eg-sfold-all]');
+        if (allBtn) {
+            allBtn.hidden = visibleIds.length === 0;
+            allBtn.textContent = visibleIds.some(function (id) { return sopen.indexOf(id) >= 0; }) ? '모두 접기' : '모두 펼치기';
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        var m = e.target.closest('[data-mode]');
+        if (m) {
+            modeNow = m.getAttribute('data-mode');
+            try { localStorage.setItem(MODE_KEY, modeNow); } catch (err) { /* 기억 못 해도 바뀐다 */ }
+            applyStages();
+            postHeight();
+            return;
+        }
+        var sf = e.target.closest('[data-eg-sfold]');
+        if (sf) {
+            var sid = sf.getAttribute('data-eg-sfold');
+            var at2 = sopen.indexOf(sid);
+            if (at2 >= 0) sopen.splice(at2, 1); else sopen.push(sid);
+            saveSopen();
+            applyStages();
+            postHeight();
+            return;
+        }
+        if (e.target.closest('[data-eg-sfold-all]')) {
+            var vis = Array.prototype.filter.call(document.querySelectorAll('.eg-names [data-eg-sfold]'), function (b) { return !b.closest('[data-eg-st]').hidden; })
+                .map(function (b) { return b.getAttribute('data-eg-sfold'); });
+            var anyOpen = vis.some(function (x) { return sopen.indexOf(x) >= 0; });
+            sopen = anyOpen ? [] : vis;
+            saveSopen();
+            applyStages();
+            postHeight();
+        }
+    });
+
     document.addEventListener('click', function (e) {
         var u = e.target.closest('[data-unit]');
         if (u) {
@@ -109,6 +182,7 @@
         applyOpen();
         applyUnit();
         applyFold();
+        applyStages();
         var nbox = next.querySelector('[data-eg-scroll]');
         if (nbox && left != null) nbox.scrollLeft = left; else scrollToToday();
         postHeight();
@@ -149,6 +223,7 @@
     applyOpen();
     applyUnit();
     applyFold();
+    applyStages();
     scrollToToday();
     postHeight();
     // toggle 은 버블링되지 않아 붙잡기 단계에서 받는다(30초마다 바뀌는 #embed 에도 그대로 듣는다)

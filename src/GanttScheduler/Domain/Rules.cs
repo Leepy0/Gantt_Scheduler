@@ -30,6 +30,25 @@ public static class Rules
         return Math.Max(0, i);
     }
 
+    // 단계 시작일: 첫 묶음은 과제 착수일, 그 뒤는 앞 단계들의 가장 늦은 목표일 다음 날(동시 진행 묶음 안의 단계는 보지 않는다).
+    // 앞 단계에 목표일이 하나도 없으면 착수일. 작업의 목표 시작은 이보다 앞설 수 없다(사용자 요청 0.10.3)
+    public static DateOnly StageStart(Project p, Stage stage)
+    {
+        var ordered = Ordered(p).ToList();
+        var at = ordered.FindIndex(x => ReferenceEquals(x, stage) || (stage.Id != 0 && x.Id == stage.Id));
+        if (at < 0) return p.StartDate;
+        var first = GroupStart(ParallelFlags(ordered), at);
+        var prev = ordered.Take(first).Where(x => x.TargetDate != null).Select(x => x.TargetDate!.Value).ToList();
+        return prev.Count == 0 ? p.StartDate : prev.Max().AddDays(1);
+    }
+
+    public static void ValidateWorkStart(Project p, Stage stage, DateOnly planStart, string field = "planStart")
+    {
+        var min = StageStart(p, stage);
+        if (planStart < min)
+            throw new RuleException($"작업 시작은 단계 '{stage.Name}' 시작일({min:yyyy-MM-dd}) 이후로 입력", field);
+    }
+
     // 순서 위치 i 의 단계가 속한 묶음의 마지막 단계 위치
     public static int GroupEnd(IReadOnlyList<bool> parallel, int i)
     {

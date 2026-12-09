@@ -278,6 +278,52 @@
         for (var i = index + 1; i < rows.length && rows[i].k === 'w'; i++) list.push(rows[i]);
         return list;
     }
+    // 앞 단계가 늦어져 다음 단계 일정과 겹치면 뒤 단계 전부(작업 포함)를 같은 일수만큼 민다(사용자 요청 0.10.3).
+    // 단계의 끝 = 단계 목표일과 작업 종료 중 가장 늦은 날. 날짜 판정·근무일 기간은 미리보기에서 서버가 다시 본다
+    function dayNum(d) { return Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000); }
+    function addDays(d, n) { var x = new Date((dayNum(d) + n) * 86400000); return x.toISOString().slice(0, 10); }
+    function stageIndexOf(r) { var i = indexOf(r.id); while (i > 0 && rows[i].k !== 's') i--; return i; }
+    function stageEnd(si) {
+        var end = rows[si].end || '';
+        stageWorks(si).forEach(function (w) { if (w.end && w.end > end) end = w.end; });
+        return end || null;
+    }
+    // si 가 속한 동시 진행 묶음의 마지막 줄(작업 포함) 다음 위치
+    function afterGroup(si) {
+        var i = si + 1;
+        for (;;) {
+            while (i < rows.length && rows[i].k === 'w') i++;
+            if (i < rows.length && rows[i].par) { i++; continue; }
+            return i;
+        }
+    }
+    function pushLater(si, oldEnd) {
+        var newEnd = stageEnd(si);
+        if (!oldEnd || !newEnd || newEnd <= oldEnd) return;
+        var from = afterGroup(si);
+        if (from >= rows.length) return;
+        // 다음 묶음의 시작 = 그 묶음 작업의 가장 이른 시작(작업이 없으면 단계 목표일)
+        var nextStart = null;
+        for (var i = from, first = true; i < rows.length; i++) {
+            var x = rows[i];
+            if (x.k === 's' && !first && !x.par) break;
+            first = false;
+            var d = x.k === 'w' ? x.start : (stageWorks(i).length ? null : x.end);
+            if (d && (!nextStart || d < nextStart)) nextStart = d;
+        }
+        if (!nextStart || newEnd < nextStart) return;
+        var delta = dayNum(newEnd) - dayNum(oldEnd);
+        // 1년 넘게 늦춘 값은 연도를 잘못 친 경우가 많다 — 뒤 단계는 그대로 두고 미리보기의 범위 검사에 맡긴다
+        if (delta > 366) return;
+        var moved = 0;
+        for (var j = from; j < rows.length; j++) {
+            var y = rows[j];
+            if (y.k === 's') { moved++; if (y.end) y.end = addDays(y.end, delta); }
+            else { if (y.start) y.start = addDays(y.start, delta); if (y.end) y.end = addDays(y.end, delta); }
+        }
+        App.toast('뒤 단계 ' + moved + '개 일정 +' + delta + '일 이동');
+    }
+
     function renderGantt() {
         if (!ganttHost || !window.Gantt) return;
         var grows = [];
@@ -314,8 +360,10 @@
             onBarDrag: function (g, bar, range) {
                 var r = byId(g.data.id);
                 if (!r) return;
+                var si = stageIndexOf(r), before = stageEnd(si);
                 if (r.k === 'w') { r.start = range.from; r.end = range.to; }
                 else r.end = range.to;
+                pushLater(si, before);
                 render();
                 changed();
                 renderGantt();
@@ -495,6 +543,7 @@
         var r = byId(+tr.dataset.id);
         var f = e.target.dataset.f;
         var c = calc[r.id] || {};
+        var si = stageIndexOf(r), before = stageEnd(si);
         if (f === 'par') r.par = e.target.checked;
         else if (f === 'pred') r.pred = e.target.value ? +e.target.value : null;
         else if (f === 'end') r.end = e.target.value;
@@ -511,6 +560,11 @@
             try { r.end = (await App.get(url('WorkEnd', q({ start: r.start, days: days })))).end; tr.querySelector('[data-f=end]').value = r.end; }
             catch (err) { App.toast(err.message, 'error'); return; }
         } else return;
+        if (f === 'end' || f === 'start' || f === 'days') {
+            var shifted = before !== stageEnd(si);
+            pushLater(si, before);
+            if (shifted) render();
+        }
         changed();
     });
 

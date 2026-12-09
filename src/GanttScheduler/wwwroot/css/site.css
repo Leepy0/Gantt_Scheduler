@@ -1652,6 +1652,14 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-fold:hover { background: var(--line); color: var(--accent); }
 .eg-fold svg { width: 12px; height: 12px; transition: transform .15s; }
 .eg-name.folded .eg-fold svg { transform: rotate(-90deg); }
+/* 과제 임베드: 단계 줄에 접기 단추·자리 표시, 작업 줄은 들여 씀. 작업이 있는 단계의 요약 막대는 접었을 때만 */
+.eg-task .eg-names { width: 200px; }
+.eg-task .eg-name { text-align: left; display: flex; align-items: center; gap: 4px; }
+.eg-task .eg-name a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.eg-task .eg-name:not(.is-stage) { padding-left: 30px; color: var(--text-2); }
+.eg-fold-gap { flex: none; width: 18px; }
+.eg-task .eg-row.has-works:not(.folded) .eg-bar { display: none; }
+.eg-task .eg-row.has-works.folded .eg-bar { opacity: .85; }
 .eg-group .eg-name:not(.is-project) { padding-left: 8px; }
 .eg-role { flex: none; min-width: 28px; padding: 0 4px; line-height: 16px; border-radius: 8px; text-align: center; font-size: 10px; color: var(--text-3); border: 1px solid var(--line-strong); background: var(--surface); }
 .eg-role.now { color: var(--accent); border-color: var(--accent-mid); background: var(--accent-weak); font-weight: 600; }
