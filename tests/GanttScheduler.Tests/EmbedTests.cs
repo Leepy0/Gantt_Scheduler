@@ -66,9 +66,12 @@ public class EmbedTests
         EmbedOptions.From(new ConfigurationBuilder().AddInMemoryCollection(pairs.Select(p => new KeyValuePair<string, string?>(p.Item1, p.Item2))).Build());
 
     [Fact]
-    public void 허용_출처는_배열과_한_줄_모두_받고_기본은_자신뿐이다()
+    public void 허용_출처는_배열과_한_줄_모두_받고_기본은_모든_사이트다()
     {
-        Assert.Equal("frame-ancestors 'self'", Options().Csp);
+        Assert.Equal("frame-ancestors 'self' *", Options().Csp);
+        Assert.Equal("frame-ancestors 'self' *", new EmbedOptions().Csp);
+        Assert.Equal("frame-ancestors 'self'", Options(("Embed:FrameAncestors:0", "self")).Csp);
+        Assert.Equal("frame-ancestors 'self'", Options(("Embed:FrameAncestors", "'self'")).Csp);
         Assert.Equal("frame-ancestors 'self' https://weekly.example.local http://10.0.0.5:8080",
             Options(("Embed:FrameAncestors:0", "https://weekly.example.local"), ("Embed:FrameAncestors:1", "http://10.0.0.5:8080")).Csp);
         Assert.Equal("frame-ancestors 'self' https://a.local https://b.local", Options(("Embed:FrameAncestors", "https://a.local, https://b.local")).Csp);
@@ -80,6 +83,7 @@ public class EmbedTests
     [InlineData("https://a.local'; script-src *")]
     [InlineData("javascript:alert(1)")]
     [InlineData("https://user@a.local")]
+    [InlineData("self, https://a.local")]
     public void 출처_모양이_아니면_시작할_때_멈춘다(string value) =>
         Assert.Throws<InvalidOperationException>(() => Options(("Embed:FrameAncestors:0", value)));
 }

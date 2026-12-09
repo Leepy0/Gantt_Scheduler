@@ -191,16 +191,24 @@
                 return true;
             }
         } catch (e) { /* 아래 방법으로 */ }
+        // 모달 창(showModal)이 열려 있으면 그 밖의 문서는 비활성(inert)이라, body 에 둔 textarea 는 선택되지 않는다.
+        // 그래도 execCommand 는 true 를 돌려줘 '복사했습니다'만 뜨고 클립보드는 비므로, 열린 창 안에 둔다
+        var before = document.activeElement;
+        var host = (before && before.closest && before.closest('dialog[open]'))
+            || [].slice.call(document.querySelectorAll('dialog[open]')).pop() || document.body;
         var ta = document.createElement('textarea');
         ta.value = text;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.top = '-1000px';
-        document.body.appendChild(ta);
+        host.appendChild(ta);
+        ta.focus();
         ta.select();
         var ok = false;
         try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
         ta.remove();
+        // 누른 단추로 초점을 돌려 키보드 사용자가 자리를 잃지 않게
+        if (before && before.focus) before.focus();
         return ok;
     };
 

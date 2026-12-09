@@ -1,7 +1,7 @@
 // 과제 상세의 '임베드 주소' 단추: 주간 업무 사이트 등에 넣을 임베드 화면(프로젝트 일정 간트 / 전체 일정 표)을 고르고
 // 주소와 iframe 태그를 복사한다. 고르는 칸은 샘플 그림 두 장을 가로로 놓고 그 아래 라디오로 고른다(사용자가 정한 모양 —
 // 실제 화면을 띄우는 것보다 한눈에 비교된다). 주소는 서버 주소(location.origin)로 만든다 — 사용자가 지금 여는 주소가
-// 다른 PC 에서도 열리는 주소이기 때문이다. 넣는 사이트를 허용 출처(Embed:FrameAncestors)에 넣는 일은 관리자 몫이라 안내만 한다
+// 다른 PC 에서도 열리는 주소이기 때문이다. 기본은 모든 사이트에 넣을 수 있고, 제한(Embed:FrameAncestors)은 관리자 몫이라 안내만 한다
 (function () {
     'use strict';
     var btn = document.getElementById('embed-btn');
@@ -52,7 +52,7 @@
                 '<span class="muted">태그는 사이트 본문 HTML 에 붙여 넣습니다. 높이는 내용에 맞춰 자동으로 바뀝니다.</span></div>' +
                 // 클립보드가 막힌 환경(http 사내망의 일부 브라우저)에서만 글을 보여 직접 복사하게 한다
                 '<div class="field" data-copy-fallback hidden><span class="label">복사가 막혀 있습니다. 아래 글을 Ctrl+C 로 복사해 주세요</span><textarea readonly rows="4"></textarea></div>' +
-                '<p class="form-note">' + App.icon('alert') + '<span>다른 사이트에 넣으려면 관리자가 그 사이트 주소를 서버의 허용 출처(Embed:FrameAncestors)에 넣어야 합니다. 읽기 전용이며 바뀐 내용은 30초 안에 반영됩니다.</span></p>' +
+                '<p class="form-note">' + App.icon('alert') + '<span>사내 사이트 어디에나 넣을 수 있습니다(관리자가 넣을 수 있는 사이트를 제한했다면 그 사이트만). 읽기 전용이며 바뀐 내용은 30초 안에 반영됩니다.</span></p>' +
                 '</div>',
             onOpen: function (f, sh) { form = f; sheet = sh; wire(); },
         });

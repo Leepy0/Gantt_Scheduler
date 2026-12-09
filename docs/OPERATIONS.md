@@ -118,12 +118,13 @@ sqlcmd -S <서버> -E -Q "ALTER DATABASE [GanttScheduler] SET SINGLE_USER WITH R
 - 주소(과제 번호는 과제 상세 주소의 `id`):
   - 간트 + 이번 주 변경: `http://<서버>:<포트>/Embed/Gantt?project=<번호>`
   - 전체 일정 표: `http://<서버>:<포트>/Embed/Schedule?project=<번호>`
-- 넣을 사이트의 출처를 프로그램 폴더의 `appsettings.Production.json` 에 적고 서비스를 다시 시작한다(`appsettings.json` 은 업데이트 때 바뀐다). 적지 않으면 다른 사이트의 iframe 에서는 브라우저가 막는다.
+- 기본으로 모든 사이트의 iframe 에 넣을 수 있다(사내망 안에서만 열리는 읽기 전용 화면이라서). 따로 설정할 것이 없다.
 - 넣는 사이트가 https 이면 과제 스케줄러도 https 여야 한다(https 페이지 안의 http iframe 은 브라우저가 막는다 — README 의 HTTPS 설정).
+- 넣을 수 있는 사이트를 제한하려면 프로그램 폴더의 `appsettings.Production.json` 에 출처를 적고 서비스를 다시 시작한다(`appsettings.json` 은 업데이트 때 바뀐다).
   ```json
   "Embed": { "FrameAncestors": [ "http://weekly.사내도메인", "http://10.0.0.5:8080" ] }
   ```
-  출처는 `scheme://호스트[:포트]` 만(경로 없이). `*` 는 모든 사이트를 허용한다. 형식이 틀리면 서버가 시작하지 않고 이유를 남긴다.
+  출처는 `scheme://호스트[:포트]` 만(경로 없이). `*` 는 모든 사이트(기본), `"self"` 하나만 적으면 이 서버 자신 말고는 넣을 수 없다(빈 배열 `[]` 은 기본값을 지우지 못해 모든 사이트 허용 그대로다). 형식이 틀리면 서버가 시작하지 않고 이유를 남긴다.
 - 넣는 쪽 예:
   ```html
   <iframe src="http://<서버>:<포트>/Embed/Gantt?project=12" style="width:100%;height:600px;border:0"></iframe>
