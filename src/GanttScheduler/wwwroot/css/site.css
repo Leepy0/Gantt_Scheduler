@@ -1567,7 +1567,7 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .embed-share [data-copy-fallback] textarea { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-xs); }
 
 /* ── 프로젝트(과제 묶음, /Groups) ──────────────────────────────
-   목록 카드·상세의 간트 목표선·연결 목록. 색은 기존 토큰 — 가동 목표선은 초록(목표 달성선), 지연·초과만 빨강 */
+   목록 카드·상세의 간트 목표선·연결 목록. 색은 기존 토큰 — 완료 목표선은 초록(목표 달성선), 지연·초과만 빨강 */
 .group-intro { margin-top: -4px; }
 .crumb { font-size: var(--fs-xs); color: var(--text-3); }
 .group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
@@ -1609,7 +1609,7 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
     .group-add, .group-edit, .group-table form { display: none; }
 }
 
-/* 프로젝트 임베드(/Embed/Group): 과제 줄(머리)·단계 줄, 이름 옆 진행률, 가동 목표선(초록 점선 — 프로젝트 화면과 같은 뜻) */
+/* 프로젝트 임베드(/Embed/Group): 과제 줄(머리)·단계 줄, 이름 옆 진행률, 완료 목표선(초록 점선 — 프로젝트 화면과 같은 뜻) */
 .embed-sum { font-size: var(--fs-xs); color: var(--text-2); }
 .embed-sum b { font-weight: 600; }
 .embed-sum .late { color: var(--alarm); }

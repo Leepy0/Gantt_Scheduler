@@ -146,7 +146,7 @@ public class AccessTests : IClassFixture<TestDb>
             (await s.Db.UserAddresses.SingleAsync(a => a.Ip == "10.67.1.1")).LastSeenAt = old;
             await s.Db.SaveChangesAsync();
         }
-        // DHCP 로 넘겨받은 사람이 '맞습니다' 한 번으로 관리자가 되지 않게
+        // DHCP 로 넘겨받은 사람이 '맞음' 한 번으로 관리자가 되지 않게
         using (var s = db.NewScope())
         {
             var ex = await Assert.ThrowsAsync<RuleException>(() => s.Users.ConfirmAsync("10.67.1.1"));
@@ -231,7 +231,7 @@ public class AccessTests : IClassFixture<TestDb>
         foreach (var call in calls)
         {
             var ex = await Assert.ThrowsAsync<RuleException>(call);
-            Assert.Equal("관리자만 변경할 수 있습니다.", ex.Message);
+            Assert.Equal("관리자만 변경할 수 있음", ex.Message);
         }
         Assert.False((await s.Db.Users.SingleAsync(u => u.Name == "일반사용자")).IsAdmin);
     }

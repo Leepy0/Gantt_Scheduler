@@ -57,8 +57,8 @@ namespace Microsoft.EntityFrameworkCore
         public static Task<IEnumerable<string>> GetPendingMigrationsAsync(this DatabaseFacade db, CancellationToken ct = default) => Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
         public static Task<IEnumerable<string>> GetAppliedMigrationsAsync(this DatabaseFacade db, CancellationToken ct = default) => Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
         // 저수준 연결은 섀도에 없다 (JSON 백업은 실제 SQLite 에서만 돈다)
-        public static System.Data.Common.DbConnection GetDbConnection(this DatabaseFacade db) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없습니다.");
-        public static Task OpenConnectionAsync(this DatabaseFacade db, CancellationToken ct = default) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없습니다.");
+        public static System.Data.Common.DbConnection GetDbConnection(this DatabaseFacade db) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없음");
+        public static Task OpenConnectionAsync(this DatabaseFacade db, CancellationToken ct = default) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없음");
         public static Task CloseConnectionAsync(this DatabaseFacade db) => Task.CompletedTask;
         public static void SetCommandTimeout(this DatabaseFacade db, TimeSpan? timeout) { }
 

@@ -224,7 +224,7 @@ public partial class MasterService
                     .ToList();
 
             default:
-                throw new RuleException("알 수 없는 관리 항목입니다.");
+                throw new RuleException("알 수 없는 관리 항목");
         }
     }
 
@@ -251,11 +251,11 @@ public partial class MasterService
         RequireAdmin();
         Notice = null;
         var name = (input.Name ?? "").Trim();
-        if (name.Length == 0) throw new RuleException("이름을 입력해 주세요.", "name");
+        if (name.Length == 0) throw new RuleException("이름 입력", "name");
         // DB 열 길이로 검사한다 — 화면은 받는데 SQL Server 만 거절해 500 이 나던 문제(SQLite 는 길이를 검사하지 않는다)
         var max = NameLimit(input.Kind, input.Level);
         if (name.Length > max)
-            throw new RuleException(input.Kind == "category" && input.Level == 3 ? $"체크 항목은 {max}자 이내로 입력해 주세요." : $"이름은 {max}자 이내로 입력해 주세요.", "name");
+            throw new RuleException(input.Kind == "category" && input.Level == 3 ? $"체크 항목은 {max}자 이내로 입력" : $"이름은 {max}자 이내로 입력", "name");
 
         switch (input.Kind)
         {
@@ -268,10 +268,10 @@ public partial class MasterService
                     if (input.ParentId != null)
                     {
                         var parent = await _db.Locations.FirstOrDefaultAsync(l => l.Id == input.ParentId.Value)
-                            ?? throw new RuleException("상위 항목을 찾을 수 없습니다.");
+                            ?? throw new RuleException("상위 항목을 찾을 수 없음");
                         level = parent.Level + 1;
                     }
-                    if (level > LocationDepth) throw new RuleException("층 아래에는 항목을 추가할 수 없습니다.");
+                    if (level > LocationDepth) throw new RuleException("층 아래에는 항목을 추가할 수 없음");
                     var siblings = (await _db.Locations.Where(l => l.ParentId == input.ParentId).ToListAsync());
                     e = new Location { ParentId = input.ParentId, Level = level, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };
                     _db.Locations.Add(e);
@@ -285,9 +285,9 @@ public partial class MasterService
                 if (e.Level == 1)
                 {
                     var country = string.IsNullOrWhiteSpace(input.Country) ? null : input.Country.Trim();
-                    if (country?.Length > Limits.Country) throw new RuleException($"국가는 {Limits.Country}자 이내로 입력해 주세요.", "country");
+                    if (country?.Length > Limits.Country) throw new RuleException($"국가는 {Limits.Country}자 이내로 입력", "country");
                     var lead = input.OceanLeadDays ?? 0;
-                    if (lead < 0 || lead > 365) throw new RuleException("해상 운송 소요일은 0~365 사이로 입력해 주세요.", "oceanLeadDays");
+                    if (lead < 0 || lead > 365) throw new RuleException("해상 운송 소요일은 0~365 사이로 입력", "oceanLeadDays");
                     Diff("국가", e.Country, country);
                     Diff("해상 운송 소요일", e.Id == 0 ? null : e.OceanLeadDays, lead);
                     e.Country = country;
@@ -296,7 +296,7 @@ public partial class MasterService
                     if (input.ShortName != null)
                     {
                         var shortName = input.ShortName.Trim().Length == 0 ? null : input.ShortName.Trim();
-                        if (shortName?.Length > Limits.LocationName) throw new RuleException($"약칭은 {Limits.LocationName}자 이내로 입력해 주세요.", "shortName");
+                        if (shortName?.Length > Limits.LocationName) throw new RuleException($"약칭은 {Limits.LocationName}자 이내로 입력", "shortName");
                         Diff("약칭", e.ShortName, shortName);
                         e.ShortName = shortName;
                     }
@@ -321,7 +321,7 @@ public partial class MasterService
                 // 다음 저장 때 지워진다. 값이 없으면(이름만 고침) 지금 값을 그대로 둔다
                 var kind = input.SubKind == null ? e.Kind : ParseEnum(input.SubKind, e.Kind);
                 if (e.Id != 0 && kind != e.Kind && await _db.Projects.AnyAsync(p => p.CategoryId == e.Id))
-                    throw new RuleException("이 유형을 쓰는 과제가 있어 내역 입력 방식을 바꿀 수 없습니다. 새 유형을 만들어 주세요.", "subKind");
+                    throw new RuleException("이 유형을 쓰는 과제가 있어 내역 입력 방식을 바꿀 수 없음. 새 유형 만들기", "subKind");
                 Diff("내역 입력", e.Id == 0 ? null : Views.Key(e.Kind), Views.Key(kind));
                 e.Kind = kind;
                 // 과제명 규칙: 값이 없으면(이름만 고침) 그대로, 빈 값은 기본 규칙. 이미 등록된 과제의 이름은 바꾸지 않는다
@@ -345,7 +345,7 @@ public partial class MasterService
                 TemplateCheckItem e;
                 if (input.Id == null)
                 {
-                    if (input.ParentId == null) throw new RuleException("단계를 먼저 선택해 주세요.");
+                    if (input.ParentId == null) throw new RuleException("단계를 먼저 선택");
                     // 다른 화면에서 지운 단계 템플릿에 더하면 FK 오류(500)가 난다 — 먼저 있는지 본다
                     await RequireParentAsync(_db.StageTemplates.Where(t => t.Id == input.ParentId.Value), "단계");
                     var siblings = await _db.TemplateCheckItems.Where(t => t.StageTemplateId == input.ParentId.Value).ToListAsync();
@@ -364,7 +364,7 @@ public partial class MasterService
                 StageTemplate e;
                 if (input.Id == null)
                 {
-                    if (input.ParentId == null) throw new RuleException("유형을 먼저 선택해 주세요.");
+                    if (input.ParentId == null) throw new RuleException("유형을 먼저 선택");
                     await RequireParentAsync(_db.Categories.Where(c => c.Id == input.ParentId.Value), "유형");
                     var siblings = await _db.StageTemplates.Where(t => t.CategoryId == input.ParentId.Value).ToListAsync();
                     e = new StageTemplate { CategoryId = input.ParentId.Value, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };
@@ -462,7 +462,7 @@ public partial class MasterService
                 {
                     var all = await _db.ProjectPurposes.ToListAsync();
                     if (all.Any(x => string.Equals(x.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
-                        throw new RuleException("이미 있는 구분입니다.", "name");
+                        throw new RuleException("이미 있는 구분", "name");
                     e = new ProjectPurpose { SortOrder = NextSort(all.Select(s => s.SortOrder)) };
                     _db.ProjectPurposes.Add(e);
                 }
@@ -475,12 +475,12 @@ public partial class MasterService
 
             case "holiday":
             {
-                if (input.Date == null) throw new RuleException("날짜를 입력해 주세요.", "date");
+                if (input.Date == null) throw new RuleException("날짜 입력", "date");
                 var date = input.Date.Value;
                 if (date < Rules.MinDate || date > Rules.MaxDate)
-                    throw new RuleException($"날짜는 {Rules.MinDate:yyyy-MM-dd} ~ {Rules.MaxDate:yyyy-MM-dd} 사이로 입력해 주세요.", "date");
+                    throw new RuleException($"날짜는 {Rules.MinDate:yyyy-MM-dd} ~ {Rules.MaxDate:yyyy-MM-dd} 사이로 입력", "date");
                 var dup = await _db.Holidays.FirstOrDefaultAsync(h => h.Date == date);
-                if (dup != null && dup.Id != input.Id) throw new RuleException("이미 등록된 날짜입니다.", "date");
+                if (dup != null && dup.Id != input.Id) throw new RuleException("이미 등록된 날짜", "date");
                 var before = await HolidayDatesAsync();
                 Holiday e;
                 if (input.Id == null)
@@ -499,7 +499,7 @@ public partial class MasterService
                 await _db.SaveChangesAsync();
                 // 날짜가 그대로면(이름만 고침) 일정에는 영향이 없다
                 Notice = changed.Count == 1 && before.Contains(date) ? null
-                    : "공휴일을 저장했습니다. " + await HolidayImpactAsync(before, (await HolidayDatesAsync()), changed);
+                    : "공휴일 저장 완료. " + await HolidayImpactAsync(before, (await HolidayDatesAsync()), changed);
                 return;
             }
 
@@ -512,10 +512,10 @@ public partial class MasterService
                     if (input.ParentId != null)
                     {
                         var parent = await _db.OrgUnits.FirstOrDefaultAsync(o => o.Id == input.ParentId.Value)
-                            ?? throw new RuleException("상위 항목을 찾을 수 없습니다.");
+                            ?? throw new RuleException("상위 항목을 찾을 수 없음");
                         level = parent.Level + 1;
                     }
-                    if (level > OrgDepth) throw new RuleException("파트 아래에는 항목을 추가할 수 없습니다.");
+                    if (level > OrgDepth) throw new RuleException("파트 아래에는 항목을 추가할 수 없음");
                     var siblings = await _db.OrgUnits.Where(o => o.ParentId == input.ParentId).ToListAsync();
                     e = new OrgUnit { ParentId = input.ParentId, Level = level, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };
                     _db.OrgUnits.Add(e);
@@ -530,7 +530,7 @@ public partial class MasterService
             case "user":
             {
                 var dup = await _db.Users.FirstOrDefaultAsync(u => u.Name == name);
-                if (dup != null && dup.Id != input.Id) throw new RuleException("같은 이름의 사용자가 이미 있습니다.", "name");
+                if (dup != null && dup.Id != input.Id) throw new RuleException("같은 이름의 사용자가 이미 있음", "name");
                 AppUser e;
                 if (input.Id == null)
                 {
@@ -544,11 +544,11 @@ public partial class MasterService
                 OrgUnit? org = null;
                 if (input.OrgUnitId != null)
                     org = await _db.OrgUnits.Include(o => o.Parent).FirstOrDefaultAsync(o => o.Id == input.OrgUnitId.Value)
-                        ?? throw new RuleException("소속을 다시 선택해 주세요.", "orgUnitId");
+                        ?? throw new RuleException("소속을 다시 선택", "orgUnitId");
                 Diff("소속", e.OrgUnitId == null ? null : Views.OrgName(e.OrgUnit), org == null ? null : Views.OrgName(org));
                 e.OrgUnitId = input.OrgUnitId;
                 var admin = input.IsAdmin ?? e.IsAdmin;
-                if (e.Id == _me.Id && e.Id != 0 && !admin) throw new RuleException("자기 자신의 관리자 권한은 해제할 수 없습니다.", "isAdmin");
+                if (e.Id == _me.Id && e.Id != 0 && !admin) throw new RuleException("자기 자신의 관리자 권한은 해제할 수 없음", "isAdmin");
                 // 관리자 지정·해제는 권한(업데이트 올리기 → 서버 실행)을 바꾸므로 따로 한 줄 남긴다
                 if (admin != e.IsAdmin && (e.Id != 0 || admin))
                     _changes.Add("user", () => e.Id, (admin ? "관리자 지정: " : "관리자 해제: ") + name, e.Id == 0 ? null : (e.IsAdmin ? "관리자" : "일반"), admin ? "관리자" : "일반");
@@ -558,7 +558,7 @@ public partial class MasterService
                 {
                     var email = input.Email.Trim();
                     var mail = email.Length == 0 ? null
-                        : NotifyOptions.NormalizeEmail(email) ?? throw new RuleException("메일 주소를 확인해 주세요. (예: name@company.com)", "email");
+                        : NotifyOptions.NormalizeEmail(email) ?? throw new RuleException("메일 주소 확인. (예: name@company.com)", "email");
                     Diff("메일", e.Email, mail);
                     e.Email = mail;
                 }
@@ -567,7 +567,7 @@ public partial class MasterService
             }
 
             default:
-                throw new RuleException("알 수 없는 관리 항목입니다.");
+                throw new RuleException("알 수 없는 관리 항목");
         }
 
         await _db.SaveChangesAsync();
@@ -579,7 +579,7 @@ public partial class MasterService
         RequireAdmin();
         Notice = null;
         // 원하는 상태가 없으면 뒤집던 예전 동작 대신 거절한다 — 무엇으로 바꿀지 모르는 요청은 반대로 동작할 수 있다
-        bool Wanted() => r.Active ?? throw new RuleException("화면을 새로고침한 뒤 다시 시도해 주세요.");
+        bool Wanted() => r.Active ?? throw new RuleException("화면을 새로고침한 뒤 다시 시도");
         switch (r.Kind)
         {
             case "location":
@@ -680,28 +680,28 @@ public partial class MasterService
                 _db.Holidays.Remove(e);
                 LogToggle("holiday", e.Id, "공휴일", $"{e.Date:yyyy-MM-dd} {e.Name}", null, null);
                 await _db.SaveChangesAsync();
-                Notice = "공휴일을 삭제했습니다. " + await HolidayImpactAsync(before, before.Where(d => d != e.Date).ToList(), new[] { e.Date });
+                Notice = "공휴일 삭제 완료. " + await HolidayImpactAsync(before, before.Where(d => d != e.Date).ToList(), new[] { e.Date });
                 return;
             }
             case "user":
             {
                 var e = await _db.Users.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var wanted = Wanted();
-                if (e.Id == _me.Id && !wanted) throw new RuleException("자기 자신은 사용 중지할 수 없습니다.");
+                if (e.Id == _me.Id && !wanted) throw new RuleException("자기 자신은 사용 중지할 수 없음");
                 // 맡은 일이 남은 채 사용 중지하면 담당이 사용 중지된 사람으로 남고 알림도 끊긴다 — 화면이 받아 둔 목록이 오래됐거나
                 // 직접 보낸 요청이어도 서버에서 막고, 담당 이관(UserAdminService.ReassignAsync)으로만 사용 중지하게 한다
                 if (e.IsActive && !wanted)
                 {
                     var load = (await UserAdminService.LoadsAsync(_db)).GetValueOrDefault(e.Id);
                     if (load != null && load.Projects + load.Works > 0)
-                        throw new RuleException($"맡은 진행 과제·작업이 있습니다(과제 {load.Projects} · 작업 {load.Works}). 담당을 넘긴 뒤 사용 중지해 주세요.");
+                        throw new RuleException($"맡은 진행 과제·작업이 있음(과제 {load.Projects} · 작업 {load.Works}). 담당을 넘긴 뒤 사용 중지");
                 }
                 LogToggle("user", e.Id, "사용자", e.Name, e.IsActive, wanted);
                 e.IsActive = wanted;
                 break;
             }
             default:
-                throw new RuleException("알 수 없는 관리 항목입니다.");
+                throw new RuleException("알 수 없는 관리 항목");
         }
         await _db.SaveChangesAsync();
     }
@@ -719,8 +719,8 @@ public partial class MasterService
     {
         RequireAdmin();
         var lines = (text ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용을 입력해 주세요. 한 줄에 '2028-01-01 신정'처럼 날짜와 이름 하나씩입니다.", "text");
-        if (lines.Count > MaxPasteLines) throw new RuleException($"한 번에 {MaxPasteLines}줄까지 넣을 수 있습니다.", "text");
+        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 한 줄에 '2028-01-01 신정'처럼 날짜와 이름 하나씩", "text");
+        if (lines.Count > MaxPasteLines) throw new RuleException($"한 번에 {MaxPasteLines}줄까지 넣을 수 있음", "text");
 
         var parsed = new List<(DateOnly Date, string Name)>();
         for (var i = 0; i < lines.Count; i++)
@@ -730,10 +730,10 @@ public partial class MasterService
             var ok = m.Success && DateOnly.TryParseExact($"{m.Groups["y"].Value}-{int.Parse(m.Groups["m"].Value):00}-{int.Parse(m.Groups["d"].Value):00}",
                 "yyyy-MM-dd", out date) && date >= Rules.MinDate && date <= Rules.MaxDate;
             if (!ok)
-                throw new RuleException($"{i + 1}번째 줄을 읽지 못했습니다: '{Short(lines[i])}'. '2028-01-01 신정'처럼 날짜와 이름을 TAB 이나 공백으로 나눠 주세요.", "text");
+                throw new RuleException($"{i + 1}번째 줄을 읽지 못함: '{Short(lines[i])}'. '2028-01-01 신정'처럼 날짜와 이름을 TAB 이나 공백으로 나누기", "text");
             var name = m.Groups["name"].Value.Trim();
-            if (name.Length > Limits.HolidayName) throw new RuleException($"{i + 1}번째 줄: 이름은 {Limits.HolidayName}자 이내로 입력해 주세요.", "text");
-            if (parsed.Any(x => x.Date == date)) throw new RuleException($"{i + 1}번째 줄: {date:yyyy-MM-dd} 이(가) 두 번 들어 있습니다.", "text");
+            if (name.Length > Limits.HolidayName) throw new RuleException($"{i + 1}번째 줄: 이름은 {Limits.HolidayName}자 이내로 입력", "text");
+            if (parsed.Any(x => x.Date == date)) throw new RuleException($"{i + 1}번째 줄: {date:yyyy-MM-dd} 이(가) 두 번 들어 있음", "text");
             parsed.Add((date, name));
         }
 
@@ -747,7 +747,7 @@ public partial class MasterService
                 null, string.Join(", ", added.OrderBy(x => x.Date).Select(x => $"{x.Date:yyyy-MM-dd} {x.Name}")));
         await _db.SaveChangesAsync();
         var skipped = parsed.Count - added.Count;
-        Notice = $"공휴일 {added.Count}건을 추가했습니다" + (skipped > 0 ? $"(이미 있는 날짜 {skipped}건은 건너뜀)" : "") + ". "
+        Notice = $"공휴일 {added.Count}건 추가 완료" + (skipped > 0 ? $"(이미 있는 날짜 {skipped}건은 건너뜀)" : "") + ". "
             + (added.Count == 0 ? "" : await HolidayImpactAsync(before, before.Concat(added.Select(x => x.Date)).ToList(), added.Select(x => x.Date).ToList()));
     }
 
@@ -773,10 +773,10 @@ public partial class MasterService
             violations += broken;
         }
         LastImpact = (titles.Count, violations);
-        if (titles.Count == 0) return "일정에 걸리는 진행 과제가 없습니다.";
+        if (titles.Count == 0) return "일정에 걸리는 진행 과제가 없음";
         var names = string.Join(", ", titles.Take(3)) + (titles.Count > 3 ? $" 외 {titles.Count - 3}건" : "");
         return $"영향받는 진행 과제 {titles.Count}건({names})" +
-            (violations > 0 ? $" · 선행 관계를 어기게 된 작업 {violations}건 — 과제 상세에서 일정을 확인해 주세요." : " — 근무일 기간과 지연 일수가 바뀔 수 있습니다.");
+            (violations > 0 ? $" · 선행 관계를 어기게 된 작업 {violations}건 — 과제 상세에서 일정 확인" : " — 근무일 기간과 지연 일수가 바뀔 수 있음");
     }
 
     // 마지막 공휴일 변경의 영향 (진행 과제 수, 새 의존 위반 작업 수) — 시험용
@@ -789,12 +789,12 @@ public partial class MasterService
         RequireAdmin();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == input.UserId) ?? throw NotFound();
         if (!AccessOptions.TryParseIp(input.Ip, out var parsed))
-            throw new RuleException("IP 주소 형식이 아닙니다. 예: 10.1.2.3", "ip");
+            throw new RuleException("IP 주소 형식이 아님. 예: 10.1.2.3", "ip");
         // 접속할 때와 같은 모양으로 저장해야 찾을 수 있다
         var ip = UserGateMiddleware.NormalizeIp(parsed);
         var addr = await _db.UserAddresses.Include(a => a.User).FirstOrDefaultAsync(a => a.Ip == ip);
         if (addr != null && addr.UserId != user.Id)
-            throw new RuleException($"이 IP 는 '{addr.User?.Name}' 님에 연결돼 있습니다. 먼저 그 연결을 해제해 주세요.", "ip");
+            throw new RuleException($"이 IP 는 '{addr.User?.Name}' 님에 연결돼 있음. 먼저 그 연결 해제", "ip");
         if (addr == null)
         {
             _db.UserAddresses.Add(new UserAddress { Ip = ip, UserId = user.Id, LastSeenAt = _clock.UtcNow });
@@ -810,7 +810,7 @@ public partial class MasterService
         RequireAdmin();
         var addr = await _db.UserAddresses.Include(a => a.User).FirstOrDefaultAsync(a => a.UserId == input.UserId && a.Ip == input.Ip) ?? throw NotFound();
         // 자기 기기의 연결을 끊으면 관리자 이름으로 다시 연결할 수 없어 스스로 잠긴다
-        if (addr.Ip == _me.Ip) throw new RuleException("지금 쓰고 있는 기기의 IP 는 해제할 수 없습니다.", "ip");
+        if (addr.Ip == _me.Ip) throw new RuleException("지금 쓰고 있는 기기의 IP 는 해제할 수 없음", "ip");
         _db.UserAddresses.Remove(addr);
         _changes.Add("ip", addr.UserId, $"IP 연결 해제: {addr.User?.Name} — {addr.Ip}", addr.Ip, null);
         await _db.SaveChangesAsync();
@@ -900,7 +900,7 @@ public partial class MasterService
                 break;
             }
             default:
-                throw new RuleException("순서를 바꿀 수 없는 항목입니다.");
+                throw new RuleException("순서를 바꿀 수 없는 항목");
         }
         await _db.SaveChangesAsync();
     }
@@ -925,7 +925,7 @@ public partial class MasterService
         TemplateWork e;
         if (input.Id == null)
         {
-            if (input.ParentId == null) throw new RuleException("단계를 먼저 선택해 주세요.");
+            if (input.ParentId == null) throw new RuleException("단계를 먼저 선택");
             await RequireParentAsync(_db.StageTemplates.Where(t => t.Id == input.ParentId.Value), "단계");
             var siblings = await _db.TemplateWorks.Where(t => t.StageTemplateId == input.ParentId.Value).ToListAsync();
             e = new TemplateWork { StageTemplateId = input.ParentId.Value, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };
@@ -938,12 +938,12 @@ public partial class MasterService
             var family = await _db.TemplateWorks.AsNoTracking().Where(t => t.StageTemplateId == e.StageTemplateId)
                 .Select(t => new { t.Id, t.PredecessorTemplateWorkId }).ToListAsync();
             if (pred == e.Id || family.All(t => t.Id != pred))
-                throw new RuleException("선행 작업은 같은 단계의 다른 작업 템플릿에서 골라 주세요.", "predecessorId");
+                throw new RuleException("선행 작업은 같은 단계의 다른 작업 템플릿에서 선택", "predecessorId");
             // 고른 선행에서 거슬러 올라가 이 작업이 나오면 순환이다
             var edges = family.Where(t => t.Id != e.Id && t.PredecessorTemplateWorkId != null)
                 .Select(t => (From: t.PredecessorTemplateWorkId!.Value, To: t.Id)).ToList();
             if (e.Id != 0 && Rules.Reaches(edges, e.Id, pred))
-                throw new RuleException("선행으로 두면 작업 템플릿의 순서가 순환합니다.", "predecessorId");
+                throw new RuleException("선행으로 두면 작업 템플릿의 순서가 순환함", "predecessorId");
         }
         Diff("이름", e.Title, title);
         Diff("시작(근무일)", e.Id == 0 ? null : e.OffsetWorkDays, offset);
@@ -1020,7 +1020,7 @@ public partial class MasterService
     private static async Task RequireParentAsync<T>(IQueryable<T> parent, string what)
     {
         if (!await parent.AnyAsync())
-            throw new RuleException($"{what}을(를) 찾을 수 없습니다. 다른 화면에서 지웠을 수 있으니 새로고침해 주세요.");
+            throw new RuleException($"{what}을(를) 찾을 수 없음. 다른 화면에서 지웠을 수 있으니 새로고침");
     }
 
     private static TEnum ParseEnum<TEnum>(string? value, TEnum fallback) where TEnum : struct, Enum =>
@@ -1028,8 +1028,8 @@ public partial class MasterService
 
     private void RequireAdmin()
     {
-        if (!_me.IsAdmin) throw new RuleException("관리자만 변경할 수 있습니다.");
+        if (!_me.IsAdmin) throw new RuleException("관리자만 변경할 수 있음");
     }
 
-    private static RuleException NotFound() => new("항목을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+    private static RuleException NotFound() => new("항목을 찾을 수 없음. 화면 새로고침");
 }

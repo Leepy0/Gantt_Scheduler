@@ -45,12 +45,12 @@
         if (auto) {
             html = '<span class="title-mode">' + icon('bolt') + '기본 정보로 자동 완성</span>' +
                 (s ? '<span class="muted">규칙 ' + esc(s.rule) + '</span>' : '') +
-                '<span class="muted">입력칸에서 바로 고칠 수 있습니다.</span>';
+                '<span class="muted">입력칸에서 바로 고칠 수 있음</span>';
         } else {
             html = '<span class="title-mode manual">' + icon('edit') + '직접 고친 이름</span>' +
                 (s && s.title && s.title !== titleInput.value ? '<button type="button" class="btn small ghost" data-title-reset>규칙대로: ' + esc(s.title) + '</button>' : '');
         }
-        if (s && s.duplicate && auto) html += '<span class="chip warn" data-title-dup>' + icon('alert') + '같은 이름의 과제가 있습니다</span>';
+        if (s && s.duplicate && auto) html += '<span class="chip warn" data-title-dup>' + icon('alert') + '같은 이름의 과제가 있음</span>';
         titleHint.innerHTML = html;
     }
 
@@ -229,8 +229,8 @@
     function render() {
         if (!rows.length) {
             bodyEl.innerHTML = '<tr class="tree-empty"><td colspan="7">' + (categoryId()
-                ? '단계가 없습니다. 템플릿으로 채우거나 \'단계 추가\'를 눌러 주세요.'
-                : '유형을 고르면 기본 단계로 채웁니다.') + '</td></tr>';
+                ? '단계가 없음. 템플릿으로 채우거나 \'단계 추가\' 누르기'
+                : '유형을 고르면 기본 단계로 채움') + '</td></tr>';
             renderStatus();
             return;
         }
@@ -272,7 +272,7 @@
         if (summary && summary.errorCount) html += '<span class="chip alarm" data-tree-errors>' + icon('alert') + '문제 ' + summary.errorCount + '줄</span>';
         else if (summary && rows.length) html += '<span class="chip ok" data-tree-ok>' + icon('check') + '확인됨</span>';
         if (summary && summary.newOwners && summary.newOwners.length)
-            html += '<span class="hint" data-tree-new-owners>목록에 없는 담당 ' + esc(summary.newOwners.join(', ')) + ' 은(는) 새 사용자로 등록됩니다.</span>';
+            html += '<span class="hint" data-tree-new-owners>목록에 없는 담당 ' + esc(summary.newOwners.join(', ')) + ' 은(는) 새 사용자로 등록됨</span>';
         statusEl.innerHTML = html;
     }
 
@@ -391,7 +391,7 @@
         var i = indexOf(id);
         var r = rows[i];
         if (r.k === k) return;
-        if (k === 'w' && i === 0) { App.toast('첫 줄은 단계여야 합니다.', 'error'); return; }
+        if (k === 'w' && i === 0) { App.toast('첫 줄은 단계여야 함', 'error'); return; }
         if (k === 'w') { r.k = 'w'; r.owner = ''; r.start = ''; r.end = ''; delete r.par; }
         else { r.k = 's'; r.end = ''; r.par = false; delete r.pred; }
         rows.forEach(function (x) { if (x.pred === id && r.k === 's') delete x.pred; });
@@ -500,12 +500,12 @@
     // ── 출발점 ──
     async function confirmReplace() {
         if (pristine || !rows.length) return true;
-        return App.confirm({ title: '표 바꾸기', message: '지금 표에서 고친 내용이 사라집니다. 바꿀까요?', verb: '바꾸기' });
+        return App.confirm({ title: '표 바꾸기', message: '지금 표에서 고친 내용이 사라짐. 바꾸기?', verb: '바꾸기' });
     }
 
     function needCategory() {
         if (categoryId()) return false;
-        App.toast('유형을 먼저 골라 주세요.', 'error');
+        App.toast('유형을 먼저 선택', 'error');
         return true;
     }
 
@@ -553,7 +553,7 @@
             wide: true,
             html: '<label class="field"><span class="label">과제 찾기</span><input name="q" type="search" placeholder="과제명 일부 (비우면 같은 유형의 최근 과제)" autocomplete="off" /></label>' +
                 '<div class="similar-list" data-similar></div>' +
-                '<p class="hint">단계·작업 이름과 담당, 기간·선행을 가져오고 날짜는 지금 착수일에 맞춰 근무일로 옮깁니다(복제와 같은 규칙). 선행은 \'끝나면 시작\'으로 가져옵니다.</p>',
+                '<p class="hint">단계·작업 이름과 담당, 기간·선행을 가져오고 날짜는 지금 착수일에 맞춰 근무일로 옮김(복제와 같은 규칙). 선행은 \'끝나면 시작\'으로 가져옴</p>',
             onOpen: function (f, sheet) {
                 var list = f.querySelector('[data-similar]');
                 async function search() {
@@ -562,7 +562,7 @@
                         list.innerHTML = r.projects.length ? r.projects.map(function (p) {
                             return '<button type="button" class="similar-item" data-source="' + p.id + '"><span class="similar-title">' + esc(p.title) + '</span>' +
                                 '<span class="hint">' + esc(p.category) + ' · ' + esc(p.state) + ' · 착수 ' + esc(p.startDate) + ' · 단계 ' + p.stages + ' · 작업 ' + p.works + '</span></button>';
-                        }).join('') : '<p class="column-empty">찾은 과제가 없습니다.</p>';
+                        }).join('') : '<p class="column-empty">찾은 과제가 없음</p>';
                     } catch (err) { sheet.setError(err.message); }
                 }
                 f.elements.q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(search, 300); });
@@ -594,16 +594,16 @@
                 '<textarea name="text" rows="10" spellcheck="false" placeholder="' + esc(COLS.join(',')) + '"></textarea></label>' +
                 '<div class="inline-btns"><button type="button" class="btn small" data-paste-sample>' + icon('copy') + '샘플 CSV 복사</button>' +
                 '<a class="btn small" data-paste-download href="' + url('PasteSample', q({ categoryId: categoryId(), start: startValue(), download: 'true' })) + '" download>' + icon('download') + '샘플 CSV 파일</a></div>' +
-                '<p class="hint">칸: ' + esc(COLS.join(' · ')) + '. 쉼표나 TAB, 한 줄에 하나. 작업명이 비면 단계 줄(목표 종료 = 단계 목표일, 동시에 글자 = 앞 단계와 동시), 있으면 그 단계의 작업입니다. ' +
-                '가져온 뒤 표에서 고칠 수 있습니다. 지금 표는 바뀝니다.</p>',
+                '<p class="hint">칸: ' + esc(COLS.join(' · ')) + '. 쉼표나 TAB, 한 줄에 하나. 작업명이 비면 단계 줄(목표 종료 = 단계 목표일, 동시에 글자 = 앞 단계와 동시), 있으면 그 단계의 작업. ' +
+                '가져온 뒤 표에서 고칠 수 있음. 지금 표는 바뀜</p>',
             onOpen: function (f, sheet) {
                 if (initial) f.elements.text.value = initial;
                 f.querySelector('[data-paste-sample]').addEventListener('click', function (e) {
                     App.busy(e.currentTarget, async function () {
                         try {
                             var r = await App.get(url('PasteSample', q({ categoryId: categoryId(), start: startValue() })));
-                            if (await App.copyText(r.text)) App.toast('샘플 CSV 를 복사했습니다. Excel 에서 고친 뒤 붙여 넣으세요.');
-                            else { f.elements.text.value = r.text; App.toast('클립보드를 쓸 수 없어 샘플을 입력칸에 넣었습니다.'); }
+                            if (await App.copyText(r.text)) App.toast('샘플 CSV 복사 완료. Excel 에서 고친 뒤 붙여 넣기');
+                            else { f.elements.text.value = r.text; App.toast('클립보드를 쓸 수 없어 샘플을 입력칸에 넣음'); }
                         } catch (err) { sheet.setError(err.message); }
                     });
                 });
@@ -611,7 +611,7 @@
             },
             onSubmit: async function (f) {
                 var text = f.elements.text.value;
-                if (!text.trim()) { var bad = new Error('붙여 넣을 내용을 넣어 주세요.'); bad.field = 'text'; throw bad; }
+                if (!text.trim()) { var bad = new Error('붙여 넣을 내용 넣기'); bad.field = 'text'; throw bad; }
                 var r = await App.post(url('PastePreview'), { categoryId: categoryId(), startDate: startValue() || null, text: text });
                 // 읽지 못한 값(날짜 형식 등)은 표로 옮기면 사라지므로, 붙여 넣은 글에서 고치게 한다
                 var issues = [];
@@ -622,7 +622,7 @@
                     issues.sort(function (a, b) { return a.line - b.line; });
                     var msg = issues.slice(0, 5).map(function (i) { return i.line + '번째 줄: ' + i.text; }).join(' / ') +
                         (issues.length > 5 ? ' 외 ' + (issues.length - 5) + '건' : '');
-                    var e = new Error('고칠 줄이 있습니다. ' + msg); e.field = 'text'; throw e;
+                    var e = new Error('고칠 줄이 있음. ' + msg); e.field = 'text'; throw e;
                 }
                 if (!(await confirmReplace())) return false;
                 setRows(fromPreview(r.preview), '붙여 넣은 표');
@@ -660,14 +660,14 @@
         pasteText.value = toText();
         if (!rows.length) {
             e.preventDefault();
-            App.toast('단계를 하나 이상 넣어 주세요.', 'error');
+            App.toast('단계를 하나 이상 넣기', 'error');
             return;
         }
         if (summary && previewedText === pasteText.value && summary.errorCount) {
             e.preventDefault();
             var bad = bodyEl.querySelector('.row-bad') || statusEl;
             bad.scrollIntoView({ block: 'center' });
-            App.toast('표에 문제 있는 줄 ' + summary.errorCount + '개가 있습니다. 고친 뒤 등록해 주세요.', 'error');
+            App.toast('표에 문제 있는 줄 ' + summary.errorCount + '개가 있음. 고친 뒤 등록', 'error');
         }
     });
 

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace GanttScheduler.Pages.Groups;
 
-// 프로젝트 상세: 묶인 과제의 요약 막대(누르면 단계가 펼쳐진다)·과제 간 단계 연결·가동 목표선, 과제 넣고 빼기, 프로젝트 정보 수정·삭제.
+// 프로젝트 상세: 묶인 과제의 요약 막대(누르면 단계가 펼쳐진다)·과제 간 단계 연결·완료 목표선, 과제 넣고 빼기, 프로젝트 정보 수정·삭제.
 // 간트는 화면 JSON(page-data)으로 group.js 가 그리고, 변경은 폼을 보내고 같은 화면으로 돌아온다
 public class DetailModel : PageModel
 {

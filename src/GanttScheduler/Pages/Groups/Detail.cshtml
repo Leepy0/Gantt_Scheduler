@@ -34,15 +34,15 @@
     <div class="kpi"><span class="kpi-label">진행률</span><span class="kpi-value">@s.Progress%</span><span class="kpi-sub">과제 기간 가중</span></div>
     <div class="kpi"><span class="kpi-label">예상 종료</span><span class="kpi-value">@(s.Expected?.ToString("MM-dd") ?? "미정")</span>
         <span class="kpi-sub">@(s.ExpectedBy ?? "일정 없음")</span></div>
-    <div class="kpi @(s.Slack < 0 ? "alarm" : "")" id="group-slack"><span class="kpi-label">가동 목표 @(g.TargetDate?.ToString("MM-dd") ?? "미정") 대비</span>
+    <div class="kpi @(s.Slack < 0 ? "alarm" : "")" id="group-slack"><span class="kpi-label">완료 목표 @(g.TargetDate?.ToString("MM-dd") ?? "미정") 대비</span>
         <span class="kpi-value">@(s.Slack == null ? "-" : s.Slack < 0 ? $"{-s.Slack}일 초과" : $"여유 {s.Slack}일")</span>
-        <span class="kpi-sub">@(g.TargetDate == null ? "정보 수정에서 가동 목표일을 정하세요" : "근무일")</span></div>
+        <span class="kpi-sub">@(g.TargetDate == null ? "정보 수정에서 완료 목표일 지정" : "근무일")</span></div>
 </section>
 
 <section class="card">
     <header class="card-head">
         <h2>일정</h2>
-        <span class="muted">과제 이름 옆 화살표로 단계를 펼칩니다</span>
+        <span class="muted">과제 이름 옆 화살표로 단계를 펼침</span>
         <span class="spacer"></span>
         <div class="seg small" id="zoom" role="group" aria-label="간트 칸 단위">
             <button type="button" data-zoom="day">일</button>
@@ -53,7 +53,7 @@
     </header>
     @if (g.Members.Count == 0)
     {
-        <p class="empty" id="gantt-empty">아직 묶인 과제가 없습니다. 아래 '과제 넣기'에서 과제를 고르세요.</p>
+        <p class="empty" id="gantt-empty">아직 묶인 과제가 없음. 아래 '과제 넣기'에서 과제 선택</p>
     }
     else
     {
@@ -65,14 +65,14 @@
             <span><i class="lg over"></i>목표 초과 완료</span>
             <span><i class="lg late"></i>지연</span>
             <span><i class="lg link"></i>과제 간 단계 연결</span>
-            <span><i class="lg goal"></i>가동 목표</span>
+            <span><i class="lg goal"></i>완료 목표</span>
         </div>
         @if (g.Links.Count > 0)
         {
             <ul class="group-links" id="group-links">
                 @foreach (var l in g.Links)
                 {
-                    <li class="@(l.Violated ? "alarm" : "")">@if (l.Violated) {<svg class="ic"><use href="#i-alert" /></svg>}@l.Text@(l.Violated ? " — 후행 단계 목표일이 선행보다 이릅니다" : "")</li>
+                    <li class="@(l.Violated ? "alarm" : "")">@if (l.Violated) {<svg class="ic"><use href="#i-alert" /></svg>}@l.Text@(l.Violated ? " — 후행 단계 목표일이 선행보다 앞섬" : "")</li>
                 }
             </ul>
         }
@@ -100,7 +100,7 @@
                             <td class="r">
                                 <form method="post" asp-page-handler="Remove" asp-route-id="@g.Id">
                                     <input type="hidden" name="ProjectId" value="@m.Id" /><input type="hidden" name="ProjectVersion" value="@m.Version" />
-                                    <button type="submit" class="btn small ghost" data-remove="@m.Id" title="프로젝트에서 빼기 — 과제는 그대로 남습니다">빼기</button>
+                                    <button type="submit" class="btn small ghost" data-remove="@m.Id" title="프로젝트에서 빼기 — 과제는 그대로 남음">빼기</button>
                                 </form>
                             </td>
                         </tr>
@@ -111,7 +111,7 @@
     }
     <form method="post" asp-page-handler="Add" asp-route-id="@g.Id" class="group-add" id="group-add">
         <label class="field">
-            <span class="label">과제 넣기 <span class="opt">어느 프로젝트에도 없는 과제만 고를 수 있습니다</span></span>
+            <span class="label">과제 넣기 <span class="opt">어느 프로젝트에도 없는 과제만 고를 수 있음</span></span>
             <select name="ProjectId" required>
                 <option value="">과제 고르기</option>
                 @foreach (var c in Model.Candidates)
@@ -135,7 +135,7 @@
                 <input name="Owner" value="@g.Owner" maxlength="@Limits.UserName" list="group-users" required autocomplete="off" /></label>
         </div>
         <div class="field-row">
-            <label class="field"><span class="label">가동 목표일 <span class="opt">선택</span></span>
+            <label class="field"><span class="label">완료 목표일 <span class="opt">선택</span></span>
                 <input type="date" name="TargetDate" value="@g.TargetDate?.ToString("yyyy-MM-dd")" /></label>
             <label class="field"><span class="label">상태</span>
                 <select name="State">
@@ -155,7 +155,7 @@
     {
         <form method="post" asp-page-handler="Delete" asp-route-id="@g.Id" class="group-delete">
             <input type="hidden" name="Version" value="@g.Version" />
-            <button type="submit" class="btn danger" id="group-delete" data-confirm="프로젝트 '@g.Name'을(를) 지울까요? 묶인 과제는 그대로 남고 묶음만 풀립니다.">프로젝트 삭제</button>
+            <button type="submit" class="btn danger" id="group-delete" data-confirm="프로젝트 '@g.Name'을(를) 삭제? 묶인 과제는 그대로 남고 묶음만 풀림">프로젝트 삭제</button>
         </form>
     }
 </details>

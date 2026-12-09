@@ -54,7 +54,7 @@ public class ProjectTitleRulesTests
         Assert.Contains(bad.Issues, i => i.Line == 2 && i.Message.Contains("없는 작업"));
 
         var cycle = TemplateSetText.Parse("A,,,1,,\nA,가,0,1,나,\nA,나,0,1,가,");
-        Assert.Single(cycle.Issues, i => i.Message.Contains("돌고"));
+        Assert.Single(cycle.Issues, i => i.Message.Contains("순환"));
         Assert.Contains("단계를 하나 이상", Assert.Single(TemplateSetText.Parse("").Issues).Message);
     }
 

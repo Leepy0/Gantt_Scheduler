@@ -91,7 +91,7 @@
             setError(li, null);
             if (!r.work) {
                 // 내 할 일에서 빠짐(완료 등) — 잠깐 알리고 행을 뺀다
-                App.toast('"' + w.title + '" 작업을 완료했습니다.');
+                App.toast('"' + w.title + '" 작업을 완료');
                 li.remove();
                 recount();
                 return;
@@ -103,7 +103,7 @@
             void li.offsetWidth;       // 저장 표시(잠깐 색)를 다시 보이게
             li.classList.add('saved');
             recount();
-            App.toast(moved ? '저장했습니다. 묶음을 옮겼습니다.' : '저장했습니다.');
+            App.toast(moved ? '저장 완료. 묶음을 옮김' : '저장 완료');
         } catch (err) {
             if (err.status === 409 && err.data && err.data.work) {
                 // 다른 사람이 먼저 고침 — 최신 값으로 다시 그리고(입력한 진행 내용은 남긴다) 다시 누르게 한다
@@ -112,7 +112,7 @@
                 recount();
             } else if (err.status === 409 && err.data && err.data.conflict) {
                 // 그 사이 다른 사람이 완료했거나 담당을 바꿔 내 할 일에서 빠짐 — 옛 값으로 다시 그리면 누를 때마다 409 만 나므로 행을 뺀다
-                App.toast('"' + w.title + '" 작업은 다른 사용자가 먼저 바꿔 내 할 일에서 빠졌습니다.');
+                App.toast('"' + w.title + '" 작업은 다른 사용자가 먼저 바꿔 내 할 일에서 빠짐');
                 li.remove();
                 recount();
                 return;
@@ -137,7 +137,7 @@
                 save(li, { actualStart: (w && w.actualStart) || App.userToday(), actualEnd: App.userToday(), progress: 100 });
             },
             note: function (text) {
-                if (!text) { setError(li, '진행 내용을 입력해 주세요.'); return; }
+                if (!text) { setError(li, '진행 내용 입력'); return; }
                 save(li, {});
             }
         });

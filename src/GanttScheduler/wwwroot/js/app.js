@@ -125,7 +125,7 @@
         try {
             res = await fetch(url, options);
         } catch (err) {
-            throw fail('서버에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+            throw fail('서버에 연결하지 못함. 네트워크를 확인한 뒤 다시 시도');
         }
         var body = null;
         try { body = await res.json(); } catch (err) { /* JSON 이 아닌 응답 */ }
@@ -136,8 +136,8 @@
             var err = body && body.error
                 ? fail(body.error, body.field)
                 : res.status === 503
-                    ? fail('서버를 업데이트하는 중입니다. 잠시 후 다시 시도해 주세요. 입력한 내용은 그대로 있습니다.')
-                    : fail('요청을 처리하지 못했습니다(' + res.status + (errorId ? ', 오류 번호 ' + errorId : '') + '). 잠시 후 다시 시도해 주세요.');
+                    ? fail('서버를 업데이트하는 중. 잠시 후 다시 시도. 입력한 내용은 그대로 있음')
+                    : fail('요청을 처리하지 못함(' + res.status + (errorId ? ', 오류 번호 ' + errorId : '') + '). 잠시 후 다시 시도');
             err.status = res.status;
             err.errorId = errorId || null;
             err.data = body;          // 409(동시 수정) 처럼 화면이 후속 처리를 해야 하는 응답에 쓴다
@@ -192,7 +192,7 @@
             }
         } catch (e) { /* 아래 방법으로 */ }
         // 모달 창(showModal)이 열려 있으면 그 밖의 문서는 비활성(inert)이라, body 에 둔 textarea 는 선택되지 않는다.
-        // 그래도 execCommand 는 true 를 돌려줘 '복사했습니다'만 뜨고 클립보드는 비므로, 열린 창 안에 둔다
+        // 그래도 execCommand 는 true 를 돌려줘 '복사 완료'만 뜨고 클립보드는 비므로, 열린 창 안에 둔다
         var before = document.activeElement;
         var host = (before && before.closest && before.closest('dialog[open]'))
             || [].slice.call(document.querySelectorAll('dialog[open]')).pop() || document.body;
@@ -358,7 +358,7 @@
             var differs = areas.some(function (el, i) { var v = saved[draftName(el, i)]; return v != null && v !== el.value; });
             if (!differs) return;
             var note = dlg.querySelector('[data-draft-note]');
-            note.innerHTML = App.icon('edit') + '<span>저장하지 않고 닫은 작성 내용이 있습니다.</span>' +
+            note.innerHTML = App.icon('edit') + '<span>저장하지 않고 닫은 작성 내용이 있음</span>' +
                 '<span class="spacer"></span><button type="button" class="btn small" data-draft-restore>복원</button>' +
                 '<button type="button" class="btn small ghost" data-draft-drop>버리기</button>';
             note.hidden = false;
@@ -422,7 +422,7 @@
                     note.setAttribute('data-conflict-note', key);
                     if (field) host.appendChild(note); else errorEl.insertAdjacentElement('afterend', note);
                 }
-                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' — 그 값으로 바꿨습니다' : '') + '</span>';
+                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' — 그 값으로 바꿈' : '') + '</span>';
             },
             clearConflictNotes: function () {
                 form.querySelectorAll('[data-conflict-note]').forEach(function (n) { n.remove(); });
@@ -435,7 +435,7 @@
             if (asking || !dlg.open) return;
             if (sheet.isDirty()) {
                 asking = true;
-                var ok = await App.confirm({ title: '작성 중인 내용', message: '작성 중인 내용을 버릴까요? 저장하지 않은 입력이 사라집니다.', verb: '버리기' });
+                var ok = await App.confirm({ title: '작성 중인 내용', message: '작성 중인 내용 버리기? 저장하지 않은 입력이 사라짐', verb: '버리기' });
                 asking = false;
                 if (!ok) return;
                 if (draftKey) App.draft.clear(draftKey);
@@ -575,7 +575,7 @@
         hint.className = 'hint';
         hint.id = 'name-hint-' + (++hintSeq);
         hint.setAttribute('data-name-hint', '');
-        hint.textContent = '목록에 없는 이름 — 새 담당자로 등록됩니다';
+        hint.textContent = '목록에 없는 이름 — 새 담당자로 등록됨';
         input.insertAdjacentElement('afterend', hint);
         input.setAttribute('aria-describedby', hint.id);
         function sync() {
@@ -594,7 +594,7 @@
         // 서버 값과 달라지므로 속성으로 받는다
         var build = document.documentElement.getAttribute('data-build');
         var pollers = [];
-        // 화면별로 1분 확인에 얹을 일 (상세 화면의 '다른 사용자가 바꿨습니다' 확인 등). 서버가 정상일 때만 부른다
+        // 화면별로 1분 확인에 얹을 일 (상세 화면의 '다른 사용자가 바꿈' 확인 등). 서버가 정상일 때만 부른다
         App.onPoll = function (fn) { pollers.push(fn); };
         if (!build || !window.fetch) return;
         var el = null, state = '', fails = 0, timer = null;
@@ -608,13 +608,13 @@
             el.className = 'notice' + (kind === 'offline' ? ' alarm' : '');
             el.setAttribute('role', kind === 'offline' ? 'alert' : 'status');
             if (kind === 'new') {
-                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용되었습니다. 새로 고치면 반영됩니다.</span>' +
+                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용됨. 새로 고치면 반영됨</span>' +
                     '<button type="button" class="btn small">새로 고침</button>';
                 el.querySelector('button').addEventListener('click', function () { location.reload(); });
             } else if (kind === 'updating') {
-                el.innerHTML = '<span class="spinner"></span><span>서버를 업데이트하는 중입니다. 끝나면 자동으로 다시 연결됩니다.</span>';
+                el.innerHTML = '<span class="spinner"></span><span>서버를 업데이트하는 중. 끝나면 자동으로 다시 연결됨</span>';
             } else {
-                el.innerHTML = App.icon('alert') + '<span>서버에 연결할 수 없습니다. 다시 연결하는 중입니다.</span>';
+                el.innerHTML = App.icon('alert') + '<span>서버에 연결할 수 없음. 다시 연결하는 중</span>';
             }
             document.body.appendChild(el);
         }

@@ -137,7 +137,7 @@ public class UserAdminTests : IClassFixture<TestDb>
             await s.Db.SaveChangesAsync();
             // 시험 준비가 모든 참조 열을 채웠는지 — 새 참조가 생기면 여기에도 행을 더해야 병합 시험이 의미가 있다
             foreach (var (refName, table, column) in UserColumns(s.Db))
-                Assert.True(await CountAsync(s.Db, table, column, fromId) > 0, $"{refName} 에 시험 행이 없습니다");
+                Assert.True(await CountAsync(s.Db, table, column, fromId) > 0, $"{refName} 에 시험 행이 없음");
         }
 
         int projectVersion;
@@ -150,14 +150,14 @@ public class UserAdminTests : IClassFixture<TestDb>
             await Assert.ThrowsAsync<RuleException>(() => People(s).MergeAsync(new MergeInput(s.Me.Id, intoId, null)));
             var result = await People(s).MergeAsync(new MergeInput(fromId, intoId, "이름 오타"));
             Assert.Equal(1, result.Projects);
-            Assert.Contains("병합 오타 님을 병합 원본 님으로 합쳤습니다", result.Text);
+            Assert.Contains("병합 오타 님을 병합 원본 님으로 합침", result.Text);
         }
 
         using (var s = _db.NewScope())
         {
             // 병합 뒤 from 을 가리키는 행 0 (모든 참조 열)
             foreach (var (refName, table, column) in UserColumns(s.Db))
-                Assert.True(await CountAsync(s.Db, table, column, fromId) == 0, $"{refName} 에 옮기지 않은 행이 남았습니다");
+                Assert.True(await CountAsync(s.Db, table, column, fromId) == 0, $"{refName} 에 옮기지 않은 행이 남음");
             Assert.False(await s.Db.Users.AnyAsync(u => u.Id == fromId));
             var into = await s.Db.Users.SingleAsync(u => u.Id == intoId);
             Assert.True(into.IsAdmin);                                   // 관리자 권한은 합집합

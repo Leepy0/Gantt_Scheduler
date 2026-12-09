@@ -13,8 +13,8 @@ public class HelpModel : PageModel
     {
         ("concepts", "과제 · 단계 · 작업"),
         ("groups", "프로젝트 — 여러 과제 묶어 보기"),
-        ("state", "상태는 어떻게 정해지나"),
-        ("reason", "목표일을 바꿀 때 사유"),
+        ("state", "상태 판정 기준"),
+        ("reason", "목표일 변경 사유"),
         ("cascade", "연쇄 이동"),
         ("parallel", "동시 진행 단계 · 작업에 맞춘 목표일"),
         ("paste", "CSV 로 한 번에 넣기"),

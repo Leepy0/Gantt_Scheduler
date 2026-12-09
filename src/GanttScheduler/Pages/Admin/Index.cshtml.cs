@@ -188,7 +188,7 @@ public class IndexModel : PageModel
     {
         try
         {
-            if (!_me.IsAdmin) throw new RuleException("관리자만 시험 메일을 보낼 수 있습니다.");
+            if (!_me.IsAdmin) throw new RuleException("관리자만 시험 메일을 보낼 수 있음");
             var digest = HttpContext.RequestServices.GetRequiredService<DigestService>();
             await digest.SendTestAsync(input.Email, _me.Name, HttpContext.RequestAborted);
             return new JsonResult(new { ok = true });

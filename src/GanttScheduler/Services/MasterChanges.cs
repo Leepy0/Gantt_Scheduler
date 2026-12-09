@@ -115,8 +115,8 @@ public sealed class MasterLog : ISaveHook
     // 변경 이력 조회(관리자만). 최근 순, 쪽마다 PageSize 줄
     public async Task<MasterChangePage> ListAsync(MasterChangeFilter f)
     {
-        if (_me?.IsAdmin != true) throw new RuleException("관리 변경 이력은 관리자만 볼 수 있습니다.");
-        if (f.From != null && f.To != null && f.From > f.To) throw new RuleException("기간의 시작이 끝보다 늦습니다.", "from");
+        if (_me?.IsAdmin != true) throw new RuleException("관리 변경 이력은 관리자만 볼 수 있음");
+        if (f.From != null && f.To != null && f.From > f.To) throw new RuleException("기간의 시작이 끝보다 늦음", "from");
         var q = _db.MasterChanges.AsNoTracking();
         if (!string.IsNullOrEmpty(f.Kind)) q = q.Where(c => c.Kind == f.Kind);
         if (f.From != null)

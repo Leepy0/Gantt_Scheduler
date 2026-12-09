@@ -272,7 +272,7 @@ public static class Rules
     public static void ValidateLag(int lagDays, string field = "predecessors")
     {
         if (lagDays < 0 || lagDays > MaxLagDays)
-            throw new RuleException($"의존 간격은 0~{MaxLagDays} 근무일로 입력해 주세요.", field);
+            throw new RuleException($"의존 간격은 0~{MaxLagDays} 근무일로 입력", field);
     }
 
     // 의존 관계 하나가 후행 작업에 거는 가장 이른 시작일 (결과는 근무일). 의존 판정은 모두 이 함수를 거친다 —
@@ -326,7 +326,7 @@ public static class Rules
     public static LinkType ParseLinkType(string? value, string field = "predecessors") =>
         string.IsNullOrWhiteSpace(value) ? LinkType.FS
         : Enum.TryParse<LinkType>(value.Trim(), ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
-        : throw new RuleException("의존 유형을 다시 선택해 주세요.", field);
+        : throw new RuleException("의존 유형을 다시 선택", field);
 
     // 작업의 근무일 기간. 주말에만 걸친 작업도 1일로 본다(옮긴 뒤 기간이 0 이 되지 않게)
     public static int WorkDays(WorkItem w, WorkCalendar cal) => Math.Max(1, cal.WorkingDays(w.PlanStart, w.PlanEnd));
@@ -639,7 +639,7 @@ public static class Rules
         if (date == null) return;
         var (min, max) = DateRange(start);
         if (date.Value < min || date.Value > max)
-            throw new RuleException($"{label}은(는) {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요. (착수일 기준 {YearsBeforeStart}년 전 ~ {YearsAfterStart}년 뒤)", field);
+            throw new RuleException($"{label}은(는) {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력. (착수일 기준 {YearsBeforeStart}년 전 ~ {YearsAfterStart}년 뒤)", field);
     }
 
     // 과제 착수일 검사 (등록·수정·복제)
@@ -647,7 +647,7 @@ public static class Rules
     {
         var (min, max) = StartDateRange(today);
         if (date < min || date > max)
-            throw new RuleException($"착수일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요.", field);
+            throw new RuleException($"착수일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력", field);
     }
 
     // 과제의 날짜 중 착수일 start 기준 범위를 벗어난 첫 번째 (착수일을 옮기거나 복제할 때 기존 일정이 범위 밖으로 밀려나는지 본다)
@@ -670,7 +670,7 @@ public static class Rules
     public static void ValidateProgress(int progress)
     {
         if (progress < 0 || progress > 100 || progress % ProgressStep != 0)
-            throw new RuleException("진행률은 0~100 사이 5 단위로 입력합니다.", "progress");
+            throw new RuleException("진행률은 0~100 사이 5 단위로 입력", "progress");
     }
 
     // ── 화면·내보내기가 함께 쓰는 표시 규칙 ─────────────────────────────
@@ -759,7 +759,7 @@ public static class Rules
     public static void ValidateDefaultWorkDays(int? days)
     {
         if (days is int d && (d < 0 || d > MaxDefaultWorkDays))
-            throw new RuleException($"기본 기간은 0~{MaxDefaultWorkDays} 근무일로 입력해 주세요. 정하지 않으려면 비워 둡니다.", "defaultWorkDays");
+            throw new RuleException($"기본 기간은 0~{MaxDefaultWorkDays} 근무일로 입력. 정하지 않으려면 비워 둠", "defaultWorkDays");
     }
 
     // 단계 목표일 초안 (단계 순서대로). 앞 단계 목표일(첫 단계는 착수일)에서 근무일 기본 기간만큼 뒤로 잡는다.
@@ -994,9 +994,9 @@ public static class Rules
     public static void ValidateActuals(DateOnly? actualStart, DateOnly? actualEnd, int progress)
     {
         if (actualEnd != null && actualStart == null)
-            throw new RuleException("실적 종료일을 넣으려면 실적 시작일도 입력해 주세요.", "actualStart");
+            throw new RuleException("실적 종료일을 넣으려면 실적 시작일도 입력", "actualStart");
         if (actualStart != null && actualEnd != null && actualStart.Value > actualEnd.Value)
-            throw new RuleException("실적 시작일이 종료일보다 늦습니다.", "actualStart");
+            throw new RuleException("실적 시작일이 종료일보다 늦음", "actualStart");
         ValidateProgress(progress);
     }
 
@@ -1017,9 +1017,9 @@ public static class Rules
     public static void ValidateTemplateWork(int offsetWorkDays, int durationWorkDays)
     {
         if (offsetWorkDays < 0 || offsetWorkDays > MaxTemplateOffset)
-            throw new RuleException($"시작(단계 시작부터)은 0~{MaxTemplateOffset} 근무일로 입력해 주세요.", "offsetWorkDays");
+            throw new RuleException($"시작(단계 시작부터)은 0~{MaxTemplateOffset} 근무일로 입력", "offsetWorkDays");
         if (durationWorkDays < 1 || durationWorkDays > MaxTemplateDuration)
-            throw new RuleException($"기간은 1~{MaxTemplateDuration} 근무일로 입력해 주세요.", "durationWorkDays");
+            throw new RuleException($"기간은 1~{MaxTemplateDuration} 근무일로 입력", "durationWorkDays");
     }
 
     // 단계마다 시작 기준일(근무일). targets: 단계 순서대로의 목표일(등록할 때 정한 값, 없으면 초안 — 비어 있을 수 있다).
@@ -1237,15 +1237,15 @@ public static class Rules
         return max;
     }
 
-    // 가동 목표일 범위: 착수일 범위와 같은 폭(연도 오타를 잡는다)
+    // 완료 목표일 범위: 착수일 범위와 같은 폭(연도 오타를 잡는다)
     public static void ValidateGroupTarget(DateOnly date, DateOnly today)
     {
         var (min, max) = StartDateRange(today);
         if (date < min || date > max)
-            throw new RuleException($"가동 목표일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요.", "targetDate");
+            throw new RuleException($"완료 목표일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력", "targetDate");
     }
 
-    // 여유: 예상 종료에서 가동 목표일까지의 근무일 거리(앞서면 양수, 넘으면 음수). 어느 하나가 없으면 null
+    // 여유: 예상 종료에서 완료 목표일까지의 근무일 거리(앞서면 양수, 넘으면 음수). 어느 하나가 없으면 null
     public static int? GroupSlack(DateOnly? expected, DateOnly? target, WorkCalendar cal) =>
         expected is { } e && target is { } t ? cal.Distance(e, t) : null;
 

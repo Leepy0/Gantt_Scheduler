@@ -10,7 +10,7 @@
     // 프로젝트(과제 묶음) 상세의 단추는 data-embed-group — 프로젝트 간트 하나만 고른다(주소는 ?group=, 과제 번호 ?project= 와 겹치지 않게)
     var group = btn.getAttribute('data-embed-group');
     var KINDS = group ? [
-        { key: 'group', page: 'Group', param: 'group', id: group, label: '프로젝트 일정', note: '과제별 단계 간트 + 가동 목표 + 이번 주 변경', height: 600, img: '/img/embed-group.png' },
+        { key: 'group', page: 'Group', param: 'group', id: group, label: '프로젝트 일정', note: '과제별 단계 간트 + 완료 목표 + 이번 주 변경', height: 600, img: '/img/embed-group.png' },
     ] : [
         { key: 'gantt', page: 'Gantt', param: 'project', label: '프로젝트 일정', note: '간트 + 이번 주 변경', height: 600, img: '/img/embed-gantt.png' },
         { key: 'schedule', page: 'Schedule', param: 'project', label: '전체 일정', note: '단계별 계획 일정·완료 일자 표', height: 180, img: '/img/embed-schedule.png' },
@@ -53,10 +53,10 @@
                 '<div class="embed-actions">' +
                 '<button type="button" class="btn primary" data-copy="tag">' + App.icon('copy') + '태그 복사</button>' +
                 '<button type="button" class="btn" data-copy="url">' + App.icon('link') + '주소 복사</button>' +
-                '<span class="muted">태그는 사이트 본문 HTML 에 붙여 넣습니다. 높이는 내용에 맞춰 자동으로 바뀝니다.</span></div>' +
+                '<span class="muted">태그는 사이트 본문 HTML 에 붙여 넣음. 높이는 내용에 맞춰 자동으로 바뀜</span></div>' +
                 // 클립보드가 막힌 환경(http 사내망의 일부 브라우저)에서만 글을 보여 직접 복사하게 한다
-                '<div class="field" data-copy-fallback hidden><span class="label">복사가 막혀 있습니다. 아래 글을 Ctrl+C 로 복사해 주세요</span><textarea readonly rows="4"></textarea></div>' +
-                '<p class="form-note">' + App.icon('alert') + '<span>사내 사이트 어디에나 넣을 수 있습니다(관리자가 넣을 수 있는 사이트를 제한했다면 그 사이트만). 읽기 전용이며 바뀐 내용은 30초 안에 반영됩니다.</span></p>' +
+                '<div class="field" data-copy-fallback hidden><span class="label">복사가 막혀 있음. 아래 글을 Ctrl+C 로 복사</span><textarea readonly rows="4"></textarea></div>' +
+                '<p class="form-note">' + App.icon('alert') + '<span>사내 사이트 어디에나 넣을 수 있음(관리자가 넣을 수 있는 사이트를 제한했다면 그 사이트만). 읽기 전용이며 바뀐 내용은 30초 안에 반영됨</span></p>' +
                 '</div>',
             onOpen: function (f, sh) { form = f; sheet = sh; wire(); },
         });
@@ -76,7 +76,7 @@
                 var fallback = form.querySelector('[data-copy-fallback]');
                 App.copyText(text).then(function (ok) {
                     fallback.hidden = ok;
-                    if (ok) { App.toast(isUrl ? '주소를 복사했습니다.' : '태그를 복사했습니다.'); return; }
+                    if (ok) { App.toast(isUrl ? '주소 복사 완료' : '태그 복사 완료'); return; }
                     var ta = fallback.querySelector('textarea');
                     ta.value = text;
                     ta.focus();

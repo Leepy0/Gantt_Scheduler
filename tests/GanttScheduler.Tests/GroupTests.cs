@@ -115,7 +115,7 @@ public class GroupTests : IClassFixture<TestDb>
             Assert.Single(g.Links);
             Assert.False(g.Links[0].Violated);
             Assert.Contains("묶음 시뮬레이션", g.Links[0].Text);
-            // 프로젝트 예상 종료 = 가장 늦은 과제 예상 종료, 여유 = 그날부터 가동 목표까지 근무일
+            // 프로젝트 예상 종료 = 가장 늦은 과제 예상 종료, 여유 = 그날부터 완료 목표까지 근무일
             var last = g.Members.Max(m => m.Expected);
             Assert.Equal(last, g.Summary.Expected);
             Assert.Equal("묶음 AGV", g.Summary.ExpectedBy);

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GanttScheduler.Pages.Embed;
 
-// 임베드: 프로젝트(과제 묶음) 하나의 간트 — 과제마다 요약 줄과 단계 줄, 가동 목표선, 묶인 과제의 이번 주 변경.
+// 임베드: 프로젝트(과제 묶음) 하나의 간트 — 과제마다 요약 줄과 단계 줄, 완료 목표선, 묶인 과제의 이번 주 변경.
 // 주소는 ?group=번호 — ?project= 는 과제 임베드가 과제 번호로 쓰므로 겹치지 않게 따로 둔다
 public class GroupModel : EmbedPage
 {

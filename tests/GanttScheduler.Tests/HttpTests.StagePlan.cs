@@ -75,7 +75,7 @@ public partial class HttpTests
             projectId = id, rows = new[] { new { stageId = Sid(2), targetDate = "2026-10-09", completedDate = (string?)null } },
         }));
         rows = (await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows");
-        Assert.Equal("목표일이 휴일(한글날)입니다.", rows[2].GetProperty("targetNote").GetString());
+        Assert.Equal("목표일이 휴일(한글날)", rows[2].GetProperty("targetNote").GetString());
         var last = Sid(2);
         using var s = _factory.Db.NewScope();
         Assert.Null((await s.Db.Stages.FirstAsync(x => x.Id == last)).TargetDate);

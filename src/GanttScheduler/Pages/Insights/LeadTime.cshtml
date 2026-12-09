@@ -12,8 +12,8 @@
 <partial name="_InsightTabs" />
 
 <div class="toolbar">
-    <p class="muted lead-note">단계 소요일은 앞 단계 완료일(첫 단계는 착수일)부터 그 단계 완료일까지입니다. 완료한 단계만 집계하고, 근무일은 주말·공휴일을 뺀 날 수입니다.
-        목표 대비는 완료일 − 목표일(달력일)이며, 여러 번 미룬 단계는 '지금 목표 대비'보다 '처음 목표 대비'가 실제 지연에 가깝습니다.</p>
+    <p class="muted lead-note">단계 소요일은 앞 단계 완료일(첫 단계는 착수일)부터 그 단계 완료일까지. 완료한 단계만 집계하고, 근무일은 주말·공휴일을 뺀 날 수
+        목표 대비는 완료일 − 목표일(달력일)이며, 여러 번 미룬 단계는 '지금 목표 대비'보다 '처음 목표 대비'가 실제 지연에 가까움</p>
     <span class="spacer"></span>
     @* 0일 표본: 앞 단계와 같은 날(또는 먼저) 완료한 기록 — 몰아서 완료 처리해 실제 기간을 알 수 없다 *@
     <div class="seg small" role="group" aria-label="0일 표본">
@@ -35,12 +35,12 @@
 </div>
 @if (Model.Year != null)
 {
-    <p class="form-note lead-year-note" data-lead-year>@(Model.Year)년에 끝난 완료 과제만 셉니다. 진행 중인 과제가 없으므로 '진행 중 · 평균 초과' 열은 비어 있습니다.</p>
+    <p class="form-note lead-year-note" data-lead-year>@(Model.Year)년에 끝난 완료 과제만 셈. 진행 중인 과제가 없으므로 '진행 중 · 평균 초과' 열은 비어 있음</p>
 }
 
 @if (Model.Groups.All(g => g.Rows.Count == 0))
 {
-    <section class="card"><p class="empty">@(Model.Year != null ? $"{Model.Year}년에 끝난 과제가 없어 통계를 낼 수 없습니다." : "완료한 단계가 아직 없어 통계를 낼 수 없습니다.")</p></section>
+    <section class="card"><p class="empty">@(Model.Year != null ? $"{Model.Year}년에 끝난 과제가 없어 통계를 낼 수 없음" : "완료한 단계가 아직 없어 통계를 낼 수 없음")</p></section>
 }
 
 @foreach (var g in Model.Groups.Where(g => g.Rows.Count > 0))

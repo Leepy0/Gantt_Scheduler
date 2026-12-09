@@ -68,15 +68,15 @@ public class UserAdminService
     public async Task<UserMoveResult> MergeAsync(MergeInput input)
     {
         RequireAdmin();
-        if (input.FromId == input.IntoId) throw new RuleException("같은 사용자끼리는 합칠 수 없습니다.", "intoId");
-        if (input.FromId == _me.Id) throw new RuleException("지금 이 화면을 쓰는 사용자는 다른 사용자로 합칠 수 없습니다. 다른 관리자가 합쳐 주세요.", "fromId");
+        if (input.FromId == input.IntoId) throw new RuleException("같은 사용자끼리는 합칠 수 없음", "intoId");
+        if (input.FromId == _me.Id) throw new RuleException("지금 이 화면을 쓰는 사용자는 다른 사용자로 합칠 수 없음. 다른 관리자가 합치기", "fromId");
         var reason = Reason(input.Reason);
         var from = await _db.Users.FirstOrDefaultAsync(u => u.Id == input.FromId) ?? throw NotFound();
-        var into = await _db.Users.FirstOrDefaultAsync(u => u.Id == input.IntoId) ?? throw new RuleException("합칠 사용자를 다시 골라 주세요.", "intoId");
+        var into = await _db.Users.FirstOrDefaultAsync(u => u.Id == input.IntoId) ?? throw new RuleException("합칠 사용자를 다시 선택", "intoId");
         // 사용 중인 사람을 사용 중지된 사용자로 합치면 IP 가 사용 중지된 사용자에게 붙어 이름 등록 화면으로 밀려나고,
         // 옮겨 간 담당은 알림이 끊긴다. 되살릴지는 관리자가 정하게 막는다(둘 다 사용 중지면 기록만 모으는 것이라 허용)
         if (from.IsActive && !into.IsActive)
-            throw new RuleException($"'{into.Name}' 은(는) 사용이 중지된 사용자입니다. 먼저 다시 사용으로 바꾼 뒤 합쳐 주세요.", "intoId");
+            throw new RuleException($"'{into.Name}' 은(는) 사용이 중지된 사용자. 먼저 다시 사용으로 바꾼 뒤 합치기", "intoId");
         var f = from.Id;
         var t = into.Id;
         var touched = new Dictionary<int, int>();       // 과제 Id → 옮긴 행 수 (과제마다 활동 한 건)
@@ -193,7 +193,7 @@ public class UserAdminService
         _changes.Add("user", t, $"{text} ({summary})" + (reason == null ? "" : $" — {reason}"), from.Name, into.Name);
         _db.Users.Remove(from);
         await SaveAsync();
-        return new UserMoveResult(projectCount, workCount, rows, $"{from.Name} 님을 {into.Name} 님으로 합쳤습니다. ({summary})");
+        return new UserMoveResult(projectCount, workCount, rows, $"{from.Name} 님을 {into.Name} 님으로 합침. ({summary})");
     }
 
     // ── 담당 이관 후 사용 중지 ──────────────────────────────────────
@@ -203,22 +203,22 @@ public class UserAdminService
     public async Task<UserMoveResult> ReassignAsync(ReassignInput input)
     {
         RequireAdmin();
-        if (input.FromId == _me.Id) throw new RuleException("자기 자신은 사용 중지할 수 없습니다.");
+        if (input.FromId == _me.Id) throw new RuleException("자기 자신은 사용 중지할 수 없음");
         var reason = Reason(input.Reason);
         var from = await _db.Users.FirstOrDefaultAsync(u => u.Id == input.FromId) ?? throw NotFound();
         AppUser? to = null;
         if (input.ToId is int toId)
         {
-            if (toId == from.Id) throw new RuleException("다른 사람을 골라 주세요.", "toId");
-            to = await _db.Users.FirstOrDefaultAsync(u => u.Id == toId) ?? throw new RuleException("넘겨받을 사람을 다시 골라 주세요.", "toId");
-            if (!to.IsActive) throw new RuleException($"'{to.Name}' 은(는) 사용이 중지된 사용자입니다. 다른 사람을 골라 주세요.", "toId");
+            if (toId == from.Id) throw new RuleException("다른 사람 선택", "toId");
+            to = await _db.Users.FirstOrDefaultAsync(u => u.Id == toId) ?? throw new RuleException("넘겨받을 사람을 다시 선택", "toId");
+            if (!to.IsActive) throw new RuleException($"'{to.Name}' 은(는) 사용이 중지된 사용자. 다른 사람 선택", "toId");
         }
 
         var projects = !input.Projects ? new List<Project>()
             : (await _db.LiveProjects.Where(p => p.OwnerId == from.Id).ToListAsync()).Where(p => Rules.IsOpenProject(p.State)).ToList();
         var works = !input.Works ? new List<WorkItem>() : await OpenWorks(_db.WorkItems).Include(w => w.Stage)
             .Where(w => w.OwnerId == from.Id || w.CoOwnerId == from.Id).ToListAsync();
-        if ((projects.Count > 0 || works.Count > 0) && to == null) throw new RuleException("넘겨받을 사람을 골라 주세요.", "toId");
+        if ((projects.Count > 0 || works.Count > 0) && to == null) throw new RuleException("넘겨받을 사람 선택", "toId");
 
         var batch = Guid.NewGuid();
         foreach (var p in projects)
@@ -261,7 +261,7 @@ public class UserAdminService
             _changes.Add("user", from.Id, text + (reason == null ? "" : $" — {reason}"), wasActive ? "사용" : "사용 중지", to?.Name);
         await SaveAsync();
         return new UserMoveResult(projects.Count, works.Count, projects.Count + works.Count,
-            projects.Count + works.Count == 0 ? $"{from.Name} 님을 사용 중지했습니다." : $"{summary}의 담당을 {to!.Name} 님에게 넘기고 {from.Name} 님을 사용 중지했습니다.");
+            projects.Count + works.Count == 0 ? $"{from.Name} 님을 사용 중지함" : $"{summary}의 담당을 {to!.Name} 님에게 넘기고 {from.Name} 님을 사용 중지함");
     }
 
     // 미완료 작업: 실적 종료가 없고 단계가 끝나지 않았으며(Rules.IsOpen) 과제가 휴지통이 아닌 진행·보류 과제
@@ -373,23 +373,23 @@ public class UserAdminService
         catch (DbUpdateConcurrencyException)
         {
             // 그 사이 누가 과제·작업을 고쳤다 — 아무것도 바뀌지 않았으니 다시 하면 된다
-            throw new RuleException("그 사이 다른 사람이 과제나 작업을 고쳤습니다. 다시 시도해 주세요.");
+            throw new RuleException("그 사이 다른 사람이 과제나 작업을 고침. 다시 시도");
         }
     }
 
     private static string? Reason(string? reason)
     {
         var r = (reason ?? "").Trim();
-        if (r.Length > Limits.Reason) throw new RuleException($"사유는 {Limits.Reason}자 이내로 입력해 주세요.", "reason");
+        if (r.Length > Limits.Reason) throw new RuleException($"사유는 {Limits.Reason}자 이내로 입력", "reason");
         return r.Length == 0 ? null : r;
     }
 
     private void RequireAdmin()
     {
-        if (!_me.IsAdmin) throw new RuleException("관리자만 사용자를 정리할 수 있습니다.");
+        if (!_me.IsAdmin) throw new RuleException("관리자만 사용자를 정리할 수 있음");
     }
 
-    private static RuleException NotFound() => new("사용자를 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+    private static RuleException NotFound() => new("사용자를 찾을 수 없음. 화면 새로고침");
 }
 
 // 하루 한 번 보존 기간(Access:AddressKeepDays)이 지난 IP 연결을 지운다. 0 이하면 끈다

@@ -11,8 +11,8 @@ var AdminTemplates = (function () {
         return '<div class="field" data-field="titleRule"><span class="label">과제명 규칙 <span class="opt">선택</span></span>' +
             '<input name="titleRule" maxlength="200" autocomplete="off" spellcheck="false" value="' + esc(n.titleRule || '') + '"' + dis + ' data-rule-input />' +
             (isAdmin ? '<div class="rule-palette" data-rule-palette aria-label="넣을 항목"></div>' : '') +
-            '<span class="hint" data-rule-hint>항목을 누르면 커서 자리에 들어갑니다. 값이 없는 항목은 빠지고 빈칸은 하나로 줄입니다. {차수}는 같은 이름의 과제가 있을 때만 2차·3차가 됩니다. ' +
-            '등록 화면은 이 규칙으로 과제명을 채우고, 사람이 바로 고칠 수 있습니다. 바꿔도 이미 등록된 과제의 이름은 그대로입니다.</span>' +
+            '<span class="hint" data-rule-hint>항목을 누르면 커서 자리에 들어감. 값이 없는 항목은 빠지고 빈칸은 하나로 줄임. {차수}는 같은 이름의 과제가 있을 때만 2차·3차가 됨. ' +
+            '등록 화면은 이 규칙으로 과제명을 채우고, 사람이 바로 고칠 수 있음. 바꿔도 이미 등록된 과제의 이름은 그대로</span>' +
             '<div class="paste-preview" data-rule-preview></div></div>';
     }
 
@@ -39,8 +39,8 @@ var AdminTemplates = (function () {
                           var same = x.current === x.composed;
                           return '<tr><td>' + esc(x.current) + '</td><td>' + esc(x.composed) + ' <span class="chip' + (same ? ' ok' : '') + '">' + (same ? '같음' : '다름') + '</span></td></tr>';
                       }).join('') + '</tbody></table></div>'
-                    : '<p class="hint">이 유형의 과제가 없어 미리 볼 이름이 없습니다.</p>';
-                box.insertAdjacentHTML('afterbegin', '<p class="hint">미리보기: 이 유형의 최근 과제에 적용하면 (구분은 지금 이름에서 찾습니다)</p>');
+                    : '<p class="hint">이 유형의 과제가 없어 미리 볼 이름이 없음</p>';
+                box.insertAdjacentHTML('afterbegin', '<p class="hint">미리보기: 이 유형의 최근 과제에 적용하면 (구분은 지금 이름에서 찾음)</p>');
             } catch (err) {
                 if (my !== seq) return;
                 box.innerHTML = '<p class="form-error" data-rule-error>' + icon('alert') + '<span>' + esc(err.message) + '</span></p>';
@@ -69,9 +69,9 @@ var AdminTemplates = (function () {
 
     function setsHtml(category, list, isAdmin) {
         var html = '<div class="column-head"><span>템플릿 묶음 · ' + esc(category.name) + '</span><span class="count">' + list.length + '</span></div>' +
-            '<p class="hint">기본 단계 말고도 고를 수 있는 단계·작업 구성입니다. 등록 화면의 \'템플릿\'에 기본 단계와 함께 보입니다. 기본 단계와 이름이 같은 단계는 종류(검수·입고)·체크리스트를 이어받습니다.</p>' +
+            '<p class="hint">기본 단계 말고도 고를 수 있는 단계·작업 구성. 등록 화면의 \'템플릿\'에 기본 단계와 함께 보임. 기본 단계와 이름이 같은 단계는 종류(검수·입고)·체크리스트를 이어받음</p>' +
             '<div class="column-list">';
-        if (!list.length) html += '<p class="column-empty">등록된 묶음이 없습니다.</p>';
+        if (!list.length) html += '<p class="column-empty">등록된 묶음이 없음</p>';
         list.forEach(function (s, i) {
             var extra = ['단계 ' + s.stages, '작업 ' + s.works].join(' · ');
             html += '<div class="node' + (s.active ? '' : ' off') + '" data-set="' + s.id + '">' +
@@ -141,19 +141,19 @@ var AdminTemplates = (function () {
                 '<label class="field" data-field="body"><span class="label">단계·작업</span><textarea name="body" rows="12" spellcheck="false" class="mono"' + dis + '>' + esc(s ? s.body : '') + '</textarea></label>' +
                 (isAdmin ? '<div class="inline-btns"><button type="button" class="btn small" data-set-starter>' + icon('copy') + '기본 단계로 채우기</button></div>' : '') +
                 '<span class="hint">칸: 단계, 작업명, 시작(근무일), 기간(근무일), 선행 작업, 동시 — 쉼표나 TAB, 한 줄에 하나. 작업명이 비면 단계 줄(기간 = 앞 단계 목표일부터 이 단계 목표일까지의 근무일, 비우면 미정), ' +
-                '있으면 그 단계의 작업(시작 = 단계 시작일부터 센 근무일). 선행 작업은 같은 단계의 작업명입니다.</span>' +
+                '있으면 그 단계의 작업(시작 = 단계 시작일부터 센 근무일). 선행 작업은 같은 단계의 작업명</span>' +
                 (s && isAdmin ? '<label class="check"><input type="checkbox" name="active"' + (s.active ? ' checked' : '') + ' />등록 화면에 보이기</label>' : '') +
                 '<div class="paste-preview" data-set-preview></div>',
             danger: !isAdmin || !s ? null : {
                 label: '삭제',
                 onClick: async function (sheet) {
-                    var ok = await App.confirm({ title: '삭제', message: '"' + s.name + '" 묶음을 삭제합니다. 이미 등록한 과제는 그대로입니다.', verb: '삭제' });
+                    var ok = await App.confirm({ title: '삭제', message: '"' + s.name + '" 묶음을 삭제함. 이미 등록한 과제는 그대로', verb: '삭제' });
                     if (!ok) return;
                     try {
                         sets[category.id] = (await App.post(url('TemplateSetToggle'), { id: s.id, categoryId: category.id, active: null, dir: 0 })).sets;
                         draw();
                         sheet.close();
-                        App.toast('삭제했습니다.');
+                        App.toast('삭제 완료');
                     } catch (err) { sheet.setError(err.message, err.field); }
                 }
             },
@@ -171,7 +171,7 @@ var AdminTemplates = (function () {
                 var starter = form.querySelector('[data-set-starter]');
                 if (starter) starter.addEventListener('click', function () {
                     App.busy(starter, async function () {
-                        if (form.elements.body.value.trim() && !(await App.confirm({ title: '바꾸기', message: '지금 적은 내용을 기본 단계로 바꿉니다.', verb: '바꾸기' }))) return;
+                        if (form.elements.body.value.trim() && !(await App.confirm({ title: '바꾸기', message: '지금 적은 내용을 기본 단계로 바꿈', verb: '바꾸기' }))) return;
                         try {
                             form.elements.body.value = (await App.get(url('TemplateSetStarter') + '&categoryId=' + category.id)).text;
                             check();
@@ -188,7 +188,7 @@ var AdminTemplates = (function () {
                     r = await App.post(url('TemplateSetToggle'), { id: s.id, categoryId: category.id, active: f.active.checked, dir: 0 });
                 sets[category.id] = r.sets;
                 draw();
-                App.toast(s ? '저장했습니다.' : '묶음을 추가했습니다.');
+                App.toast(s ? '저장 완료' : '묶음 추가 완료');
             }
         });
     }

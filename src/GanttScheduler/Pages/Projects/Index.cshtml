@@ -35,7 +35,7 @@
     <div class="filter-row">
         <label class="search">
             <svg class="ic"><use href="#i-search" /></svg>
-            <input type="search" name="q" value="@Model.Q" placeholder="과제명·담당자·위치·협력사 검색" aria-label="검색" title="과제명·과제 담당·법인·위치·협력사·작업 담당자 이름으로 찾습니다" />
+            <input type="search" name="q" value="@Model.Q" placeholder="과제명·담당자·위치·협력사 검색" aria-label="검색" title="과제명·과제 담당·법인·위치·협력사·작업 담당자 이름으로 검색" />
         </label>
         <select name="category" aria-label="유형">
             <option value="">유형 전체</option>
@@ -101,8 +101,8 @@
 {
     <section class="card">
         <p class="empty">
-            @(Model.ClosedYear is int emptyYear ? $"{emptyYear}년에 끝난 과제 중 조건에 맞는 것이 없습니다." : "조건에 맞는 과제가 없습니다.")
-            <a asp-page="/Projects/Index" asp-route-state="all">전체 보기</a> · <a asp-page="/Projects/Edit">과제 등록</a> · <a href="@Url.Content("~/Help#state")" data-help="state">상태는 어떻게 정해지나요?</a>
+            @(Model.ClosedYear is int emptyYear ? $"{emptyYear}년에 끝난 과제 중 조건에 맞는 것이 없음" : "조건에 맞는 과제가 없음")
+            <a asp-page="/Projects/Index" asp-route-state="all">전체 보기</a> · <a asp-page="/Projects/Edit">과제 등록</a> · <a href="@Url.Content("~/Help#state")" data-help="state">상태 판정 기준</a>
         </p>
     </section>
 }

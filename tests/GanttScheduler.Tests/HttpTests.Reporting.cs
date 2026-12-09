@@ -131,7 +131,7 @@ public partial class HttpTests
         var paste = await client.SendAsync(AdminJson(token, "PasteHolidays", new { text = "2029-01-01\t신정\n2029-03-01 삼일절" }));
         Assert.Equal(HttpStatusCode.OK, paste.StatusCode);
         var body = await paste.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.StartsWith("공휴일 2건을 추가했습니다.", body.GetProperty("notice").GetString());
+        Assert.StartsWith("공휴일 2건 추가 완료", body.GetProperty("notice").GetString());
         Assert.Contains(body.GetProperty("nodes").EnumerateArray(), n => n.GetProperty("date").GetString() == "2029-03-01");
         var bad = await client.SendAsync(AdminJson(token, "PasteHolidays", new { text = "삼일절 2029-03-01" }));
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);

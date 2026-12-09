@@ -89,7 +89,7 @@
 
 @if (r.Projects.Count == 0)
 {
-    <section class="card"><p class="empty">이 기간에 해당하는 과제가 없습니다.</p></section>
+    <section class="card"><p class="empty">이 기간에 해당하는 과제가 없음</p></section>
 }
 
 @{
@@ -178,7 +178,7 @@
         </header>
         @if (p.Quiet)
         {
-            <p class="muted">@r.PeriodWord 기록된 변동이 없습니다.</p>
+            <p class="muted">@r.PeriodWord 기록된 변동이 없음</p>
         }
         <dl class="dl weekly-dl">
             @if (p.Done.Count > 0)

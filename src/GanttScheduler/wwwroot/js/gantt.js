@@ -8,7 +8,7 @@
 //   links: [{ from: rowKey, to: rowKey, cls, fromSide, toSide }],   // 선행 행의 anchor 막대 → 후행 행의 anchor 막대.
 //          fromSide/toSide: 'start'|'end' (기본 끝 → 시작 = FS. 같이 시작 SS 는 시작 → 시작, 같이 끝 FF 는 끝 → 끝)
 //   today, holidays: [{date, name}], zoom: 'day'|'week'|'month', corner,
-//   goals: [{ date, label }]: 세로 목표선(프로젝트의 가동 목표일 — 그날이 끝나는 자리),
+//   goals: [{ date, label }]: 세로 목표선(프로젝트의 완료 목표일 — 그날이 끝나는 자리),
 //   막대의 anchor 에 문자열을 주면 그 이름으로 의존선 끝점을 등록한다(한 행에 여러 끝점 — 접힌 과제 행의 단계 막대). true 면 행 key
 //   onRowClick(row), onToggle(row), onBarDrag(row, bar, {from, to}), keepScroll,
 //   onReorder(row, target, after): 행(r.reorder = true)의 손잡이를 끌어 다른 reorder 행의 앞(after=false)·뒤(true)에 놓았을 때,
@@ -161,7 +161,7 @@ window.Gantt = (function () {
         body.appendChild(pad);
 
         // ── 행 ──
-        if (rows.length === 0) body.appendChild(el('div', 'g-empty', esc(opts.empty || '표시할 일정이 없습니다.')));
+        if (rows.length === 0) body.appendChild(el('div', 'g-empty', esc(opts.empty || '표시할 일정이 없음')));
 
         var suppressClick = false;     // 드래그 직후의 클릭은 행 클릭으로 치지 않는다
         var geometry = {};             // 행 key → { top, anchor: {x1, x2, y} } (의존선용)

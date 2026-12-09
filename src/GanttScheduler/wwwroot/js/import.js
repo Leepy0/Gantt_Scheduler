@@ -49,15 +49,15 @@
         var bad = pv.issues.length;
         var sheetIssues = pv.issues.filter(function (i) { return i.row <= 1; });
         if (bad) {
-            html += '<p class="form-error" data-import-summary>' + icon('alert') + '<span>문제 ' + bad + '건이 있어 가져올 수 없습니다. 파일을 고쳐 저장한 뒤 다시 올려 주세요. 문제가 하나라도 있으면 아무것도 등록하지 않습니다.</span></p>';
+            html += '<p class="form-error" data-import-summary>' + icon('alert') + '<span>문제 ' + bad + '건이 있어 가져올 수 없음. 파일을 고쳐 저장한 뒤 다시 올리기. 문제가 하나라도 있으면 아무것도 등록하지 않음</span></p>';
             if (sheetIssues.length) html += issueHtml(sheetIssues);
         } else {
             html += '<p class="form-note" data-import-summary>' + icon('check') + '<span>과제 ' + pv.projects.length + '건' +
-                (pv.works.length ? ', 작업 ' + pv.works.length + '건' : '') + '을 가져올 수 있습니다.</span></p>';
+                (pv.works.length ? ', 작업 ' + pv.works.length + '건' : '') + '을 가져올 수 있음</span></p>';
         }
         if (pv.newUsers.length) {
             html += '<p class="form-warn" data-import-new-users>' + icon('user') + '<span>새로 만들 담당자 ' + pv.newUsers.length + '명: ' + esc(pv.newUsers.join(', ')) +
-                ' — 사용자 목록에 없는 이름입니다. 오타가 아닌지 확인해 주세요.</span></p>';
+                ' — 사용자 목록에 없는 이름. 오타가 아닌지 확인</span></p>';
         }
 
         if (pv.projects.length) {
@@ -101,7 +101,7 @@
         actions.hidden = !can;
         confirmRow.hidden = !pv.newUsers.length;
         confirmBox.checked = false;
-        document.getElementById('import-confirm-label').textContent = '새 담당자 ' + pv.newUsers.length + '명을 사용자로 등록하고 가져옵니다';
+        document.getElementById('import-confirm-label').textContent = '새 담당자 ' + pv.newUsers.length + '명을 사용자로 등록하고 가져옴';
         runBtn.disabled = can && pv.newUsers.length > 0;
         runBtn.innerHTML = icon('upload') + '과제 ' + pv.projects.length + '건 가져오기';
     }
@@ -109,7 +109,7 @@
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         var file = fileInput.files[0];
-        if (!file) { setError('가져올 Excel 파일을 선택해 주세요.'); return; }
+        if (!file) { setError('가져올 Excel 파일 선택'); return; }
         App.busy(checkBtn, async function () {
             setError(null);
             try {
@@ -139,7 +139,7 @@
         App.busy(runBtn, async function () {
             try {
                 var r = await App.upload(url('Import'), body(last.file, { confirmNewUsers: confirmBox.checked ? 'true' : 'false' }));
-                App.toast('과제 ' + r.result.projects + '건' + (r.result.works ? ', 작업 ' + r.result.works + '건' : '') + '을 가져왔습니다.');
+                App.toast('과제 ' + r.result.projects + '건' + (r.result.works ? ', 작업 ' + r.result.works + '건' : '') + '을 가져옴');
                 window.location.href = r.redirect;
             } catch (err) {
                 previewEl.insertAdjacentHTML('afterbegin', '<p class="form-error" role="alert">' + icon('alert') + '<span>' + esc(err.message) + '</span></p>');

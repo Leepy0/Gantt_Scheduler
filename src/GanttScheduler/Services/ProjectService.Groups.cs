@@ -6,7 +6,7 @@ namespace GanttScheduler.Services;
 // 프로젝트(과제 묶음) 입력. Owner: 담당자 이름(과제 담당과 같은 방식으로 찾거나 만든다). State: active·hold·dropped·done
 public record GroupInput(string? Name, string? Owner, DateOnly? TargetDate, string? Description, string? State = null, int? Version = null);
 
-// 프로젝트 화면의 과제 한 줄. Expected: 과제 예상 종료(Rules.ExpectedEnd), Slack: 가동 목표까지의 여유 근무일(Rules.GroupSlack)
+// 프로젝트 화면의 과제 한 줄. Expected: 과제 예상 종료(Rules.ExpectedEnd), Slack: 완료 목표까지의 여유 근무일(Rules.GroupSlack)
 public record GroupStage(int Id, string Name, string Status, DateOnly? PlanFrom, DateOnly? TargetDate, DateOnly? ActualFrom, DateOnly? ActualTo,
     DateOnly? CompletedDate, int LateDays, bool DoneLate, DateOnly? WorksFrom, DateOnly? WorksActualFrom, DateOnly? Forecast);
 
@@ -17,7 +17,7 @@ public record GroupMember(int Id, int Version, string Title, string Corporation,
 // 묶인 과제끼리의 단계 연결(StageLink — 과제 상세의 '다른 과제 단계에 연결'). From = 선행 단계, To = 후행 단계
 public record GroupLink(int Id, int FromStage, int ToStage, int FromProject, int ToProject, int Lag, bool Violated, string Text);
 
-// 프로젝트 요약. Expected·ExpectedBy: 가장 늦은 과제 예상 종료와 그 과제, Slack: 가동 목표 대비 여유(근무일)
+// 프로젝트 요약. Expected·ExpectedBy: 가장 늦은 과제 예상 종료와 그 과제, Slack: 완료 목표 대비 여유(근무일)
 public record GroupSummary(int Total, int Active, int Hold, int Done, int Dropped, int Delayed, int AtRisk, int Progress,
     DateOnly? Start, DateOnly? Expected, string? ExpectedBy, int? Slack);
 
@@ -36,7 +36,7 @@ public partial class ProjectService
 {
     public static readonly string[] GroupStates = { "active", "hold", "done", "dropped" };
 
-    // 프로젝트 목록: 진행·보류 먼저, 그다음 가동 목표가 이른 순
+    // 프로젝트 목록: 진행·보류 먼저, 그다음 완료 목표가 이른 순
     public async Task<List<GroupRow>> GroupsAsync()
     {
         var groups = await _db.ProjectGroups.AsNoTracking().Include(g => g.Owner).ToListAsync();
@@ -127,7 +127,7 @@ public partial class ProjectService
         var g = await RequireGroupAsync(id);
         CheckGroupVersion(input.Version, g);
         var name = Text(input.Name, Limits.GroupName, "프로젝트 이름", "name", required: true)!;
-        if (string.IsNullOrWhiteSpace(input.Owner)) throw new RuleException("담당자를 입력해 주세요.", "owner");
+        if (string.IsNullOrWhiteSpace(input.Owner)) throw new RuleException("담당자 입력", "owner");
         var owner = await _users.ResolveAsync(input.Owner, keepId: g.OwnerId);
         if (input.TargetDate != null && input.TargetDate != g.TargetDate) Rules.ValidateGroupTarget(input.TargetDate.Value, _clock.Today);
         g.Name = name;
@@ -135,7 +135,7 @@ public partial class ProjectService
         g.TargetDate = input.TargetDate;
         if (input.State != null)
             g.State = Enum.TryParse<ProjectState>(input.State, ignoreCase: true, out var st) && GroupStates.Contains(input.State.ToLowerInvariant())
-                ? st : throw new RuleException("상태를 다시 골라 주세요.", "state");
+                ? st : throw new RuleException("상태를 다시 선택", "state");
         if (owner != null && owner.Id != g.OwnerId) { g.Owner = owner; if (owner.Id != 0) g.OwnerId = owner.Id; }
         g.Version++;
         g.UpdatedAt = _clock.UtcNow;
@@ -147,7 +147,7 @@ public partial class ProjectService
     {
         var g = await RequireGroupAsync(id);
         CheckGroupVersion(version, g);
-        if (!CanDeleteGroup(g)) throw new RuleException("프로젝트는 담당자나 관리자만 지울 수 있습니다.");
+        if (!CanDeleteGroup(g)) throw new RuleException("프로젝트는 담당자나 관리자만 지울 수 있음");
         // 휴지통 과제도 함께 푼다 — 복원했을 때 없는 프로젝트를 가리키지 않게(FK 의 SetNull 과 같은 결과를 활동과 함께)
         foreach (var p in await _db.Projects.Where(p => p.GroupId == id).ToListAsync())
             Ungroup(p, $"프로젝트 삭제로 '{g.Name}'에서 빠짐");
@@ -160,10 +160,10 @@ public partial class ProjectService
     {
         var g = await RequireGroupAsync(groupId);
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == projectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         CheckVersion(version, p.Version, p.Id);
         if (p.GroupId == groupId) return;
-        if (p.GroupId != null) throw new RuleException("이미 다른 프로젝트에 들어 있는 과제입니다. 그 프로젝트에서 먼저 빼 주세요.");
+        if (p.GroupId != null) throw new RuleException("이미 다른 프로젝트에 들어 있는 과제. 그 프로젝트에서 먼저 빼기");
         p.GroupId = groupId;
         p.Activities.Add(NewActivity(ActivityType.Edited, $"과제 정보 수정: 프로젝트 → {g.Name}"));
         p.Version++;
@@ -176,7 +176,7 @@ public partial class ProjectService
     {
         var g = await RequireGroupAsync(groupId);
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == projectId && x.GroupId == groupId)
-            ?? throw new RuleException("이 프로젝트에 든 과제가 아닙니다. 새로고침해 주세요.");
+            ?? throw new RuleException("이 프로젝트에 든 과제가 아님. 새로고침");
         CheckVersion(version, p.Version, p.Id);
         Ungroup(p, $"프로젝트 '{g.Name}'에서 뺌");
         g.UpdatedAt = _clock.UtcNow;
@@ -194,7 +194,7 @@ public partial class ProjectService
     private bool CanDeleteGroup(ProjectGroup g) => _me.IsAdmin || (_me.User != null && g.OwnerId == _me.User.Id);
 
     private async Task<ProjectGroup> RequireGroupAsync(int id) =>
-        await _db.ProjectGroups.FirstOrDefaultAsync(g => g.Id == id) ?? throw new RuleException("프로젝트를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+        await _db.ProjectGroups.FirstOrDefaultAsync(g => g.Id == id) ?? throw new RuleException("프로젝트를 찾을 수 없음. 삭제되었을 수 있음");
 
     // 프로젝트는 과제가 아니라 ConflictException(과제 Id)을 쓰지 않는다 — 같은 409 안내를 쓰되 Id 는 0
     private static void CheckGroupVersion(int? sent, ProjectGroup g)

@@ -92,7 +92,7 @@ public class DetailModel : PageModel
         return page == null ? Missing() : new JsonResult(new { ok = true, activities = page.Items, more = page.More });
     }
 
-    // 과제가 마지막으로 바뀐 시각 하나만 돌려준다 — 열린 화면이 1분마다 물어 '다른 사용자가 바꿨습니다' 띠를 띄운다
+    // 과제가 마지막으로 바뀐 시각 하나만 돌려준다 — 열린 화면이 1분마다 물어 '다른 사용자가 바꿈' 띠를 띄운다
     public async Task<IActionResult> OnGetStampAsync(int id)
     {
         var stamp = await _projects.StampAsync(id);
@@ -104,7 +104,7 @@ public class DetailModel : PageModel
 
     // 화면이 JSON 으로 묻는 과제가 없을 때 (삭제됨) — 본문 없는 404 대신 이유를 알린다
     private static JsonResult Missing() =>
-        new(new { ok = false, missing = true, error = "과제를 찾을 수 없습니다. 다른 사용자가 삭제했을 수 있습니다." }) { StatusCode = StatusCodes.Status404NotFound };
+        new(new { ok = false, missing = true, error = "과제를 찾을 수 없음. 다른 사용자가 삭제했을 수 있음" }) { StatusCode = StatusCodes.Status404NotFound };
 
     public async Task<IActionResult> OnGetExcelAsync(int id)
     {
@@ -154,7 +154,7 @@ public class DetailModel : PageModel
     // 저장 전 미리보기(저장·활동 없음). kind:
     //  work   — 작업 목표 일정 from~to (id 없으면 stageId 단계의 새 작업, stageId 가 있으면 그 단계로 옮김, links 는 'id:유형:간격' 을 쉼표로 — '-' 는 연결 없음, 없으면 지금 그대로).
     //           작업 시트는 실적도 보낸다: progress 가 오면 actualStart·actualEnd(없으면 비운 것)·clientToday 를 저장과 같이 본다
-    //  stage  — 단계(id) 목표일 date (cascade: 이후 미완료 단계 연쇄 이동, works: 이후 단계의 미착수 작업 포함)
+    //  stage — 단계(id) 목표일 date (cascade: 이후 미완료 단계 연쇄 이동, works: 이후 단계의 미착수 작업 포함)
     //  replan — 과제(id)를 오늘 기준 예측대로 재계획하면 옮겨질 작업
     //  day    — 날짜(date) 하나의 휴일 안내 (새 단계 목표일)
     public async Task<IActionResult> OnGetPreviewAsync(string? kind, int? id, DateOnly? from, DateOnly? to, int? stageId, string? links,
@@ -167,11 +167,11 @@ public class DetailModel : PageModel
             var preview = kind switch
             {
                 "work" when from != null && to != null => await _projects.PreviewWorkPlanAsync(id, from.Value, to.Value, stageId, ParseLinks(links), actuals),
-                "work" => throw new RuleException("목표 시작일과 종료일을 입력해 주세요.", "planStart"),
+                "work" => throw new RuleException("목표 시작일과 종료일 입력", "planStart"),
                 "stage" when id != null => await _projects.PreviewStageTargetAsync(id.Value, date, cascade, works),
                 "replan" when id != null => await _projects.ReplanPreviewAsync(id.Value),
                 "day" => await _projects.DayPreviewAsync(date, "목표일"),
-                _ => throw new RuleException("알 수 없는 미리보기입니다."),
+                _ => throw new RuleException("알 수 없는 미리보기"),
             };
             return new JsonResult(new { ok = true, preview });
         }
@@ -190,7 +190,7 @@ public class DetailModel : PageModel
         foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var bits = part.Split(':');
-            if (!int.TryParse(bits[0], out var pred)) throw new RuleException("선행 작업을 다시 선택해 주세요.", "predecessors");
+            if (!int.TryParse(bits[0], out var pred)) throw new RuleException("선행 작업을 다시 선택", "predecessors");
             var lag = bits.Length > 2 && int.TryParse(bits[2], out var l) ? l : 0;
             list.Add(new LinkInput(pred, lag, bits.Length > 1 ? bits[1] : null));
         }
@@ -276,7 +276,7 @@ public class DetailModel : PageModel
         Run(input.ProjectId, async () =>
         {
             if (!Enum.TryParse<ProjectState>(input.State, ignoreCase: true, out var state))
-                throw new RuleException("알 수 없는 상태입니다.");
+                throw new RuleException("알 수 없는 상태");
             await _projects.SetStateAsync(input.ProjectId, state, input.Reason, input.Version);
             return input.ProjectId;
         });

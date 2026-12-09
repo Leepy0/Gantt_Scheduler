@@ -63,20 +63,20 @@ public partial class ProjectService
         if (workId != null)
         {
             var current = await _db.WorkItems.AsNoTracking().Where(w => w.Id == workId.Value).Select(w => new { w.StageId }).FirstOrDefaultAsync()
-                ?? throw new RuleException("작업을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+                ?? throw new RuleException("작업을 찾을 수 없음. 화면 새로고침");
             targetStageId ??= current.StageId;
         }
-        if (targetStageId == null) throw new RuleException("단계를 선택해 주세요.", "stageId");
+        if (targetStageId == null) throw new RuleException("단계 선택", "stageId");
         var p = await PlanGraphAsync(await ProjectOfStageAsync(targetStageId.Value));
         var stage = p.Stages.FirstOrDefault(s => s.Id == targetStageId.Value)
-            ?? throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.", "stageId");
+            ?? throw new RuleException("단계를 찾을 수 없음. 화면 새로고침", "stageId");
         var cal = await CalendarAsync();
         var today = _clock.Today;
         var all = Rules.AllWorks(p).ToDictionary(w => w.Id);
 
         WorkItem w;
         if (workId == null) w = new WorkItem { Title = "새 작업", StageId = stage.Id, PlanStart = from, PlanEnd = to };
-        else if (!all.TryGetValue(workId.Value, out w!)) throw new RuleException("작업을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+        else if (!all.TryGetValue(workId.Value, out w!)) throw new RuleException("작업을 찾을 수 없음. 화면 새로고침");
         var isNew = workId == null;
 
         var notes = new List<string>();
@@ -99,7 +99,7 @@ public partial class ProjectService
         var planChanged = isNew || w.PlanStart != from || w.PlanEnd != to;
         try
         {
-            if (from > to) throw new RuleException("목표 시작일이 종료일보다 늦습니다.", "planStart");
+            if (from > to) throw new RuleException("목표 시작일이 종료일보다 늦음", "planStart");
             if (actuals != null)
             {
                 Rules.ValidateActuals(actuals.ActualStart, actuals.ActualEnd, actuals.Progress);
@@ -168,7 +168,7 @@ public partial class ProjectService
     public async Task<PlanPreview> PreviewStageTargetAsync(int stageId, DateOnly? date, bool cascade, bool includeWorks)
     {
         var p = await PlanGraphAsync(await ProjectOfStageAsync(stageId));
-        var s = p.Stages.FirstOrDefault(x => x.Id == stageId) ?? throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+        var s = p.Stages.FirstOrDefault(x => x.Id == stageId) ?? throw new RuleException("단계를 찾을 수 없음. 화면 새로고침");
         var cal = await CalendarAsync();
         var today = _clock.Today;
         var notes = new List<string>();
@@ -266,7 +266,7 @@ public partial class ProjectService
     // 화면이 본 미리보기(Rows)와 지금 계산이 다르면(그사이 누가 일정을 바꿈) 409 로 다시 보게 한다
     public async Task ReplanAsync(ReplanInput input)
     {
-        var reason = Text(input.Reason, Limits.Reason, "사유", "reason") ?? throw new RuleException("재계획 사유를 입력해 주세요.", "reason");
+        var reason = Text(input.Reason, Limits.Reason, "사유", "reason") ?? throw new RuleException("재계획 사유 입력", "reason");
         using var reasonCode = await UseReasonCodeAsync(input.ReasonCode);
         var p = await RequireAsync(input.ProjectId);
         CheckVersion(input.Version, p.Version, p.Id);
@@ -278,7 +278,7 @@ public partial class ProjectService
                 r.WorkId == m.Work.Id && (r.Version == null || r.Version == m.Work.Version) && r.PlanStart == m.NewStart && r.PlanEnd == m.NewEnd));
             if (!same) throw new ConflictException(p.Id);
         }
-        if (moves.Count == 0) throw new RuleException("예측과 다른 미착수 작업이 없어 옮길 작업이 없습니다.");
+        if (moves.Count == 0) throw new RuleException("예측과 다른 미착수 작업이 없어 옮길 작업이 없음");
 
         var plan = new PlanBatch();
         foreach (var m in moves) plan.Move(m.Work, m.NewStart, m.NewEnd, "재계획", reason);
@@ -292,7 +292,7 @@ public partial class ProjectService
     private async Task<int> ProjectOfStageAsync(int stageId)
     {
         var row = await _db.Stages.AsNoTracking().Where(s => s.Id == stageId).Select(s => new { s.ProjectId }).FirstOrDefaultAsync();
-        return row?.ProjectId ?? throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.", "stageId");
+        return row?.ProjectId ?? throw new RuleException("단계를 찾을 수 없음. 화면 새로고침", "stageId");
     }
 
     // 미리보기용 과제 복사본 (단계·작업·의존만). 읽은 엔티티를 그대로 고치지 않고 새 객체에 옮겨 담는다 —
@@ -304,7 +304,7 @@ public partial class ProjectService
             .Include(p => p.Links)
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == projectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         var copy = new Project { Id = src.Id, Title = src.Title, State = src.State, StartDate = src.StartDate, Version = src.Version };
         foreach (var s in src.Stages)
         {
@@ -401,7 +401,7 @@ public partial class ProjectService
     private static List<PreviewIssue> NewConflicts(Project p, HashSet<(int Pred, int Succ)> before, HashSet<(int Pred, int Succ)> after,
                                                    Dictionary<int, WorkItem> all) =>
         after.Where(x => !before.Contains(x))
-            .Select(x => new PreviewIssue($"이미 시작한 '{Title(all, x.Succ)}' 은(는) 옮기지 않습니다. 선행 '{Title(all, x.Pred)}' 의 바뀐 일정보다 먼저 시작한 것으로 남습니다.", false))
+            .Select(x => new PreviewIssue($"이미 시작한 '{Title(all, x.Succ)}' 은(는) 옮기지 않음. 선행 '{Title(all, x.Pred)}' 의 바뀐 일정보다 먼저 시작한 것으로 남음", false))
             .ToList();
 
     // 목표일이 바뀌는 단계들의 과제 간 연결 중 이 변경으로 새로 어긋나는 것
@@ -422,7 +422,7 @@ public partial class ProjectService
             var other = mine.ContainsKey(pred.Id) ? l.SuccessorStage : l.PredecessorStage;
             var earliest = Rules.StageLinkEarliest(l, pred, cal);
             issues.Add(new PreviewIssue(
-                $"다른 과제 '{other.Project?.Title}' 의 '{other.Name}' 단계와 어긋납니다: 후행 단계 '{succ.Name}' 목표일 {Fmt(succ.TargetDate)} 은(는) {Fmt(earliest)} 이후여야 합니다. 자동으로 옮기지 않으니 상대 담당자와 맞춰 주세요.",
+                $"다른 과제 '{other.Project?.Title}' 의 '{other.Name}' 단계와 어긋남: 후행 단계 '{succ.Name}' 목표일 {Fmt(succ.TargetDate)} 은(는) {Fmt(earliest)} 이후여야 함. 자동으로 옮기지 않으니 상대 담당자와 맞추기",
                 false));
         }
         return issues;
@@ -440,6 +440,6 @@ public partial class ProjectService
         if (cal.IsWorkingDay(date.Value)) return null;
         // 공휴일 표는 요청 안에서 한 번만 읽는다(HolidayRowsAsync — 달력과 같은 행)
         _holidayNames ??= (await HolidayRowsAsync()).GroupBy(h => h.Date).ToDictionary(g => g.Key, g => g.First().Name);
-        return $"{what}이 휴일{(_holidayNames.TryGetValue(date.Value, out var name) ? $"({name})" : "")}입니다.";
+        return $"{what}이 휴일{(_holidayNames.TryGetValue(date.Value, out var name) ? $"({name})" : "")}";
     }
 }

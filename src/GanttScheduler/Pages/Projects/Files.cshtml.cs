@@ -68,7 +68,7 @@ public class FilesModel : PageModel
     {
         try
         {
-            if (file == null) throw new RuleException("파일을 선택해 주세요.", "file");
+            if (file == null) throw new RuleException("파일 선택", "file");
             await using var stream = file.OpenReadStream();
             var attachmentId = await _files.SaveAsync(projectId, stageId, file.FileName, file.Length, stream);
             // today: 상세 화면의 다른 변경 응답(Detail 의 Run)과 같게 한국 날짜를 실어 오래 열어 둔 화면의 '오늘'을 맞춘다.

@@ -31,7 +31,7 @@ public partial class MasterService
         "holiday" => new[] { "날짜", "이름" },
         "reason" => new[] { "지연 사유" },
         "purpose" => new[] { "과제 구분" },
-        _ => throw new RuleException("CSV 로 넣을 수 없는 항목입니다."),
+        _ => throw new RuleException("CSV 로 넣을 수 없는 항목"),
     };
 
     // 샘플 CSV (머리글 + 예시 줄). 사내 고유 정보가 아닌 일반적인 예만 적는다
@@ -55,7 +55,7 @@ public partial class MasterService
             "holiday" => new[] { $"{y}-01-01,신정", $"{y}-03-01,삼일절", $"{y}-05-05,어린이날" },
             "reason" => new[] { "자재·납품 지연", "설계·사양 변경" },
             "purpose" => new[] { "도입", "증설", "교체" },
-            _ => throw new RuleException("CSV 로 넣을 수 없는 항목입니다."),
+            _ => throw new RuleException("CSV 로 넣을 수 없는 항목"),
         };
         return string.Join(",", PasteColumns(kind)) + "\n" + string.Join("\n", rows) + "\n";
     }
@@ -87,8 +87,8 @@ public partial class MasterService
         Notice = null;
         var columns = PasteColumns(input.Kind);
         var lines = ReadCsv(input.Text, columns);
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용을 입력해 주세요. 첫 줄은 머리글(" + string.Join(", ", columns) + ")이어도 됩니다.", "text");
-        if (lines.Count > MaxCsvLines) throw new RuleException($"한 번에 {MaxCsvLines}줄까지 넣을 수 있습니다(지금 {lines.Count}줄).", "text");
+        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 첫 줄은 머리글(" + string.Join(", ", columns) + ")이어도 됨", "text");
+        if (lines.Count > MaxCsvLines) throw new RuleException($"한 번에 {MaxCsvLines}줄까지 넣을 수 있음(지금 {lines.Count}줄)", "text");
 
         var rows = new List<MasterPasteRow>();
         var added = new List<string>();      // 이력에 남길 새 항목 이름
@@ -106,7 +106,7 @@ public partial class MasterService
             case "org": await PasteOrgsAsync(lines, rows, added); break;
             case "user": await PasteUsersAsync(lines, rows, added); break;
             case "holiday": await PasteHolidayRowsAsync(lines, rows, added); break;
-            default: throw new RuleException("CSV 로 넣을 수 없는 항목입니다.");
+            default: throw new RuleException("CSV 로 넣을 수 없는 항목");
         }
 
         var errors = rows.Count(r => r.Action == "error");
@@ -115,7 +115,7 @@ public partial class MasterService
         {
             // 미리보기(또는 문제가 있어 적용하지 않음): 만들어 둔 엔티티는 저장하지 않는다
             _db.ChangeTracker.Clear();
-            if (apply) throw new RuleException($"문제가 {errors}건 있어 아무것도 추가하지 않았습니다. 미리보기에서 고칠 줄을 확인해 주세요.", "text");
+            if (apply) throw new RuleException($"문제가 {errors}건 있어 아무것도 추가하지 않음. 미리보기에서 고칠 줄 확인", "text");
             return new MasterPasteResult(input.Kind, columns.ToList(), rows, added.Count, skipped, errors, false);
         }
         if (added.Count > 0)
@@ -125,7 +125,7 @@ public partial class MasterService
             _changes.Add(input.Kind, (int?)null, $"{what} CSV 붙여넣기: {added.Count}건 추가", null, names.Length > 900 ? names[..900] + "…" : names);
         }
         await _db.SaveChangesAsync();
-        Notice = $"{added.Count}건을 추가했습니다" + (skipped > 0 ? $" (이미 있는 {skipped}건은 건너뜀)" : "") + ".";
+        Notice = $"{added.Count}건 추가 완료" + (skipped > 0 ? $" (이미 있는 {skipped}건은 건너뜀)" : "");
         if (input.Kind == "holiday" && added.Count > 0)
         {
             var dates = await HolidayDatesAsync();
@@ -152,8 +152,8 @@ public partial class MasterService
 
     private static string? CheckName(string? name, int max, string what)
     {
-        if (name == null) return $"{what}을(를) 입력해 주세요.";
-        if (name.Length > max) return $"{what}은(는) {max}자 이내로 입력해 주세요.";
+        if (name == null) return $"{what} 입력";
+        if (name.Length > max) return $"{what}은(는) {max}자 이내로 입력";
         return null;
     }
 
@@ -183,15 +183,15 @@ public partial class MasterService
         foreach (var l in lines)
         {
             var names = Enumerable.Range(0, LocationDepth).Select(l.At).ToList();
-            if (names[0] == null) { Error(rows, l, "법인을 입력해 주세요."); continue; }
+            if (names[0] == null) { Error(rows, l, "법인 입력"); continue; }
             var gap = false;
             for (var i = 1; i < LocationDepth; i++) if (names[i] != null && names[i - 1] == null) gap = true;
-            if (gap) { Error(rows, l, "상위 칸을 비운 채 하위를 적었습니다. 법인 › 제품군 › 라인 › 층 차례로 채워 주세요."); continue; }
-            if (names.Where(n => n != null).Any(n => n!.Length > Limits.LocationName)) { Error(rows, l, $"이름은 {Limits.LocationName}자 이내로 입력해 주세요."); continue; }
+            if (gap) { Error(rows, l, "상위 칸을 비운 채 하위를 기록함. 법인 › 제품군 › 라인 › 층 차례로 채우기"); continue; }
+            if (names.Where(n => n != null).Any(n => n!.Length > Limits.LocationName)) { Error(rows, l, $"이름은 {Limits.LocationName}자 이내로 입력"); continue; }
             var country = l.At(4);
-            if (country?.Length > Limits.Country) { Error(rows, l, $"국가는 {Limits.Country}자 이내로 입력해 주세요."); continue; }
+            if (country?.Length > Limits.Country) { Error(rows, l, $"국가는 {Limits.Country}자 이내로 입력"); continue; }
             var lead = 0;
-            if (l.At(5) != null && (!int.TryParse(l.At(5), out lead) || lead < 0 || lead > 365)) { Error(rows, l, "해상 운송 소요일은 0~365 사이의 숫자로 적어 주세요."); continue; }
+            if (l.At(5) != null && (!int.TryParse(l.At(5), out lead) || lead < 0 || lead > 365)) { Error(rows, l, "해상 운송 소요일은 0~365 사이의 숫자로 입력"); continue; }
 
             Location? parent = null;
             var created = new List<string>();
@@ -228,7 +228,7 @@ public partial class MasterService
             var group = l.At(0);
             var part = l.At(1);
             if (CheckName(group, Limits.OrgName, "그룹") is { } bad) { Error(rows, l, bad, 2); continue; }
-            if (part?.Length > Limits.OrgName) { Error(rows, l, $"파트 이름은 {Limits.OrgName}자 이내로 입력해 주세요.", 2); continue; }
+            if (part?.Length > Limits.OrgName) { Error(rows, l, $"파트 이름은 {Limits.OrgName}자 이내로 입력", 2); continue; }
             var (g, p, created) = EnsureOrg(all, group!, part);
             var text = RowText(l, 2);
             if (created.Count == 0) rows.Add(new MasterPasteRow(l.Line, text, "exists"));
@@ -273,7 +273,7 @@ public partial class MasterService
             var top = l.At(0);
             var sub = l.At(1);
             if (CheckName(top, Limits.EquipmentName, "대분류") is { } bad) { Error(rows, l, bad, 2); continue; }
-            if (sub?.Length > Limits.EquipmentName) { Error(rows, l, $"하위 타입 이름은 {Limits.EquipmentName}자 이내로 입력해 주세요.", 2); continue; }
+            if (sub?.Length > Limits.EquipmentName) { Error(rows, l, $"하위 타입 이름은 {Limits.EquipmentName}자 이내로 입력", 2); continue; }
             var created = new List<string>();
             var parent = all.Where(e => e.ParentId == null && e.Parent == null && Same(e.Name, top!)).OrderBy(e => e.IsActive ? 0 : 1).FirstOrDefault();
             if (parent == null)
@@ -312,13 +312,13 @@ public partial class MasterService
             if (CheckName(name, Limits.UserName, "이름") is { } bad) { Error(rows, l, bad, 1); continue; }
             var group = l.At(1);
             var part = l.At(2);
-            if (part != null && group == null) { Error(rows, l, "파트를 적으려면 그룹도 적어 주세요.", 3); continue; }
-            if (group?.Length > Limits.OrgName || part?.Length > Limits.OrgName) { Error(rows, l, $"소속 이름은 {Limits.OrgName}자 이내로 입력해 주세요.", 3); continue; }
+            if (part != null && group == null) { Error(rows, l, "파트를 적으려면 그룹도 입력", 3); continue; }
+            if (group?.Length > Limits.OrgName || part?.Length > Limits.OrgName) { Error(rows, l, $"소속 이름은 {Limits.OrgName}자 이내로 입력", 3); continue; }
             string? email = null;
             if (l.At(3) is { } mail)
             {
                 email = NotifyOptions.NormalizeEmail(mail);
-                if (email == null) { Error(rows, l, $"메일 주소를 확인해 주세요: '{mail}'", 1); continue; }
+                if (email == null) { Error(rows, l, $"메일 주소 확인: '{mail}'", 1); continue; }
             }
             if (users.Any(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase))) { rows.Add(new MasterPasteRow(l.Line, name!, "exists")); continue; }
             OrgUnit? unit = null;
@@ -333,7 +333,7 @@ public partial class MasterService
             _db.Users.Add(u);
             users.Add(u);
             added.Add(name!);
-            rows.Add(new MasterPasteRow(l.Line, name!, "add", createdOrgs.Count > 0 ? $"소속도 새로 만듭니다: {string.Join(" › ", createdOrgs)}" : null));
+            rows.Add(new MasterPasteRow(l.Line, name!, "add", createdOrgs.Count > 0 ? $"소속도 새로 만듦: {string.Join(" › ", createdOrgs)}" : null));
         }
     }
 
@@ -349,10 +349,10 @@ public partial class MasterService
         {
             var dateText = l.At(0);
             var name = l.At(1);
-            if (dateText == null || !InputText.TryDate(dateText, _clock.Today, out var date)) { Error(rows, l, $"'{dateText}' 을(를) 날짜로 읽지 못했습니다. 2028-01-01 처럼 적어 주세요.", 2); continue; }
+            if (dateText == null || !InputText.TryDate(dateText, _clock.Today, out var date)) { Error(rows, l, $"'{dateText}' 을(를) 날짜로 읽지 못함. 2028-01-01 처럼 입력", 2); continue; }
             if (CheckName(name, Limits.HolidayName, "이름") is { } bad) { Error(rows, l, bad, 2); continue; }
             var text = $"{date:yyyy-MM-dd} {name}";
-            if (!seen.Add(date)) { Error(rows, l, $"{date:yyyy-MM-dd} 이(가) 두 번 들어 있습니다.", 2); continue; }
+            if (!seen.Add(date)) { Error(rows, l, $"{date:yyyy-MM-dd} 이(가) 두 번 들어 있음", 2); continue; }
             if (existing.Contains(date)) { rows.Add(new MasterPasteRow(l.Line, text, "exists")); continue; }
             _db.Holidays.Add(new Holiday { Date = date, Name = name! });
             _lastHolidayDates.Add(date);
@@ -374,15 +374,15 @@ public partial class MasterService
             var kindText = l.At(2);
             var workTitle = l.At(6);
             if (CheckName(catName, Limits.CategoryName, "유형") is { } bad) { Error(rows, l, bad, 2); continue; }
-            if (stageName?.Length > Limits.StageName) { Error(rows, l, $"단계명은 {Limits.StageName}자 이내로 입력해 주세요.", 2); continue; }
-            if (workTitle != null && stageName == null) { Error(rows, l, "작업 템플릿 줄에는 단계도 적어 주세요.", 2); continue; }
+            if (stageName?.Length > Limits.StageName) { Error(rows, l, $"단계명은 {Limits.StageName}자 이내로 입력", 2); continue; }
+            if (workTitle != null && stageName == null) { Error(rows, l, "작업 템플릿 줄에는 단계도 입력", 2); continue; }
             var created = new List<string>();
 
             var cat = cats.FirstOrDefault(c => Same(c.Name, catName!));
             if (cat == null)
             {
                 var ck = stageName == null ? ParseCategoryKind(kindText) : CategoryKind.General;
-                if (ck == null) { Error(rows, l, $"유형 종류 '{kindText}' 을(를) 모릅니다. 일반·물류 자동화·용기 중 하나로 적어 주세요.", 2); continue; }
+                if (ck == null) { Error(rows, l, $"유형 종류 '{kindText}' 을(를) 모름. 일반·물류 자동화·용기 중 하나로 입력", 2); continue; }
                 cat = new Category { Name = catName!, Kind = ck.Value, SortOrder = NextSort(cats.Select(c => c.SortOrder)) };
                 _db.Categories.Add(cat);
                 cats.Add(cat);
@@ -400,11 +400,11 @@ public partial class MasterService
             if (stage == null)
             {
                 var sk = workTitle == null ? ParseStageKind(kindText) : StageKind.Normal;
-                if (sk == null) { Error(rows, l, $"단계 종류 '{kindText}' 을(를) 모릅니다. 일반·검수·입고 중 하나로 적어 주세요.", 2); continue; }
+                if (sk == null) { Error(rows, l, $"단계 종류 '{kindText}' 을(를) 모름. 일반·검수·입고 중 하나로 입력", 2); continue; }
                 int? days = null;
                 if (workTitle == null && l.At(3) is { } daysText)
                 {
-                    if (!int.TryParse(daysText, out var d) || d < 0 || d > Rules.MaxDefaultWorkDays) { Error(rows, l, $"기본 근무일은 0~{Rules.MaxDefaultWorkDays} 사이의 숫자로 적어 주세요.", 2); continue; }
+                    if (!int.TryParse(daysText, out var d) || d < 0 || d > Rules.MaxDefaultWorkDays) { Error(rows, l, $"기본 근무일은 0~{Rules.MaxDefaultWorkDays} 사이의 숫자로 입력", 2); continue; }
                     days = d;
                 }
                 stage = new StageTemplate
@@ -420,7 +420,7 @@ public partial class MasterService
             {
                 // 체크 항목(; 로 나눔): 없는 것만 더한다
                 var checks = (l.At(5) ?? "").Split(new[] { ';', '；' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-                if (checks.Any(c => c.Length > Limits.CheckText)) { Error(rows, l, $"체크 항목은 {Limits.CheckText}자 이내로 입력해 주세요.", 2); continue; }
+                if (checks.Any(c => c.Length > Limits.CheckText)) { Error(rows, l, $"체크 항목은 {Limits.CheckText}자 이내로 입력", 2); continue; }
                 foreach (var c in checks.Where(c => !stage.CheckItems.Any(k => Same(k.Text, c))))
                 {
                     stage.CheckItems.Add(new TemplateCheckItem { Text = c, SortOrder = NextSort(stage.CheckItems.Select(k => k.SortOrder)) });
@@ -433,18 +433,18 @@ public partial class MasterService
             }
 
             // 작업 템플릿
-            if (workTitle.Length > Limits.WorkTitle) { Error(rows, l, $"작업명은 {Limits.WorkTitle}자 이내로 입력해 주세요.", 2); continue; }
+            if (workTitle.Length > Limits.WorkTitle) { Error(rows, l, $"작업명은 {Limits.WorkTitle}자 이내로 입력", 2); continue; }
             var offset = 0;
             var duration = 1;
-            if (l.At(7) != null && !int.TryParse(l.At(7), out offset)) { Error(rows, l, "시작 근무일은 숫자로 적어 주세요.", 2); continue; }
-            if (l.At(8) != null && !int.TryParse(l.At(8), out duration)) { Error(rows, l, "기간 근무일은 숫자로 적어 주세요.", 2); continue; }
+            if (l.At(7) != null && !int.TryParse(l.At(7), out offset)) { Error(rows, l, "시작 근무일은 숫자로 입력", 2); continue; }
+            if (l.At(8) != null && !int.TryParse(l.At(8), out duration)) { Error(rows, l, "기간 근무일은 숫자로 입력", 2); continue; }
             try { Rules.ValidateTemplateWork(offset, duration); }
             catch (RuleException ex) { Error(rows, l, ex.Message, 2); continue; }
             TemplateWork? pred = null;
             if (l.At(9) is { } predName)
             {
                 pred = stage.Works.FirstOrDefault(w => Same(w.Title, predName));
-                if (pred == null) { Error(rows, l, $"선행 작업 '{predName}' 이(가) 이 단계에 없습니다. 선행 줄을 먼저 적어 주세요.", 2); continue; }
+                if (pred == null) { Error(rows, l, $"선행 작업 '{predName}' 이(가) 이 단계에 없음. 선행 줄을 먼저 입력", 2); continue; }
             }
             var text2 = $"{catName} › {stageName} › {workTitle}";
             if (stage.Works.Any(w => Same(w.Title, workTitle)))

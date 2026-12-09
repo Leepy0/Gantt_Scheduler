@@ -21,20 +21,20 @@
     <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Gantt", "Stamp")">
         @if (d == null)
         {
-            <p class="embed-empty">과제를 찾을 수 없습니다. 주소의 과제 번호(?project=번호)를 확인해 주세요.</p>
+            <p class="embed-empty">과제를 찾을 수 없음. 주소의 과제 번호(?project=번호) 확인</p>
         }
         else
         {
             var detail = Url.Page("/Projects/Detail", new { id = d.ProjectId });
             var todayIndex = d.Days.FindIndex(x => x.Today);
             <header class="embed-head">
-                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 엽니다">@d.Title</a>
+                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
                 <span class="embed-asof num">반영 @d.AsOf</span>
             </header>
             @if (d.Rows.Count == 0)
             {
-                <p class="embed-empty">등록된 단계·작업이 없습니다.</p>
+                <p class="embed-empty">등록된 단계·작업이 없음</p>
             }
             else
             {
@@ -90,7 +90,7 @@
                 <summary><h2 id="eg-changes-h">이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
                 @if (d.Changes.Count == 0)
                 {
-                    <p class="muted">이번 주에 바뀐 일정·진행이 없습니다.</p>
+                    <p class="muted">이번 주에 바뀐 일정·진행이 없음</p>
                 }
                 else
                 {
@@ -107,7 +107,7 @@
                     }
                     @if (d.MoreChanges > 0)
                     {
-                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 <a href="@detail" target="_blank" rel="noopener">과제 화면</a>의 활동에서 볼 수 있습니다.</p>
+                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 <a href="@detail" target="_blank" rel="noopener">과제 화면</a>의 활동에서 볼 수 있음</p>
                     }
                 }
             </details>

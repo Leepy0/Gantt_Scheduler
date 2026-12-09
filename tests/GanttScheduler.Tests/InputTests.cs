@@ -126,9 +126,9 @@ public class InputServiceTests : IClassFixture<TestDb>
         Assert.True(pv.Rows[1].NewOwner);
         Assert.Equal(new[] { "새사람" }, pv.NewOwners);
         Assert.Contains(pv.Rows[2].Issues, i => i.Column == "목표 시작" && i.Message.Contains("날짜로 읽지"));
-        Assert.Contains(pv.Rows[3].Issues, i => i.Column == "목표 종료" && i.Message.Contains("늦습니다"));
+        Assert.Contains(pv.Rows[3].Issues, i => i.Column == "목표 종료" && i.Message.Contains("늦음"));
         Assert.Contains(pv.Rows[4].Issues, i => i.Column == "목표 시작" && i.Message.Contains("사이로"));
-        Assert.Contains(pv.Rows[5].Issues, i => i.Column == "선행 작업명" && i.Message.Contains("찾지 못했습니다"));
+        Assert.Contains(pv.Rows[5].Issues, i => i.Column == "선행 작업명" && i.Message.Contains("찾지 못함"));
         Assert.Contains(pv.Rows[6].Issues, i => i.Column == "목표 시작" && i.Message.Contains("2026-10-15 이후"));
         Assert.True(pv.Rows[7].Ok);
         Assert.Null(pv.Rows[7].Owner);
@@ -635,11 +635,11 @@ public class InputServiceTests : IClassFixture<TestDb>
     {
         using var s = _db.NewScope();
         var none = await s.Projects.PreviewImportAsync(new ImportBook(null, null));
-        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트가 없습니다"));
+        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트가 없음"));
         var noCol = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", new() { "과제명", "유형" }, new()), null));
         Assert.Contains(noCol.Issues, i => i.Column == "법인");
         var empty = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", ProjectService.ImportColumns.Project.ToList(), new() { new(2, new() { "", "" }) }), null));
-        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제가 없습니다"));
+        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제가 없음"));
         Assert.Throws<RuleException>(() => new ProjectImporter().Read(new MemoryStream(new byte[] { 1, 2, 3 })));
     }
 }

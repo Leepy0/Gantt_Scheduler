@@ -83,7 +83,7 @@ public partial class UpdateTests
         Assert.False(launched);
         var st = svc.Status();
         Assert.Equal("idle", st.Phase);
-        Assert.Contains("백업에 실패해 업데이트를 적용하지 않았습니다", st.Error);
+        Assert.Contains("백업에 실패해 업데이트를 적용하지 않음", st.Error);
         Assert.Contains("Backup:BeforeSchemaUpdate", st.ErrorFix);
         Assert.Equal("0.3.1", st.Staged!.Version);   // 받아 둔 것은 그대로 — 고친 뒤 다시 적용한다
         Assert.Null(ReadState(DataDir).Pending);

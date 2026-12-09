@@ -45,10 +45,10 @@ public partial class MasterService
     {
         RequireAdmin();
         var name = (input.Name ?? "").Trim();
-        if (name.Length == 0) throw new RuleException("묶음 이름을 입력해 주세요.", "name");
-        if (name.Length > Limits.TemplateSetName) throw new RuleException($"이름은 {Limits.TemplateSetName}자 이내로 입력해 주세요.", "name");
+        if (name.Length == 0) throw new RuleException("묶음 이름 입력", "name");
+        if (name.Length > Limits.TemplateSetName) throw new RuleException($"이름은 {Limits.TemplateSetName}자 이내로 입력", "name");
         var body = (input.Body ?? "").Replace("\r", "").Trim() + "\n";
-        if (body.Length > Limits.TemplateSetBody) throw new RuleException($"내용은 {Limits.TemplateSetBody}자 이내로 입력해 주세요.", "body");
+        if (body.Length > Limits.TemplateSetBody) throw new RuleException($"내용은 {Limits.TemplateSetBody}자 이내로 입력", "body");
         var parsed = TemplateSetText.Parse(body);
         if (parsed.Issues.Count > 0) throw new RuleException(IssueText(parsed.Issues[0]), "body");
         await RequireParentAsync(_db.Categories.Where(c => c.Id == input.CategoryId), "유형");
@@ -56,7 +56,7 @@ public partial class MasterService
         TemplateSet e;
         var siblings = await _db.TemplateSets.Where(s => s.CategoryId == input.CategoryId).ToListAsync();
         if (siblings.Any(s => s.Id != input.Id && string.Equals(s.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
-            throw new RuleException("이 유형에 같은 이름의 묶음이 있습니다.", "name");
+            throw new RuleException("이 유형에 같은 이름의 묶음이 있음", "name");
         if (input.Id == null)
         {
             e = new TemplateSet { CategoryId = input.CategoryId, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };

@@ -50,7 +50,7 @@ public class CurrentUser
     public bool NeedsConfirm { get; set; }
     public bool IsKnown => User != null;
     public bool IsAdmin => User?.IsAdmin == true;
-    public int Id => User?.Id ?? throw new InvalidOperationException("등록되지 않은 사용자입니다.");
+    public int Id => User?.Id ?? throw new InvalidOperationException("등록되지 않은 사용자");
     public string Name => User?.Name ?? "";
 }
 
@@ -122,8 +122,8 @@ public class UserGateMiddleware
                 {
                     ok = false,
                     error = me.NeedsConfirm
-                        ? "이 기기의 사용자를 다시 확인해야 합니다. 화면을 새로고침해 주세요."
-                        : "사용자 등록이 필요합니다. 화면을 새로고침해 주세요.",
+                        ? "이 기기의 사용자를 다시 확인해야 함. 화면 새로고침"
+                        : "사용자 등록이 필요. 화면 새로고침",
                 });
             }
             return;
@@ -134,7 +134,7 @@ public class UserGateMiddleware
 
     private static async Task DenyAsync(HttpContext ctx, string ip)
     {
-        var message = $"이 주소({ip})에서는 과제 스케줄러에 접속할 수 없습니다. 사내망에서 접속하거나 관리자에게 문의해 주세요.";
+        var message = $"이 주소({ip})에서는 과제 스케줄러에 접속할 수 없음. 사내망에서 접속하거나 관리자에게 문의";
         ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
         if (ctx.Request.Headers.Accept.ToString().Contains("application/json"))
             await ctx.Response.WriteAsJsonAsync(new { ok = false, error = message });
@@ -156,8 +156,8 @@ public class UserGateMiddleware
 
 public class UserService
 {
-    public const string AdminLinkRefused = "관리자 이름에는 이 화면에서 PC 를 연결할 수 없습니다. 다른 관리자에게 IP 추가를 요청하세요.";
-    public const string AdminConfirmRefused = "관리자 계정은 오래 쓰지 않은 기기를 이 화면에서 다시 확인할 수 없습니다. 다른 관리자에게 IP 연결을 요청하거나 서버에서 admin 명령을 실행하세요.";
+    public const string AdminLinkRefused = "관리자 이름에는 이 화면에서 PC 를 연결할 수 없음. 다른 관리자에게 IP 추가 요청";
+    public const string AdminConfirmRefused = "관리자 계정은 오래 쓰지 않은 기기를 이 화면에서 다시 확인할 수 없음. 다른 관리자에게 IP 연결을 요청하거나 서버에서 admin 명령 실행";
 
     private readonly AppDb _db;
     private readonly IClock _clock;
@@ -184,14 +184,14 @@ public class UserService
     public async Task<AppUser> RegisterAsync(string ip, string? name, int? orgUnitId, bool local = false, bool leaveAdmin = false)
     {
         name = (name ?? "").Trim();
-        if (name.Length == 0) throw new RuleException("이름을 입력해 주세요.", "name");
-        if (name.Length > 50) throw new RuleException("이름은 50자 이내로 입력해 주세요.", "name");
+        if (name.Length == 0) throw new RuleException("이름 입력", "name");
+        if (name.Length > 50) throw new RuleException("이름은 50자 이내로 입력", "name");
         if (orgUnitId != null && !await _db.OrgUnits.AnyAsync(o => o.Id == orgUnitId.Value))
-            throw new RuleException("소속을 다시 선택해 주세요.", "orgUnitId");
+            throw new RuleException("소속을 다시 선택", "orgUnitId");
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Name == name);
         if (user != null && !user.IsActive)
-            throw new RuleException("사용이 중지된 이름입니다. 관리자에게 문의해 주세요.", "name");
+            throw new RuleException("사용이 중지된 이름. 관리자에게 문의", "name");
 
         var addr = await _db.UserAddresses.FirstOrDefaultAsync(a => a.Ip == ip);
         // 관리자 이름은 이미 그 사람에 연결된 IP 에서만 받는다. 이름만 알면 관리자 권한(업데이트 파일 올리기 → 서버에서 실행)을
@@ -201,7 +201,7 @@ public class UserService
         // 관리자에 연결된 기기를 다른 이름으로 옮기면 위 규칙 때문에 그 관리자는 이 기기에서 돌아오지 못한다. 실수로 잠기지 않게 확인을 받는다
         // (막지는 않는다 — IP 를 넘겨받은 사람은 자기 이름으로 바꿀 수 있어야 한다)
         if (addr != null && addr.UserId != user?.Id && !leaveAdmin && await LeaveAdminWarningAsync(ip) is { } warning)
-            throw new RuleException(warning + " 그래도 바꾸려면 확인란을 선택해 주세요.", "leaveAdmin");
+            throw new RuleException(warning + " 그래도 바꾸려면 확인란 선택", "leaveAdmin");
 
         // 관리자가 한 명도 없으면 첫 관리자를 정한다. 기본은 서버 자신에서 등록한 사람만(설치 직후 아무 PC 나 선점하지 못하게)
         var firstAdmin = !await _db.Users.AnyAsync(u => u.IsAdmin) && (local || !_access.FirstAdminLocalOnly);
@@ -246,14 +246,14 @@ public class UserService
         if (addr?.User is not { IsAdmin: true, IsActive: true } admin) return null;
         var otherAdmin = await _db.Users.AnyAsync(u => u.IsAdmin && u.IsActive && u.Id != admin.Id);
         var otherDevice = await _db.UserAddresses.AnyAsync(a => a.UserId == admin.Id && a.Ip != ip);
-        var back = otherAdmin ? "되돌리려면 다른 관리자가 관리 > 사용자에서 이 IP 를 다시 연결해야 합니다."
-            : otherDevice ? $"되돌리려면 {admin.Name} 님이 연결된 다른 기기에서 관리 > 사용자로 이 IP 를 다시 연결해야 합니다."
-            : "관리자가 혼자이고 연결된 다른 기기도 없어 서버 콘솔의 admin 명령으로만 되돌릴 수 있습니다.";
-        return $"이 기기는 관리자 {admin.Name} 님에 연결돼 있습니다. 다른 이름으로 바꾸면 {admin.Name} 님은 이 기기에서 다시 관리자로 돌아올 수 없습니다. {back}";
+        var back = otherAdmin ? "되돌리려면 다른 관리자가 관리 > 사용자에서 이 IP 를 다시 연결해야 함"
+            : otherDevice ? $"되돌리려면 {admin.Name} 님이 연결된 다른 기기에서 관리 > 사용자로 이 IP 를 다시 연결해야 함"
+            : "관리자가 혼자이고 연결된 다른 기기도 없어 서버 콘솔의 admin 명령으로만 되돌릴 수 있음";
+        return $"이 기기는 관리자 {admin.Name} 님에 연결돼 있음. 다른 이름으로 바꾸면 {admin.Name} 님은 이 기기에서 다시 관리자로 돌아올 수 없음. {back}";
     }
 
     // 'OOO 님이 맞습니까?'에 맞다고 답한 경우 — 이 IP 연결을 다시 쓰는 것으로 기록한다.
-    // 관리자 계정은 이 한 번의 확인으로 되살리지 않는다: DHCP 로 이 IP 를 넘겨받은 사람이 '맞습니다'만 누르면
+    // 관리자 계정은 이 한 번의 확인으로 되살리지 않는다: DHCP 로 이 IP 를 넘겨받은 사람이 '맞음'만 누르면
     // 관리자 권한(업데이트 파일 올리기 → 서버에서 실행)을 얻게 되기 때문이다. 서버 자신(루프백)에서 온 확인만 받는다
     public async Task ConfirmAsync(string ip, bool local = false)
     {
@@ -275,7 +275,7 @@ public class UserService
     {
         name = (name ?? "").Trim();
         if (name.Length == 0) return null;
-        if (name.Length > 50) throw new RuleException("담당자 이름은 50자 이내로 입력해 주세요.", field);
+        if (name.Length > 50) throw new RuleException("담당자 이름은 50자 이내로 입력", field);
         if (_pending.TryGetValue(name, out var pending)) return pending;
 
         // 대소문자만 다른 이름은 같은 사람으로 본다 — SQL Server 기본 콜레이션은 구분하지 않고 SQLite 는 구분하므로,
@@ -289,7 +289,7 @@ public class UserService
         if (user != null)
         {
             if (!user.IsActive && user.Id != keepId)
-                throw new RuleException($"'{name}' 은(는) 사용이 중지된 사용자입니다. 다른 담당자를 입력해 주세요.", field);
+                throw new RuleException($"'{name}' 은(는) 사용이 중지된 사용자. 다른 담당자 입력", field);
             return user;
         }
 

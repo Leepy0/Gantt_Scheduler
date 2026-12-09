@@ -40,7 +40,7 @@ public static class TemplateSetText
             StageTemplate? stage;
             if (stageName == null)
             {
-                if (last == null) { result.Issues.Add(new(line, "단계명을 입력해 주세요. 작업 줄은 앞 줄의 단계에 들어갑니다.")); continue; }
+                if (last == null) { result.Issues.Add(new(line, "단계명 입력. 작업 줄은 앞 줄의 단계에 들어감")); continue; }
                 stage = last;
             }
             else
@@ -48,7 +48,7 @@ public static class TemplateSetText
                 stage = result.Stages.FirstOrDefault(s => Same(s.Name, stageName));
                 if (stage == null)
                 {
-                    if (stageName.Length > Limits.StageName) result.Issues.Add(new(line, $"단계명은 {Limits.StageName}자 이내로 입력해 주세요."));
+                    if (stageName.Length > Limits.StageName) result.Issues.Add(new(line, $"단계명은 {Limits.StageName}자 이내로 입력"));
                     stage = new StageTemplate { Id = ++nextId, Name = stageName, SortOrder = result.Stages.Count + 1 };
                     result.Stages.Add(stage);
                 }
@@ -60,14 +60,14 @@ public static class TemplateSetText
             {
                 if (At(3) is { } days)
                 {
-                    if (!int.TryParse(days, out var d) || d < 0 || d > 999) result.Issues.Add(new(line, $"단계 기간 '{days}' 은(는) 0~999 사이의 근무일로 적어 주세요."));
+                    if (!int.TryParse(days, out var d) || d < 0 || d > 999) result.Issues.Add(new(line, $"단계 기간 '{days}' 은(는) 0~999 사이의 근무일로 입력"));
                     else stage.DefaultWorkDays = d;
                 }
                 if (IsYes(At(5)) && result.Stages.IndexOf(stage) > 0) stage.Parallel = true;
                 continue;
             }
 
-            if (title.Length > Limits.WorkTitle) result.Issues.Add(new(line, $"작업명은 {Limits.WorkTitle}자 이내로 입력해 주세요."));
+            if (title.Length > Limits.WorkTitle) result.Issues.Add(new(line, $"작업명은 {Limits.WorkTitle}자 이내로 입력"));
             var work = new TemplateWork { Id = ++nextId, Title = title, SortOrder = stage.Works.Count + 1, StageTemplateId = stage.Id };
             work.OffsetWorkDays = ReadDays(At(2), 0, 0, line, "시작", result);
             work.DurationWorkDays = ReadDays(At(3), 1, 1, line, "기간", result);
@@ -81,25 +81,25 @@ public static class TemplateSetText
             var same = stage.Works.Where(w => w != work && Same(w.Title, name)).ToList();
             var found = same.Count > 0 ? same : result.Stages.SelectMany(s => s.Works).Where(w => w != work && Same(w.Title, name)).ToList();
             if (found.Count == 1) work.PredecessorTemplateWorkId = found[0].Id;
-            else result.Issues.Add(new(line, found.Count == 0 ? $"선행 작업 '{name}' 을(를) 찾지 못했습니다." : $"선행 작업 '{name}' 이(가) 여러 단계에 있습니다. 같은 단계의 작업만 이름으로 찾습니다."));
+            else result.Issues.Add(new(line, found.Count == 0 ? $"선행 작업 '{name}' 을(를) 찾지 못함" : $"선행 작업 '{name}' 이(가) 여러 단계에 있음. 같은 단계의 작업만 이름으로 찾음"));
         }
         // 선행 순환(가 → 나 → 가)은 펼칠 때 밀기가 끝나지 않으므로 여기서 막는다
         var byId = result.Stages.SelectMany(s => s.Works).ToDictionary(w => w.Id);
         foreach (var w in byId.Values)
         {
-            if (result.Issues.Any(i => i.Line == 0 && i.Message.StartsWith("선행 작업이 돌고"))) break;
+            if (result.Issues.Any(i => i.Line == 0 && i.Message.StartsWith("선행 작업이 순환"))) break;
             var seen = new HashSet<int>();
             for (var cur = w; cur.PredecessorTemplateWorkId is int pid && byId.TryGetValue(pid, out var next); cur = next)
                 if (!seen.Add(cur.Id))
                 {
-                    result.Issues.Add(new(0, $"선행 작업이 돌고 돕니다('{w.Title}'). 선행을 다시 정해 주세요."));
+                    result.Issues.Add(new(0, $"선행 작업이 순환('{w.Title}'). 선행을 다시 지정"));
                     break;
                 }
         }
 
-        if (result.Stages.Count == 0) result.Issues.Add(new(0, "단계를 하나 이상 적어 주세요."));
-        if (result.Stages.Count > MaxStages) result.Issues.Add(new(0, $"단계는 {MaxStages}개까지 넣을 수 있습니다(지금 {result.Stages.Count}개)."));
-        if (result.WorkCount > MaxWorks) result.Issues.Add(new(0, $"작업은 {MaxWorks}개까지 넣을 수 있습니다(지금 {result.WorkCount}개)."));
+        if (result.Stages.Count == 0) result.Issues.Add(new(0, "단계를 하나 이상 입력"));
+        if (result.Stages.Count > MaxStages) result.Issues.Add(new(0, $"단계는 {MaxStages}개까지 넣을 수 있음(지금 {result.Stages.Count}개)"));
+        if (result.WorkCount > MaxWorks) result.Issues.Add(new(0, $"작업은 {MaxWorks}개까지 넣을 수 있음(지금 {result.WorkCount}개)"));
         return result;
     }
 
@@ -126,7 +126,7 @@ public static class TemplateSetText
     {
         if (text == null) return empty;
         if (int.TryParse(text, out var d) && d >= min && d <= 999) return d;
-        result.Issues.Add(new(line, $"{column} '{text}' 은(는) {min}~999 사이의 근무일로 적어 주세요."));
+        result.Issues.Add(new(line, $"{column} '{text}' 은(는) {min}~999 사이의 근무일로 입력"));
         return empty;
     }
 

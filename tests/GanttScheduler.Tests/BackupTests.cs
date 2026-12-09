@@ -183,7 +183,7 @@ public sealed class BackupTests : IDisposable
         var e = await svc.RunAsync(BackupKinds.Manual, "테스터", cts.Token);
 
         Assert.False(e.Ok);
-        Assert.Contains("멈췄습니다", e.Error);
+        Assert.Contains("멈춤", e.Error);
         Assert.Null(e.FilesFile);
         Assert.False(Assert.Single(svc.List()).Ok);
         Assert.False(svc.Running);   // 다음 백업을 막지 않는다

@@ -20,20 +20,20 @@
     <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Group", "Stamp")">
         @if (d == null)
         {
-            <p class="embed-empty">프로젝트를 찾을 수 없습니다. 주소의 프로젝트 번호(?group=번호)를 확인해 주세요.</p>
+            <p class="embed-empty">프로젝트를 찾을 수 없음. 주소의 프로젝트 번호(?group=번호) 확인</p>
         }
         else
         {
             var groupUrl = Url.Page("/Groups/Detail", new { id = d.GroupId });
             var todayIndex = d.Days.FindIndex(x => x.Today);
             <header class="embed-head">
-                <a class="embed-title" href="@groupUrl" target="_blank" rel="noopener" title="프로젝트 화면을 새 탭에서 엽니다">@d.Name</a>
+                <a class="embed-title" href="@groupUrl" target="_blank" rel="noopener" title="프로젝트 화면을 새 탭에서 열기">@d.Name</a>
                 <span class="embed-sum num">
                     진행률 @(d.Progress)%
                     · 예상 종료 @(d.Expected?.ToString("MM/dd") ?? "미정")
                     @if (d.TargetDate != null)
                     {
-                        <text> · 가동 목표 @d.TargetDate.Value.ToString("MM/dd")</text>
+                        <text> · 완료 목표 @d.TargetDate.Value.ToString("MM/dd")</text>
                         if (d.Slack != null)
                         {
                             <b class="@(d.Slack < 0 ? "late" : "")">@(d.Slack < 0 ? $" · {-d.Slack}일 초과" : $" · 여유 {d.Slack}일")</b>
@@ -46,7 +46,7 @@
             </header>
             @if (d.Rows.Count == 0)
             {
-                <p class="embed-empty">묶인 과제가 없습니다.</p>
+                <p class="embed-empty">묶인 과제가 없음</p>
             }
             else
             {
@@ -80,8 +80,8 @@
                                 </div>
                                 @if (d.Goal is int goal && goal >= 0 && goal < d.Days.Count)
                                 {
-                                    @* 가동 목표일: 그날 칸의 오른쪽 끝(그날까지 끝내야 한다) *@
-                                    <div class="eg-goal" style="left: calc(@(goal + 1) * var(--eg-day))" title="가동 목표 @d.TargetDate!.Value.ToString("MM/dd")"><span>가동 목표</span></div>
+                                    @* 완료 목표일: 그날 칸의 오른쪽 끝(그날까지 끝내야 한다) *@
+                                    <div class="eg-goal" style="left: calc(@(goal + 1) * var(--eg-day))" title="완료 목표 @d.TargetDate!.Value.ToString("MM/dd")"><span>완료 목표</span></div>
                                 }
                                 @foreach (var r in d.Rows)
                                 {
@@ -106,7 +106,7 @@
                     <li><i class="sw t-late"></i>지연분</li>
                     <li><i class="sw t-planned"></i>예정</li>
                     <li><i class="sw sw-off"></i>주말·공휴일</li>
-                    <li><i class="sw-goal"></i>가동 목표</li>
+                    <li><i class="sw-goal"></i>완료 목표</li>
                     <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 옆 숫자는 진행률</li>
                 </ul>
             }
@@ -116,7 +116,7 @@
                 <summary><h2>이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
                 @if (d.Changes.Count == 0)
                 {
-                    <p class="muted">이번 주에 바뀐 일정·진행이 없습니다.</p>
+                    <p class="muted">이번 주에 바뀐 일정·진행이 없음</p>
                 }
                 else
                 {
@@ -133,7 +133,7 @@
                     }
                     @if (d.MoreChanges > 0)
                     {
-                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 각 과제 화면의 활동에서 볼 수 있습니다.</p>
+                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 각 과제 화면의 활동에서 볼 수 있음</p>
                     }
                 }
             </details>

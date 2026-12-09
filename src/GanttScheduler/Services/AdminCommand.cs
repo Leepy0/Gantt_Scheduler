@@ -17,8 +17,8 @@ public static class AdminCommand
         "사용법: GanttScheduler.exe admin <이름> [--ip <주소>]\n" +
         "  <이름>        관리자로 지정할 사용자 이름 (없으면 새로 만든다)\n" +
         "  --ip <주소>   이 IP 를 그 사용자에 연결한다 (다른 사용자에 연결돼 있으면 옮긴다)\n" +
-        "  --contentRoot <폴더>  설정 파일·App_Data 가 있는 폴더 (기본: 지금 폴더에 appsettings.json 이 있으면 그 폴더, 없으면 프로그램 폴더)\n" +
-        "  --environment <이름>  설정 환경 (기본: ASPNETCORE_ENVIRONMENT, 없으면 Production)";
+        "  --contentRoot <폴더> 설정 파일·App_Data 가 있는 폴더 (기본: 지금 폴더에 appsettings.json 이 있으면 그 폴더, 없으면 프로그램 폴더)\n" +
+        "  --environment <이름> 설정 환경 (기본: ASPNETCORE_ENVIRONMENT, 없으면 Production)";
 
     public sealed record Options(string UserName, string? Ip, string? ContentRoot, string? Environment);
 
@@ -35,27 +35,27 @@ public static class AdminCommand
             var a = args[i];
             if (a.StartsWith("--", StringComparison.Ordinal))
             {
-                if (i + 1 >= args.Length) { error = $"{a} 다음에 값을 적어 주세요."; return false; }
+                if (i + 1 >= args.Length) { error = $"{a} 다음에 값 입력"; return false; }
                 var value = args[++i];
                 switch (a.ToLowerInvariant())
                 {
                     case "--ip": ip = value; break;
                     case "--contentroot": root = value; break;
                     case "--environment": env = value; break;
-                    default: error = $"알 수 없는 옵션입니다: {a}"; return false;
+                    default: error = $"알 수 없는 옵션: {a}"; return false;
                 }
             }
             else if (name == null) name = a;
-            else { error = $"이름은 하나만 적어 주세요. 띄어쓰기가 있는 이름은 따옴표로 감쌉니다: \"{name} {a}\""; return false; }
+            else { error = $"이름은 하나만 입력. 띄어쓰기가 있는 이름은 따옴표로 감쌈: \"{name} {a}\""; return false; }
         }
 
         name = (name ?? "").Trim();
-        if (name.Length == 0) { error = "관리자로 지정할 이름을 적어 주세요."; return false; }
-        if (name.Length > 50) { error = "이름은 50자 이내로 적어 주세요."; return false; }
+        if (name.Length == 0) { error = "관리자로 지정할 이름 입력"; return false; }
+        if (name.Length > 50) { error = "이름은 50자 이내로 입력"; return false; }
 
         if (ip != null)
         {
-            if (!AccessOptions.TryParseIp(ip, out var parsed)) { error = $"IP 주소 형식이 아닙니다: {ip}"; return false; }
+            if (!AccessOptions.TryParseIp(ip, out var parsed)) { error = $"IP 주소 형식이 아님: {ip}"; return false; }
             // 접속할 때와 같은 모양으로 저장해야 찾을 수 있다 (루프백은 127.0.0.1, IPv4 매핑 주소는 IPv4)
             ip = UserGateMiddleware.NormalizeIp(parsed);
         }
@@ -139,8 +139,8 @@ public static class AdminCommand
             var sqlServer = DbSetup.UseSqlServer(config);
 
             Console.WriteLine("과제 스케줄러 관리자 지정");
-            Console.WriteLine($"  폴더   {root}");
-            Console.WriteLine($"  환경   {builder.Environment.EnvironmentName}");
+            Console.WriteLine($" 폴더   {root}");
+            Console.WriteLine($" 환경   {builder.Environment.EnvironmentName}");
             if (!sqlServer)
             {
                 var path = AppPaths.Sqlite(config, root);
@@ -149,7 +149,7 @@ public static class AdminCommand
                 if (!File.Exists(path))
                 {
                     Console.WriteLine();
-                    Console.WriteLine("DB 파일이 없습니다. 서버를 한 번 시작해 DB 를 만든 뒤 다시 실행하거나, --contentRoot 로 서버 폴더를 지정해 주세요.");
+                    Console.WriteLine("DB 파일이 없음. 서버를 한 번 시작해 DB 를 만든 뒤 다시 실행하거나, --contentRoot 로 서버 폴더 지정");
                     return 1;
                 }
             }
@@ -170,24 +170,24 @@ public static class AdminCommand
             }
 
             var r = await ApplyAsync(db, new KoreaClock(), opt.UserName, opt.Ip);
-            Console.WriteLine(r.Created ? $"'{opt.UserName}' 사용자를 새로 만들어 관리자로 지정했습니다."
-                : r.WasAdmin ? $"'{opt.UserName}' 님은 이미 관리자입니다."
-                : $"'{opt.UserName}' 님을 관리자로 지정했습니다.");
-            if (r.Reactivated) Console.WriteLine("사용 중지 상태였던 사용자를 다시 사용하게 했습니다.");
+            Console.WriteLine(r.Created ? $"'{opt.UserName}' 사용자를 새로 만들어 관리자로 지정함"
+                : r.WasAdmin ? $"'{opt.UserName}' 님은 이미 관리자"
+                : $"'{opt.UserName}' 님을 관리자로 지정함");
+            if (r.Reactivated) Console.WriteLine("사용 중지 상태였던 사용자를 다시 사용하게 함");
             if (opt.Ip != null)
             {
-                Console.WriteLine(!r.IpAdded ? $"IP {opt.Ip} 은(는) 이미 이 사용자에 연결돼 있습니다."
-                    : r.MovedFrom != null ? $"IP {opt.Ip} 을(를) '{r.MovedFrom}' 님에게서 옮겨 연결했습니다."
-                    : $"IP {opt.Ip} 을(를) 연결했습니다.");
+                Console.WriteLine(!r.IpAdded ? $"IP {opt.Ip} 은(는) 이미 이 사용자에 연결돼 있음"
+                    : r.MovedFrom != null ? $"IP {opt.Ip} 을(를) '{r.MovedFrom}' 님에게서 옮겨 연결 완료"
+                    : $"IP {opt.Ip} 연결 완료");
             }
-            else Console.WriteLine("그 PC 에서 접속하려면 --ip 로 IP 를 연결하거나, 관리 > 사용자에서 다른 관리자가 IP 를 추가합니다.");
+            else Console.WriteLine("그 PC 에서 접속하려면 --ip 로 IP 를 연결하거나, 관리 > 사용자에서 다른 관리자가 IP 를 추가함");
             return 0;
         }
         catch (Exception ex)
         {
             Console.WriteLine();
             Console.WriteLine("실패: " + ex.Message);
-            Console.WriteLine("DB 연결 문자열과, 이 명령을 실행한 Windows 계정의 DB 권한을 확인해 주세요(서비스 계정이 아니라 지금 로그인한 계정으로 접속합니다).");
+            Console.WriteLine("DB 연결 문자열과, 이 명령을 실행한 Windows 계정의 DB 권한 확인(서비스 계정이 아니라 지금 로그인한 계정으로 접속함)");
             return 1;
         }
     }
@@ -205,14 +205,14 @@ public static class AdminCommand
     private static async Task<string?> SchemaProblemAsync(AppDb db)
     {
         if (!await db.Database.CanConnectAsync())
-            return "DB 에 연결하지 못했습니다. 연결 문자열과, 이 명령을 실행한 Windows 계정의 DB 권한을 확인해 주세요.";
+            return "DB 에 연결하지 못함. 연결 문자열과, 이 명령을 실행한 Windows 계정의 DB 권한 확인";
 
         var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
         if (pending.Count > 0)
-            return $"DB 구조가 이 프로그램 버전보다 오래되었습니다(적용되지 않은 변경 {pending.Count}개). 서비스를 한 번 시작해 DB 를 올린 뒤 다시 실행해 주세요.";
+            return $"DB 구조가 이 프로그램 버전보다 오래됨(적용되지 않은 변경 {pending.Count}개). 서비스를 한 번 시작해 DB 를 올린 뒤 다시 실행";
         var known = db.Database.GetMigrations().ToHashSet();
         if ((await db.Database.GetAppliedMigrationsAsync()).Any(m => !known.Contains(m)))
-            return "DB 가 이 프로그램보다 새 버전입니다. 서버에 설치된 프로그램(서비스 폴더의 GanttScheduler.exe)으로 실행해 주세요.";
+            return "DB 가 이 프로그램보다 새 버전. 서버에 설치된 프로그램(서비스 폴더의 GanttScheduler.exe)으로 실행";
         return null;
     }
 }

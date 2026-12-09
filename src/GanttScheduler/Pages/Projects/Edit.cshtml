@@ -65,7 +65,7 @@
             <select data-level="3" aria-label="라인"></select>
             <select data-level="4" aria-label="층"></select>
         </div>
-        <span class="hint">법인은 필수, 나머지는 아는 데까지 선택합니다.</span>
+        <span class="hint">법인은 필수, 나머지는 아는 데까지 선택함</span>
         <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("locationId") ?? "")" />
     </div>
 
@@ -134,7 +134,7 @@
         <div class="field tree-field" id="tree-field" data-field="pasteText">
             <span class="label">단계·작업 <partial name="_HelpQ" model="@("paste")" /></span>
             <div class="tree-src" role="group" aria-label="채우는 방법">
-                <select id="tree-template" aria-label="템플릿"><option value="">유형을 먼저 고르세요</option></select>
+                <select id="tree-template" aria-label="템플릿"><option value="">유형을 먼저 선택</option></select>
                 <button type="button" class="btn small" id="tree-fill"><svg class="ic"><use href="#i-tasks" /></svg>템플릿으로 채우기</button>
                 <button type="button" class="btn small" id="tree-similar"><svg class="ic"><use href="#i-copy" /></svg>비슷한 과제에서</button>
                 <button type="button" class="btn small" id="tree-paste"><svg class="ic"><use href="#i-upload" /></svg>표 붙여넣기</button>
@@ -147,7 +147,7 @@
             </table></div>
             <div class="inline-btns"><button type="button" class="btn small" id="tree-add-stage"><svg class="ic"><use href="#i-plus" /></svg>단계 추가</button></div>
             <textarea asp-for="Form.PasteText" id="paste-text" hidden></textarea>
-            <span class="hint">Enter 아래에 새 줄 · Alt+→ 작업으로 · Alt+← 단계로 · Alt+↑↓ 순서 이동. 단계 목표일을 비우면 작업 일정에 맞추고, 작업이 없으면 미정입니다. 작업 담당을 비우면 과제 담당입니다.</span>
+            <span class="hint">Enter 아래에 새 줄 · Alt+→ 작업으로 · Alt+← 단계로 · Alt+↑↓ 순서 이동. 단계 목표일을 비우면 작업 일정에 맞추고, 작업이 없으면 미정. 작업 담당을 비우면 과제 담당</span>
         </div>
     }
 

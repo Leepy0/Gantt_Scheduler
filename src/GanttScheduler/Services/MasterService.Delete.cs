@@ -67,7 +67,7 @@ public partial class MasterService
                 var e = await _db.Vendors.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 _db.Vendors.Remove(e);
                 LogToggle("vendor", e.Id, "협력사", e.Name, null, null);
-                Notice = "협력사를 삭제했습니다. 기존 과제에 적힌 협력사 이름은 그대로 남습니다.";
+                Notice = "협력사 삭제 완료. 기존 과제에 적힌 협력사 이름은 그대로 남음";
                 break;
             }
             case "purpose":
@@ -83,7 +83,7 @@ public partial class MasterService
                 // 활동의 ReasonCode 는 FK 없는 참조라 DB 는 막지 않는다 — 지우면 사유 분석에서 그 기록의 분류가 사라지므로 여기서 막는다
                 var used = await _db.Activities.CountAsync(a => a.ReasonCode == e.Id);
                 if (used > 0)
-                    throw new RuleException($"일정 변경 기록 {used}건(휴지통 과제 포함)이 이 분류를 쓰고 있어 삭제할 수 없습니다. 새 기록에서 숨기려면 사용 중지해 주세요.");
+                    throw new RuleException($"일정 변경 기록 {used}건(휴지통 과제 포함)이 이 분류를 쓰고 있어 삭제할 수 없음. 새 기록에서 숨기려면 사용 중지");
                 _db.DelayReasons.Remove(e);
                 LogToggle("reason", e.Id, "지연 사유", e.Name, null, null);
                 break;
@@ -95,13 +95,13 @@ public partial class MasterService
                 // 사용 중지한 사용자도 소속(FK)을 가리키므로 함께 센다
                 var people = await _db.Users.CountAsync(u => u.OrgUnitId == e.Id);
                 if (people > 0)
-                    throw new RuleException($"사용자 {people}명(사용 중지 포함)이 이 소속이라 삭제할 수 없습니다. 소속을 옮기거나 사용 중지해 주세요.");
+                    throw new RuleException($"사용자 {people}명(사용 중지 포함)이 이 소속이라 삭제할 수 없음. 소속을 옮기거나 사용 중지");
                 _db.OrgUnits.Remove(e);
                 LogToggle("org", e.Id, e.Level == 1 ? "그룹" : "파트", e.Name, null, null);
                 break;
             }
             case "user":
-                throw new RuleException("사용자는 삭제하지 않습니다. 사용 중지하거나 다른 사용자로 합쳐 주세요.");
+                throw new RuleException("사용자는 삭제하지 않음. 사용 중지하거나 다른 사용자로 합치기");
             default:
                 // 단계·체크 항목·작업 템플릿·공휴일은 원래 '삭제'만 있다(ToggleAsync)
                 await ToggleAsync(r with { Active = null });
@@ -113,7 +113,7 @@ public partial class MasterService
     private static async Task NoChildrenAsync(Task<int> children)
     {
         var n = await children;
-        if (n > 0) throw new RuleException($"하위 항목 {n}개가 있어 삭제할 수 없습니다. 하위 항목을 먼저 삭제하거나, 사용 중지해 주세요.");
+        if (n > 0) throw new RuleException($"하위 항목 {n}개가 있어 삭제할 수 없음. 하위 항목을 먼저 삭제하거나, 사용 중지");
     }
 
     // 진행·완료 과제와 휴지통 과제를 나눠 알린다 — 휴지통만 남았으면 영구 삭제로 풀 수 있다
@@ -121,9 +121,9 @@ public partial class MasterService
     {
         var live = await projects.CountAsync(p => p.DeletedAt == null);
         if (live > 0)
-            throw new RuleException($"과제 {live}건이 쓰고 있어 삭제할 수 없습니다. 사용 중지하면 기존 과제는 그대로 두고 새 과제에서만 숨깁니다.");
+            throw new RuleException($"과제 {live}건이 쓰고 있어 삭제할 수 없음. 사용 중지하면 기존 과제는 그대로 두고 새 과제에서만 숨김");
         var trash = await projects.CountAsync(p => p.DeletedAt != null);
         if (trash > 0)
-            throw new RuleException($"휴지통의 과제 {trash}건이 쓰고 있어 삭제할 수 없습니다. 휴지통에서 영구 삭제한 뒤 다시 시도하거나, 사용 중지해 주세요.");
+            throw new RuleException($"휴지통의 과제 {trash}건이 쓰고 있어 삭제할 수 없음. 휴지통에서 영구 삭제한 뒤 다시 시도하거나, 사용 중지");
     }
 }

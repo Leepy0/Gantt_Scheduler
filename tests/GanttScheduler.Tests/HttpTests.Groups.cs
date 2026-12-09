@@ -27,7 +27,7 @@ public partial class HttpTests
         var detail = await client.GetAsync(at);
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
         var page = await detail.Content.ReadAsStringAsync();
-        Assert.Contains("아직 묶인 과제가 없습니다", page);
+        Assert.Contains("아직 묶인 과제가 없음", page);
 
         int pid, gid;
         using (var db = _factory.Db.Open())
@@ -71,7 +71,7 @@ public partial class HttpTests
 public partial class HttpTests
 {
     [Fact]
-    public async Task 프로젝트_임베드는_등록_없이_열리고_과제_줄과_가동_목표선을_보인다()
+    public async Task 프로젝트_임베드는_등록_없이_열리고_과제_줄과_완료_목표선을_보인다()
     {
         // 이름 등록 없는 클라이언트 — 다른 사이트의 iframe 에서 여는 것과 같다
         var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

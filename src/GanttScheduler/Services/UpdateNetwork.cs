@@ -95,7 +95,7 @@ public sealed record WinHttpProxy(Uri Address, string[] Bypass)
     {
         var len = BitConverter.ToInt32(b, pos);
         pos += 4;
-        if (len < 0 || pos + len > b.Length) throw new ArgumentException("WinHttpSettings 길이가 맞지 않습니다.");
+        if (len < 0 || pos + len > b.Length) throw new ArgumentException("WinHttpSettings 길이가 맞지 않음");
         var s = Encoding.ASCII.GetString(b, pos, len);
         pos += len;
         return s;
@@ -125,14 +125,14 @@ public sealed record WinHttpProxy(Uri Address, string[] Bypass)
 // 확인·받기 실패를 사람이 고칠 수 있는 말로 바꾼다. 모두 "연결 실패" 한 줄로 뭉뚱그리면 DNS·프록시·인증서 중 무엇인지 알 수 없다
 public static class UpdateFailure
 {
-    private const string Upload = " 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다.";
+    private const string Upload = " 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있음";
 
     public static (string Message, string Fix) Explain(Exception ex, string host, UpdateRoute route)
     {
         var via = $" (프록시: {route.Describe})";
         var setProxy = route.Direct
-            ? "서버가 프록시 없이 직접 나가고 있습니다. 사내망이면 설정 Update:Proxy:Address 에 사내 프록시를 적거나, 서버에서 `netsh winhttp import proxy source=ie` 로 공용 프록시를 넣어 주세요."
-            : "프록시 주소가 맞는지, 그 프록시가 " + UpdateRoute.GitHubHosts + " 를 허용하는지 확인하세요.";
+            ? "서버가 프록시 없이 직접 나가고 있음. 사내망이면 설정 Update:Proxy:Address 에 사내 프록시를 적거나, 서버에서 `netsh winhttp import proxy source=ie` 로 공용 프록시 넣기"
+            : "프록시 주소가 맞는지, 그 프록시가 " + UpdateRoute.GitHubHosts + " 를 허용하는지 확인";
         switch (ex)
         {
             case UpdateException u:
@@ -142,27 +142,27 @@ public static class UpdateFailure
                 var h = c.Http;
                 host = c.Host;
                 if (h.StatusCode == HttpStatusCode.ProxyAuthenticationRequired)
-                    return ($"프록시가 인증을 거절했습니다 (407, {host}){via}.",
-                        "서비스 계정은 서버 컴퓨터 계정으로 인증돼 거절되는 경우가 많습니다. 설정 Update:Proxy:User·Password 에 프록시 계정을 적어 주세요." + Upload);
+                    return ($"프록시가 인증을 거절함 (407, {host}){via}.",
+                        "서비스 계정은 서버 컴퓨터 계정으로 인증돼 거절되는 경우가 많음. 설정 Update:Proxy:User·Password 에 프록시 계정 입력" + Upload);
                 if (h.StatusCode is { } code)
-                    return ($"{host} 가 요청을 거절했습니다 ({(int)code}){via}.",
-                        "방화벽·프록시 허용 목록에 " + UpdateRoute.GitHubHosts + " 가 있는지 확인하세요." + Upload);
+                    return ($"{host} 가 요청을 거절함 ({(int)code}){via}.",
+                        "방화벽·프록시 허용 목록에 " + UpdateRoute.GitHubHosts + " 가 있는지 확인" + Upload);
                 return h.HttpRequestError switch
                 {
-                    HttpRequestError.NameResolutionError => ($"{host} 주소를 찾지 못했습니다 (DNS){via}.", setProxy + Upload),
-                    HttpRequestError.SecureConnectionError => ($"{host} 와 보안 연결(TLS)을 맺지 못했습니다{via}: {Inner(h)}",
-                        "사내 프록시가 HTTPS 를 검사하면 회사 루트 인증서를 서버의 '로컬 컴퓨터' 인증서 저장소(신뢰할 수 있는 루트 인증 기관)에 넣어야 합니다." + Upload),
-                    HttpRequestError.ProxyTunnelError => ($"프록시를 거쳐 {host} 로 연결하지 못했습니다{via}: {Inner(h)}",
-                        "프록시 주소와 허용 목록(" + UpdateRoute.GitHubHosts + ")을 확인하세요." + Upload),
-                    _ => ($"{host} 에 연결하지 못했습니다{via}: {Inner(h)}", setProxy + Upload),
+                    HttpRequestError.NameResolutionError => ($"{host} 주소를 찾지 못함 (DNS){via}.", setProxy + Upload),
+                    HttpRequestError.SecureConnectionError => ($"{host} 와 보안 연결(TLS)을 맺지 못함{via}: {Inner(h)}",
+                        "사내 프록시가 HTTPS 를 검사하면 회사 루트 인증서를 서버의 '로컬 컴퓨터' 인증서 저장소(신뢰할 수 있는 루트 인증 기관)에 넣어야 함" + Upload),
+                    HttpRequestError.ProxyTunnelError => ($"프록시를 거쳐 {host} 로 연결하지 못함{via}: {Inner(h)}",
+                        "프록시 주소와 허용 목록(" + UpdateRoute.GitHubHosts + ") 확인" + Upload),
+                    _ => ($"{host} 에 연결하지 못함{via}: {Inner(h)}", setProxy + Upload),
                 };
             }
             case OperationCanceledException:
-                return ($"{host} 가 응답하지 않습니다{via}.", setProxy + Upload);
+                return ($"{host} 가 응답하지 않음{via}.", setProxy + Upload);
             case HttpRequestException h2:
-                return ($"{host} 에 연결하지 못했습니다{via}: {Inner(h2)}", setProxy + Upload);
+                return ($"{host} 에 연결하지 못함{via}: {Inner(h2)}", setProxy + Upload);
             default:
-                return ("업데이트를 처리하지 못했습니다: " + ex.Message, "잠시 후 다시 시도하세요.");
+                return ("업데이트를 처리하지 못함: " + ex.Message, "잠시 후 다시 시도");
         }
     }
 

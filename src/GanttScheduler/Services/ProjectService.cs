@@ -60,7 +60,7 @@ public class ConflictException : RuleException
 {
     public int ProjectId { get; }
     public ConflictException(int projectId)
-        : base("다른 사용자가 먼저 수정했습니다. 최신 내용으로 바꿨으니 확인한 뒤 다시 시도해 주세요.") => ProjectId = projectId;
+        : base("다른 사용자가 먼저 수정함. 최신 내용으로 바꿨으니 확인한 뒤 다시 시도") => ProjectId = projectId;
 }
 
 // 과제·단계·작업의 조회와 변경. 변경은 모두 활동 이력을 남긴다 (단계 일정 계획은 ProjectService.Schedule.cs)
@@ -255,7 +255,7 @@ public partial class ProjectService
     }
 
     private async Task<Project> RequireAsync(int id, bool withItems = false) =>
-        await LoadForChangeAsync(id, withItems) ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+        await LoadForChangeAsync(id, withItems) ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
 
     // ── 과제 ─────────────────────────────────────────────────────────────
 
@@ -274,7 +274,7 @@ public partial class ProjectService
     {
         var title = Text(input.Title, Limits.ProjectTitle, "과제명", "title", required: true)!;
         var category = await CategoryForCreateAsync(input.CategoryId)
-            ?? throw new RuleException("과제 유형을 선택해 주세요.", "categoryId");
+            ?? throw new RuleException("과제 유형 선택", "categoryId");
         var (corp, loc) = await ResolveLocationAsync(input.LocationId);
         if (input.StartDate != null) Rules.ValidateStartDate(input.StartDate.Value, _clock.Today);
         var owner = await _users.ResolveAsync(input.Owner) ?? _me.User!;
@@ -420,7 +420,7 @@ public partial class ProjectService
         var p = await RequireAsync(id, withItems: true);
         CheckVersion(input.Version, p.Version, p.Id);
         // 수정 화면에서 비운 담당자·착수일은 '그대로 두기'가 아니라 입력 누락이다 — 예전에는 아무 말 없이 무시해 저장된 줄 알았다
-        if (input.StartDate == null) throw new RuleException("착수일을 입력해 주세요.", "startDate");
+        if (input.StartDate == null) throw new RuleException("착수일 입력", "startDate");
         if (input.StartDate != null && p.StartDate != input.StartDate.Value)
         {
             // 착수일이 일정 범위의 기준이므로, 옮긴 착수일 기준으로 기존 일정이 범위 밖이 되면 막는다(연도 오타를 여기서 잡는다)
@@ -428,10 +428,10 @@ public partial class ProjectService
             if (Rules.FirstOutOfRange(p, input.StartDate.Value) is { } outside)
             {
                 var (min, max) = Rules.DateRange(input.StartDate.Value);
-                throw new RuleException($"착수일을 {Fmt(input.StartDate)}(으)로 바꾸면 기존 일정 {Fmt(outside)} 이(가) 허용 범위({Fmt(min)} ~ {Fmt(max)})를 벗어납니다.", "startDate");
+                throw new RuleException($"착수일을 {Fmt(input.StartDate)}(으)로 바꾸면 기존 일정 {Fmt(outside)} 이(가) 허용 범위({Fmt(min)} ~ {Fmt(max)})를 벗어남", "startDate");
             }
         }
-        if (string.IsNullOrWhiteSpace(input.Owner)) throw new RuleException("담당자를 입력해 주세요.", "owner");
+        if (string.IsNullOrWhiteSpace(input.Owner)) throw new RuleException("담당자 입력", "owner");
         var owner = await _users.ResolveAsync(input.Owner, keepId: p.OwnerId);
 
         var changed = new List<string>();
@@ -486,8 +486,8 @@ public partial class ProjectService
             foreach (var item in input.Equipments ?? new())
             {
                 if (item.TypeId == 0 && item.Quantity == 0) continue;   // 빈 행은 건너뜀
-                if (!valid.Contains(item.TypeId)) throw new RuleException("기기 종류를 선택해 주세요.", "equipments");
-                if (item.Quantity < 1) throw new RuleException("기기 수량은 1 이상으로 입력해 주세요.", "equipments");
+                if (!valid.Contains(item.TypeId)) throw new RuleException("기기 종류 선택", "equipments");
+                if (item.Quantity < 1) throw new RuleException("기기 수량은 1 이상으로 입력", "equipments");
                 p.Equipments.Add(new ProjectEquipment { EquipmentTypeId = item.TypeId, Quantity = item.Quantity, Note = Text(item.Note, Limits.ItemNote, "비고", "equipments") });
             }
         }
@@ -497,8 +497,8 @@ public partial class ProjectService
             foreach (var item in input.Containers ?? new())
             {
                 if (item.TypeId == 0 && item.Quantity == 0) continue;
-                if (!valid.Contains(item.TypeId)) throw new RuleException("용기 종류를 선택해 주세요.", "containers");
-                if (item.Quantity < 1) throw new RuleException("용기 수량은 1 이상으로 입력해 주세요.", "containers");
+                if (!valid.Contains(item.TypeId)) throw new RuleException("용기 종류 선택", "containers");
+                if (item.Quantity < 1) throw new RuleException("용기 수량은 1 이상으로 입력", "containers");
                 p.Containers.Add(new ProjectContainer { ContainerTypeId = item.TypeId, Quantity = item.Quantity, Note = Text(item.Note, Limits.ItemNote, "비고", "containers") });
             }
         }
@@ -507,7 +507,7 @@ public partial class ProjectService
     private async Task<(Location Corp, Location Loc)> ResolveLocationAsync(int locationId)
     {
         var index = await LocationsAsync();
-        var loc = index.Get(locationId) ?? throw new RuleException("법인을 선택해 주세요.", "locationId");
+        var loc = index.Get(locationId) ?? throw new RuleException("법인 선택", "locationId");
         var corp = index.CorporationOf(locationId) ?? loc;
         return (corp, loc);
     }
@@ -517,12 +517,12 @@ public partial class ProjectService
         var p = await RequireAsync(id);
         CheckVersion(version, p.Version, p.Id);
         if (state == ProjectState.Done)
-            throw new RuleException("완료 상태는 모든 단계를 완료하면 자동으로 바뀝니다.");
+            throw new RuleException("완료 상태는 모든 단계를 완료하면 자동으로 바뀜");
         if (p.State == state) return;
 
         reason = Text(reason, Limits.Reason, "사유", "reason");
         if ((state == ProjectState.Hold || state == ProjectState.Dropped) && reason == null)
-            throw new RuleException("보류·중단은 사유를 입력해 주세요.", "reason");
+            throw new RuleException("보류·중단은 사유 입력", "reason");
 
         var old = p.State;
         p.State = state;
@@ -540,9 +540,9 @@ public partial class ProjectService
     public async Task DeleteAsync(int id, string? reason = null, int? version = null)
     {
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == id)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         if (!Rules.CanDeleteProject(p, _me.User?.Id, _me.IsAdmin))
-            throw new RuleException("과제 삭제는 담당자·등록자 또는 관리자만 할 수 있습니다.");
+            throw new RuleException("과제 삭제는 담당자·등록자 또는 관리자만 할 수 있음");
         CheckVersion(version, p.Version, p.Id);
         reason = Text(reason, Limits.Reason, "사유", "reason");
         p.DeletedAt = _clock.UtcNow;
@@ -566,8 +566,8 @@ public partial class ProjectService
         if (again)
         {
             if (!Rules.CanRebaseline(p, _me.User?.Id, _me.IsAdmin))
-                throw new RuleException("기준선 다시 확정은 과제 담당자 또는 관리자만 할 수 있습니다.");
-            if (reason == null) throw new RuleException("기준선을 다시 확정하는 사유를 입력해 주세요.", "reason");
+                throw new RuleException("기준선 다시 확정은 과제 담당자 또는 관리자만 할 수 있음");
+            if (reason == null) throw new RuleException("기준선을 다시 확정하는 사유 입력", "reason");
         }
         var oldEnd = Rules.BaselineEnd(p);
         var newEnd = Rules.EndTarget(p);
@@ -605,7 +605,7 @@ public partial class ProjectService
         if (input.LocationId is int wanted && wanted != src.LocationId)
         {
             var (corp, loc) = await ResolveLocationAsync(wanted);
-            if (!loc.IsActive || !corp.IsActive) throw new RuleException("사용 중지된 위치입니다. 다른 위치를 골라 주세요.", "locationId");
+            if (!loc.IsActive || !corp.IsActive) throw new RuleException("사용 중지된 위치. 다른 위치 선택", "locationId");
             (corpId, locId) = (corp.Id, loc.Id);
         }
         var owner = string.IsNullOrWhiteSpace(input.Owner) ? _me.User! : (await _users.ResolveAsync(input.Owner))!;
@@ -668,7 +668,7 @@ public partial class ProjectService
             m.Work.PlanEnd = m.NewEnd;
         }
         if (Rules.FirstOutOfRange(p, start) is { } outside)
-            throw new RuleException($"원본 일정을 옮기면 {Fmt(outside)} 이(가) 허용 범위를 벗어납니다. 착수일을 다시 확인해 주세요.", "startDate");
+            throw new RuleException($"원본 일정을 옮기면 {Fmt(outside)} 이(가) 허용 범위를 벗어남. 착수일을 다시 확인", "startDate");
 
         p.Activities.Add(NewActivity(ActivityType.Cloned, $"과제 등록 (복제 원본: {src.Title})" + (fixes.Count > 0 ? $" — 의존 관계에 맞춰 작업 {fixes.Count}건 일정 조정" : "")));
         _db.Projects.Add(p);
@@ -700,7 +700,7 @@ public partial class ProjectService
         else
         {
             var s = p.Stages.FirstOrDefault(x => x.Id == input.Id.Value)
-                ?? throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+                ?? throw new RuleException("단계를 찾을 수 없음. 화면 새로고침");
             CheckVersion(input.Version, s.Version, p.Id);
             // 바뀐 날짜만 범위를 본다 — 범위가 생기기 전에 들어간 값이 남아 있어도 다른 수정은 막지 않는다
             if (s.TargetDate != input.TargetDate) Rules.ValidateDate(input.TargetDate, p.StartDate, "목표일", "targetDate");
@@ -744,7 +744,7 @@ public partial class ProjectService
                 }
                 else
                 {
-                    if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유를 입력해 주세요.", "reason");
+                    if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
                     var batch = Guid.NewGuid();
                     var old = s.TargetDate.Value;
                     SetTarget(p, s, wantedTarget, reason, batch);
@@ -808,7 +808,7 @@ public partial class ProjectService
     {
         var open = s.Checks.Count(c => !c.IsDone);
         if (open > 0)
-            throw new RuleException((named ? $"'{s.Name}' 단계는 " : "") + $"체크리스트 {open}개 항목이 남아 있어 완료할 수 없습니다.", field);
+            throw new RuleException((named ? $"'{s.Name}' 단계는 " : "") + $"체크리스트 {open}개 항목이 남아 있어 완료할 수 없음", field);
     }
 
     // 목표일을 바꾸고 활동을 남긴다. 처음 정하는 목표일은 사유 없이 '목표일 설정'으로 기록만 남기고(규칙 5),
@@ -822,7 +822,7 @@ public partial class ProjectService
         }
         else
         {
-            if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유를 입력해 주세요.", "reason");
+            if (reason == null) throw new RuleException("목표일을 바꿀 때는 변경 사유 입력", "reason");
             p.Activities.Add(NewActivity(ActivityType.TargetChanged, $"[{s.Name}] 목표일 {Fmt(s.TargetDate)} → {Fmt(target)}", reason,
                 s.Id, oldValue: Fmt(s.TargetDate), newValue: Fmt(target), batch: batch));
         }
@@ -941,7 +941,7 @@ public partial class ProjectService
     private async Task<Project> RequireByStageAsync(int stageId)
     {
         var projectId = await _db.Stages.Where(s => s.Id == stageId).Select(s => s.ProjectId).FirstOrDefaultAsync();
-        if (projectId == 0) throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+        if (projectId == 0) throw new RuleException("단계를 찾을 수 없음. 화면 새로고침");
         return await RequireAsync(projectId);
     }
 
@@ -959,17 +959,17 @@ public partial class ProjectService
         if (input.Id == null)
         {
             if (s.CompletedDate != null)
-                throw new RuleException("완료한 단계에는 체크 항목을 추가할 수 없습니다. 먼저 완료를 취소해 주세요.", "check");
+                throw new RuleException("완료한 단계에는 체크 항목을 추가할 수 없음. 먼저 완료 취소", "check");
             var order = s.Checks.Count == 0 ? 1 : s.Checks.Max(c => c.SortOrder) + 1;
             s.Checks.Add(new CheckItem { Text = text, SortOrder = order });
             p.Activities.Add(NewActivity(ActivityType.CheckChanged, $"[{s.Name}] 체크 항목 추가: {text}", stageId: s.Id));
         }
         else
         {
-            var c = s.Checks.FirstOrDefault(x => x.Id == input.Id.Value) ?? throw new RuleException("체크 항목을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+            var c = s.Checks.FirstOrDefault(x => x.Id == input.Id.Value) ?? throw new RuleException("체크 항목을 찾을 수 없음. 화면 새로고침");
             // 완료한 단계의 완료 조건 문구를 바꾸면 무엇을 확인하고 완료했는지가 달라진다
             if (s.CompletedDate != null)
-                throw new RuleException("완료한 단계의 체크 항목은 고칠 수 없습니다. 먼저 완료를 취소해 주세요.", "check");
+                throw new RuleException("완료한 단계의 체크 항목은 고칠 수 없음. 먼저 완료 취소", "check");
             if (c.Text == text) return p.Id;
             p.Activities.Add(NewActivity(ActivityType.CheckChanged, $"[{s.Name}] 체크 항목 수정: {c.Text} → {text}", stageId: s.Id));
             c.Text = text;
@@ -987,7 +987,7 @@ public partial class ProjectService
         CheckVersion(version, s.Version, p.Id);
         if (c.IsDone == done) return p.Id;
         if (!done && s.CompletedDate != null)
-            throw new RuleException("완료한 단계의 체크는 해제할 수 없습니다. 먼저 완료를 취소해 주세요.", "check");
+            throw new RuleException("완료한 단계의 체크는 해제할 수 없음. 먼저 완료 취소", "check");
 
         c.IsDone = done;
         c.DoneById = done ? _me.Id : null;
@@ -1006,7 +1006,7 @@ public partial class ProjectService
         CheckVersion(version, s.Version, p.Id);
         // 문구 수정·추가와 같은 이유 — 완료한 단계의 완료 조건을 빼면 무엇을 확인하고 완료했는지가 달라진다
         if (s.CompletedDate != null)
-            throw new RuleException("완료한 단계의 체크 항목은 지울 수 없습니다. 먼저 완료를 취소해 주세요.", "check");
+            throw new RuleException("완료한 단계의 체크 항목은 지울 수 없음. 먼저 완료 취소", "check");
         s.Version++;
         s.Checks.Remove(c);
         _db.CheckItems.Remove(c);
@@ -1020,7 +1020,7 @@ public partial class ProjectService
     {
         // 체크 항목 → 단계·과제를 한 번에 찾는다 (체크는 화면에서 가장 자주 누르는 변경이다)
         var owner = await _db.CheckItems.Where(c => c.Id == checkId).Select(c => new { c.StageId, c.Stage!.ProjectId }).FirstOrDefaultAsync();
-        if (owner == null) throw new RuleException("체크 항목을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+        if (owner == null) throw new RuleException("체크 항목을 찾을 수 없음. 화면 새로고침");
         var stageId = owner.StageId;
         var p = await RequireAsync(owner.ProjectId);
         var s = p.Stages.First(x => x.Id == stageId);
@@ -1035,9 +1035,9 @@ public partial class ProjectService
         var note = Text(input.Note, Limits.WorkNote, "메모", "note");
         var reason = Text(input.Reason, Limits.Reason, "사유", "reason");
         if (input.PlanStart == null || input.PlanEnd == null)
-            throw new RuleException("목표 시작일과 종료일을 입력해 주세요.", "planStart");
+            throw new RuleException("목표 시작일과 종료일 입력", "planStart");
         if (input.PlanStart.Value > input.PlanEnd.Value)
-            throw new RuleException("목표 시작일이 종료일보다 늦습니다.", "planStart");
+            throw new RuleException("목표 시작일이 종료일보다 늦음", "planStart");
         Rules.ValidateActuals(input.ActualStart, input.ActualEnd, input.Progress);
         using var reasonCode = await UseReasonCodeAsync(input.ReasonCode);
 
@@ -1081,13 +1081,13 @@ public partial class ProjectService
         else
         {
             if (!all.TryGetValue(input.Id.Value, out var found))
-                throw new RuleException("작업을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+                throw new RuleException("작업을 찾을 수 없음. 화면 새로고침");
             w = found;
             CheckVersion(input.Version, w.Version, p.Id);
 
             planChanged = w.PlanStart != input.PlanStart.Value || w.PlanEnd != input.PlanEnd.Value;
             if (planChanged && reason == null)
-                throw new RuleException("목표 일정을 바꿀 때는 변경 사유를 입력해 주세요.", "reason");
+                throw new RuleException("목표 일정을 바꿀 때는 변경 사유 입력", "reason");
             // 검사를 모두 통과한 뒤에만 값을 바꾼다
             ValidateWorkDates(p, w, input.PlanStart.Value, input.PlanEnd.Value, actualStart, input.ActualEnd);
             // 실적 시작을 지우거나 열린 단계로 옮겨 이번 저장으로 밀기 대상이 되는 작업은 일정을 새로 잡는 것과 같으므로 선행을 검사한다
@@ -1205,9 +1205,9 @@ public partial class ProjectService
         {
             var id = spec.PredecessorId;
             if (!all.TryGetValue(id, out var pred) || (w != null && id == w.Id))
-                throw new RuleException("선행 작업을 다시 선택해 주세요.", "predecessors");
+                throw new RuleException("선행 작업을 다시 선택", "predecessors");
             if (w != null && Rules.Reaches(edges, w.Id, id))
-                throw new RuleException($"'{pred.Title}' 을(를) 선행으로 두면 의존 관계가 순환합니다.", "predecessors");
+                throw new RuleException($"'{pred.Title}' 을(를) 선행으로 두면 의존 관계가 순환함", "predecessors");
             if (w != null) edges.Add((id, w.Id));
 
             // 밀기 대상 작업(미착수·단계 미완료)은 선행이 허용하는 날 이후로만 잡을 수 있다
@@ -1225,9 +1225,9 @@ public partial class ProjectService
         var lag = link.LagDays > 0 ? $"(간격 {link.LagDays}근무일) " : "";
         return link.Type switch
         {
-            LinkType.SS => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanStart)} 에 시작하므로 {lag}{Fmt(earliest)} 이후에 시작해야 합니다(같이 시작).", "planStart"),
-            LinkType.FF => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanEnd)} 에 끝나므로 {lag}{Fmt(Rules.EarliestEnd(link, pred.PlanEnd, cal))} 이후에 끝나야 합니다(같이 끝). 시작을 {Fmt(earliest)} 이후로 잡아 주세요.", "planStart"),
-            _ => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanEnd)} 에 끝나므로 {lag}{Fmt(earliest)} 이후에 시작해야 합니다.", "planStart"),
+            LinkType.SS => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanStart)} 에 시작하므로 {lag}{Fmt(earliest)} 이후에 시작해야 함(같이 시작)", "planStart"),
+            LinkType.FF => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanEnd)} 에 끝나므로 {lag}{Fmt(Rules.EarliestEnd(link, pred.PlanEnd, cal))} 이후에 끝나야 함(같이 끝). 시작을 {Fmt(earliest)} 이후로 잡기", "planStart"),
+            _ => new RuleException($"선행 작업 '{pred.Title}' 이(가) {Fmt(pred.PlanEnd)} 에 끝나므로 {lag}{Fmt(earliest)} 이후에 시작해야 함", "planStart"),
         };
     }
 
@@ -1311,7 +1311,7 @@ public partial class ProjectService
     public async Task<int> DeleteWorkAsync(int workId, int? version = null)
     {
         var stageId = await _db.WorkItems.Where(w => w.Id == workId).Select(w => w.StageId).FirstOrDefaultAsync();
-        if (stageId == 0) throw new RuleException("작업을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+        if (stageId == 0) throw new RuleException("작업을 찾을 수 없음. 화면 새로고침");
         var p = await RequireByStageAsync(stageId);
         var stage = p.Stages.First(s => s.Id == stageId);
         var w = stage.Works.First(x => x.Id == workId);
@@ -1334,7 +1334,7 @@ public partial class ProjectService
     {
         var text = Text(input.Text, Limits.ActivityText, "내용", "text", required: true)!;
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == input.ProjectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         await RequireOwnedAsync(p.Id, input.StageId, input.WorkId);
         await RequireImagesAsync(p.Id, text);
         var mentions = await ValidateMentionsAsync(input.Mentions);
@@ -1358,10 +1358,10 @@ public partial class ProjectService
             .Select(a => new { a.Id, a.ContentType }).ToListAsync();
         var missing = ids.Where(id => found.All(a => a.Id != id)).ToList();
         if (missing.Count > 0)
-            throw new RuleException($"본문이 가리키는 이미지 첨부({string.Join(", ", missing)})를 이 과제에서 찾을 수 없습니다. 이미지를 다시 넣어 주세요.", "text");
+            throw new RuleException($"본문이 가리키는 이미지 첨부({string.Join(", ", missing)})를 이 과제에서 찾을 수 없음. 이미지를 다시 넣기", "text");
         var notImage = found.Where(a => !a.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)).Select(a => a.Id).ToList();
         if (notImage.Count > 0)
-            throw new RuleException($"첨부 {string.Join(", ", notImage)}는 이미지가 아니라 본문에 그림으로 넣을 수 없습니다.", "text");
+            throw new RuleException($"첨부 {string.Join(", ", notImage)}는 이미지가 아니라 본문에 그림으로 넣을 수 없음", "text");
     }
 
     // 댓글이 가리키는 단계·작업이 그 과제 것인지 (다른 과제의 단계·작업 Id 로 남기면 그 과제의 활동 탭·작업 진행 내용에 섞인다).
@@ -1369,12 +1369,12 @@ public partial class ProjectService
     private async Task RequireOwnedAsync(int projectId, int? stageId, int? workId)
     {
         if (stageId != null && !await _db.Stages.AnyAsync(s => s.Id == stageId.Value && s.ProjectId == projectId))
-            throw new RuleException("단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.", "stageId");
+            throw new RuleException("단계를 찾을 수 없음. 화면 새로고침", "stageId");
         if (workId != null)
         {
             var work = await _db.WorkItems.Where(w => w.Id == workId.Value).Select(w => new { w.StageId, w.Stage!.ProjectId }).FirstOrDefaultAsync();
             if (work == null || work.ProjectId != projectId || (stageId != null && work.StageId != stageId.Value))
-                throw new RuleException("작업을 찾을 수 없습니다. 화면을 새로고침해 주세요.", "workId");
+                throw new RuleException("작업을 찾을 수 없음. 화면 새로고침", "workId");
         }
     }
 
@@ -1452,10 +1452,10 @@ public partial class ProjectService
         value = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         if (value == null)
         {
-            if (required) throw new RuleException($"{label}을(를) 입력해 주세요.", field);
+            if (required) throw new RuleException($"{label} 입력", field);
             return null;
         }
-        if (value.Length > max) throw new RuleException($"{label}은(는) {max}자 이내로 입력해 주세요.", field);
+        if (value.Length > max) throw new RuleException($"{label}은(는) {max}자 이내로 입력", field);
         return value;
     }
 }

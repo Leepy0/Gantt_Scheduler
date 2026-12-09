@@ -16,7 +16,7 @@ public sealed class DataVersion
 
     // 상황판에 보이는 값에 닿는 엔티티. 사람별 기록(마지막 접속·방문·관심·알림)은 세지 않는다.
     // 공휴일은 근무일 계산(예상 종료·위험)을, 법인·위치·대분류·사용자 이름은 상황판 글자를 바꾸므로 함께 센다.
-    // 프로젝트(과제 묶음)는 같은 데이터 버전을 쓰는 프로젝트 임베드의 이름·가동 목표를 바꾼다
+    // 프로젝트(과제 묶음)는 같은 데이터 버전을 쓰는 프로젝트 임베드의 이름·완료 목표를 바꾼다
     public static bool Watches(object entity) =>
         entity is Project or Stage or WorkItem or CheckItem or WorkLink or StageLink or Attachment or Activity
             or Holiday or Location or Category or AppUser or ProjectGroup;
@@ -72,7 +72,7 @@ public class BoardService
         foreach (var v in dash.Delayed)
         {
             var reason = notes.TryGetValue(v.Id, out var n) ? $"{n.Text} — {n.User}"
-                : v.DelayedStage != null ? $"'{v.DelayedStage}' 단계 목표일이 {v.DelayDays}일 지났습니다" : "목표일이 지났습니다";
+                : v.DelayedStage != null ? $"'{v.DelayedStage}' 단계 목표일이 {v.DelayDays}일 지남" : "목표일이 지남";
             alerts.Add(new BoardAlert(v.Id, v.Title, v.Corporation, v.Owner, true, $"D+{v.DelayDays}", reason));
         }
         foreach (var v in riskViews)

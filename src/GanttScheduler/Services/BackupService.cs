@@ -164,11 +164,11 @@ public class BackupService
         {
             if (!Target.SqlServer) return null;
             if (string.IsNullOrEmpty(Options.DbPath))
-                return "Backup:Path 가 비어 있어 SQL Server 의 기본 백업 폴더에 저장합니다. 이 서버에서는 백업 파일의 크기를 확인하거나 오래된 백업을 지우지 못합니다. " +
-                       "Backup:Path 를 지정하세요(원격 DB 면 UNC 경로 \\\\서버\\공유).";
+                return "Backup:Path 가 비어 있어 SQL Server 의 기본 백업 폴더에 저장함. 이 서버에서는 백업 파일의 크기를 확인하거나 오래된 백업을 지우지 못함. " +
+                       "Backup:Path 지정(원격 DB 면 UNC 경로 \\\\서버\\공유)";
             if (!Target.Local && !IsUnc(Options.DbPath))
-                return $"DB 서버({Target.Server})가 다른 컴퓨터라 {Options.DbPath} 는 그 컴퓨터의 폴더입니다. 이 서버에서 크기 확인·정리를 하지 못하므로 UNC 경로(\\\\서버\\공유)로 지정하세요.";
-            return "SQL Server 서비스 계정에 이 폴더의 쓰기 권한이 있어야 합니다(백업 파일은 SQL Server 가 씁니다).";
+                return $"DB 서버({Target.Server})가 다른 컴퓨터라 {Options.DbPath} 는 그 컴퓨터의 폴더. 이 서버에서 크기 확인·정리를 하지 못하므로 UNC 경로(\\\\서버\\공유)로 지정";
+            return "SQL Server 서비스 계정에 이 폴더의 쓰기 권한이 있어야 함(백업 파일은 SQL Server 가 씀)";
         }
     }
 
@@ -192,7 +192,7 @@ public class BackupService
                 if (File.Exists(ListPath))
                     return (JsonSerializer.Deserialize<List<BackupEntry>>(File.ReadAllText(ListPath)) ?? new()).OrderByDescending(e => e.At).ToList();
             }
-            catch (Exception ex) when (ex is JsonException or IOException) { _log.LogWarning("백업 목록을 읽지 못했습니다: {Message}", ex.Message); }
+            catch (Exception ex) when (ex is JsonException or IOException) { _log.LogWarning("백업 목록을 읽지 못함: {Message}", ex.Message); }
             return new();
         }
     }
@@ -201,7 +201,7 @@ public class BackupService
     // 이미 다른 백업이 돌고 있으면 RuleException
     public async Task<BackupEntry> RunAsync(string kind, string by, CancellationToken ct, string? note = null)
     {
-        if (!await _gate.WaitAsync(0, CancellationToken.None)) throw new RuleException("이미 백업하고 있습니다. 끝난 뒤 다시 시도해 주세요.");
+        if (!await _gate.WaitAsync(0, CancellationToken.None)) throw new RuleException("이미 백업하고 있음. 끝난 뒤 다시 시도");
         var started = DateTime.UtcNow;
         var at = _clock.UtcNow;
         var name = NewName(at);
@@ -220,14 +220,14 @@ public class BackupService
             filesFile = Path.Combine(Options.FilesPath, name + ".files.zip");
             var skipped = await Task.Run(() => PackFiles(filesFile, name, at, dbFile), ct);
             filesSize = new FileInfo(filesFile).Length;
-            if (skipped > 0) notes.Add($"읽지 못한 파일 {skipped}개는 묶음에서 뺐습니다(로그 참고).");
-            if (!DbReachable) notes.Add("DB 백업 파일은 이 서버에서 열 수 없어 크기를 확인하지 않았습니다.");
+            if (skipped > 0) notes.Add($"읽지 못한 파일 {skipped}개는 묶음에서 뺌(로그 참고)");
+            if (!DbReachable) notes.Add("DB 백업 파일은 이 서버에서 열 수 없어 크기를 확인하지 않음");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // 서버가 내려가는 등으로 멈춘 백업도 목록·로그에 남긴다 — 조용히 사라지면 백업이 된 줄 알고 위험한 작업을 이어 간다
-            error = "백업이 끝나기 전에 멈췄습니다(서버 종료 등). 다시 백업해 주세요.";
-            _log.LogWarning("백업 중단 ({Kind}, {By}): 끝나기 전에 취소되었습니다", kind, by);
+            error = "백업이 끝나기 전에 멈춤(서버 종료 등). 다시 백업";
+            _log.LogWarning("백업 중단 ({Kind}, {By}): 끝나기 전에 취소됨", kind, by);
         }
         catch (Exception ex)
         {
@@ -294,7 +294,7 @@ public class BackupService
         {
             var dir = Options.DbPath;
             if (dir.Length > 0 && !Path.IsPathRooted(dir) && !IsUnc(dir))
-                throw new RuleException("Backup:Path 는 SQL Server 컴퓨터 기준의 절대 경로(예: D:\\Backup)나 UNC 경로(\\\\서버\\공유)로 적어 주세요.");
+                throw new RuleException("Backup:Path 는 SQL Server 컴퓨터 기준의 절대 경로(예: D:\\Backup)나 UNC 경로(\\\\서버\\공유)로 입력");
             var file = BakFile(name);
             // SQL Server 는 폴더를 만들어 주지 않는다. 이 서버에서 닿는 경로면 만들어 둔다 (권한이 없으면 SQL Server 의 오류로 안내된다)
             if (DbReachable)
@@ -409,7 +409,7 @@ public class BackupService
             File.WriteAllText(temp, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temp, ListPath, overwrite: true);
         }
-        catch (Exception ex) { _log.LogWarning("백업 목록을 저장하지 못했습니다: {Message}", ex.Message); }
+        catch (Exception ex) { _log.LogWarning("백업 목록을 저장하지 못함: {Message}", ex.Message); }
     }
 
     // 실패 이유를 관리자가 알아들을 말로 (권한·경로가 대부분이다)
@@ -418,11 +418,11 @@ public class BackupService
         var msg = ex.Message.Split('\n')[0].Trim();
         if (ex is RuleException) return msg;
         if (Target.SqlServer && (msg.Contains("Operating system error", StringComparison.OrdinalIgnoreCase) || msg.Contains("Cannot open backup device", StringComparison.OrdinalIgnoreCase)))
-            return $"SQL Server 가 백업 파일을 쓰지 못했습니다. Backup:Path({DbLocation})가 SQL Server 컴퓨터에 있는지, SQL Server 서비스 계정에 쓰기 권한이 있는지 확인하세요. ({msg})";
+            return $"SQL Server 가 백업 파일을 쓰지 못함. Backup:Path({DbLocation})가 SQL Server 컴퓨터에 있는지, SQL Server 서비스 계정에 쓰기 권한이 있는지 확인. ({msg})";
         if (Target.SqlServer && msg.Contains("permission", StringComparison.OrdinalIgnoreCase))
-            return $"DB 계정에 백업 권한이 없습니다(db_owner 또는 db_backupoperator 필요). ({msg})";
+            return $"DB 계정에 백업 권한이 없음(db_owner 또는 db_backupoperator 필요). ({msg})";
         if (ex is UnauthorizedAccessException or IOException)
-            return $"백업 폴더({Options.FilesPath})에 쓰지 못했습니다. 서버 계정의 쓰기 권한과 디스크 여유를 확인하세요. ({msg})";
+            return $"백업 폴더({Options.FilesPath})에 쓰지 못함. 서버 계정의 쓰기 권한과 디스크 여유 확인. ({msg})";
         return msg;
     }
 

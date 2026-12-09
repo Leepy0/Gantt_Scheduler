@@ -41,13 +41,13 @@ public static class ProjectTitle
     {
         if (string.IsNullOrWhiteSpace(rule)) return;
         var r = rule.Trim();
-        if (r.Length > Limits.TitleRule) throw new RuleException($"과제명 규칙은 {Limits.TitleRule}자 이내로 입력해 주세요.", field);
+        if (r.Length > Limits.TitleRule) throw new RuleException($"과제명 규칙은 {Limits.TitleRule}자 이내로 입력", field);
         var unknown = TokenPattern.Matches(r).Select(m => m.Groups[1].Value).Where(t => !Tokens.Contains(Normalize(t))).Distinct().ToList();
         if (unknown.Count > 0)
-            throw new RuleException($"모르는 항목이 있습니다: {string.Join(", ", unknown.Select(u => "{" + u + "}"))}. 쓸 수 있는 항목: {string.Join(" ", Tokens.Select(t => "{" + t + "}"))}", field);
+            throw new RuleException($"모르는 항목이 있음: {string.Join(", ", unknown.Select(u => "{" + u + "}"))}. 쓸 수 있는 항목: {string.Join(" ", Tokens.Select(t => "{" + t + "}"))}", field);
         if (TokenPattern.Replace(r, "").IndexOfAny(new[] { '{', '}' }) >= 0)
-            throw new RuleException("중괄호가 짝이 맞지 않습니다. 항목은 {법인} 처럼 적어 주세요.", field);
-        if (!TokenPattern.IsMatch(r)) throw new RuleException("항목을 하나 이상 넣어 주세요. 예: {법인} {제품군} {구분}", field);
+            throw new RuleException("중괄호가 짝이 맞지 않음. 항목은 {법인} 처럼 입력", field);
+        if (!TokenPattern.IsMatch(r)) throw new RuleException("항목을 하나 이상 넣기. 예: {법인} {제품군} {구분}", field);
     }
 
     // 규칙에 값을 넣어 이름을 만든다. values 는 항목 이름 → 값(없거나 빈 값이면 지운다). 앞뒤·겹친 공백을 정리하고 길이 상한에서 자른다

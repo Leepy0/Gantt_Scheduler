@@ -209,7 +209,7 @@ public class Project
     public List<Activity> Activities { get; set; } = new();
 }
 
-// 프로젝트 — 여러 과제를 한 목표(가동일)로 묶어 일정을 함께 본다(예: 물류 자동화 = 시뮬레이션·용기·AGV·AMR 과제).
+// 프로젝트 — 여러 과제를 한 목표(완료일)로 묶어 일정을 함께 본다(예: 물류 자동화 = 시뮬레이션·용기·AGV·AMR 과제).
 // 코드의 Project 가 이미 '과제'이고 Program 은 시작 클래스 이름이라 ProjectGroup 으로 부른다. 화면 이름은 '프로젝트'
 public class ProjectGroup
 {
@@ -218,7 +218,7 @@ public class ProjectGroup
     public string? Description { get; set; }
     public int OwnerId { get; set; }
     public AppUser? Owner { get; set; }
-    public DateOnly? TargetDate { get; set; }       // 가동 목표일 — 묶인 과제의 예상 종료와 비교해 여유를 센다
+    public DateOnly? TargetDate { get; set; }       // 완료 목표일 — 묶인 과제의 예상 종료와 비교해 여유를 센다
     public ProjectState State { get; set; }         // 진행·보류·중단·완료 (과제처럼 자동 전환하지 않고 사람이 정한다)
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

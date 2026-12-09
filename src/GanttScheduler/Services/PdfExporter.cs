@@ -87,7 +87,7 @@ public class PdfExporter
                 SlipCell(wr, 10, w.SlipDays);
             }
         }
-        if (p.Stages.Count == 0) Empty(t, 11, "단계가 없습니다.");
+        if (p.Stages.Count == 0) Empty(t, 11, "단계가 없음");
 
         return Render(doc);
     }
@@ -121,7 +121,7 @@ public class PdfExporter
         if (report.DelayedDelta is int dd) Cell(subRow, 1, $"{report.PrevWord} {D(dd)}", center: true, color: dd > 0 ? Alarm : null);
         if (report.Past && report.AsOf != null)
         {
-            var note = sec.AddParagraph($"지연·밀린 항목은 {report.AsOf.Value:yyyy-MM-dd}(그 기간 마지막 날) 기준입니다. 진행률·현재 단계는 작성일 기준입니다.");
+            var note = sec.AddParagraph($"지연·밀린 항목은 {report.AsOf.Value:yyyy-MM-dd}(그 기간 마지막 날) 기준. 진행률·현재 단계는 작성일 기준");
             note.Format.Font.Size = 8;
             note.Format.Font.Color = Muted;
             note.Format.SpaceBefore = Unit.FromPoint(4);
@@ -194,11 +194,11 @@ public class PdfExporter
             t.AddColumn(Unit.FromCentimeter(2.8));
             t.AddColumn(Unit.FromCentimeter(15.2));
 
-            if (p.Quiet) Block(t, "변동", new[] { $"{report.PeriodWord} 기록된 변동이 없습니다." });
+            if (p.Quiet) Block(t, "변동", new[] { $"{report.PeriodWord} 기록된 변동이 없음" });
             Block(t, $"{report.PeriodWord} 실적", p.Done.Select(x => $"{x.Text}  ({x.Date:MM-dd})"));
             Block(t, p.ChangeTargets > p.Changes.Count ? $"일정 변경 {p.Changes.Count}건\n(대상 {p.ChangeTargets}건)" : "일정 변경",
                 p.Changes.Select(x => x.Text
-                    + (x.More == null ? "" : $"\n  함께 옮겨진 {x.More.Count}건: " + string.Join(", ", x.More))
+                    + (x.More == null ? "" : $"\n 함께 옮겨진 {x.More.Count}건: " + string.Join(", ", x.More))
                     + (x.Reason == null ? "" : $"\n사유: {x.Reason}") + $"  ({x.User})"));
             Block(t, "상태·기준선", (p.States ?? new()).Select(x => x.Text + (x.Reason == null ? "" : $"\n사유: {x.Reason}") + $"  ({x.User})"));
             Block(t, "진행 내용", p.Comments.Select(x => $"{x.Text}  ({x.User} {x.Date:MM-dd})"));
@@ -231,7 +231,7 @@ public class PdfExporter
 
         if (report.Projects.Count == 0)
         {
-            var none = sec.AddParagraph("이 기간에 해당하는 과제가 없습니다.");
+            var none = sec.AddParagraph("이 기간에 해당하는 과제가 없음");
             none.Format.Font.Color = Muted;
         }
         return Render(doc);
@@ -388,7 +388,7 @@ public class PdfExporter
             // 찾는 규칙은 서버 상태 점검과 같다 (PdfFonts)
             var (found, bold) = PdfFonts.Find(_cfg);
             var regular = found
-                ?? throw new RuleException("PDF 에 쓸 한글 글꼴(TTF)을 찾지 못했습니다. 설정 Pdf:Font 에 글꼴 파일 경로를 지정해 주세요.");
+                ?? throw new RuleException("PDF 에 쓸 한글 글꼴(TTF)을 찾지 못함. 설정 Pdf:Font 에 글꼴 파일 경로 지정");
 
             GlobalFontSettings.FontResolver = new FileFontResolver(File.ReadAllBytes(regular), bold == null ? null : File.ReadAllBytes(bold));
             _fontReady = true;

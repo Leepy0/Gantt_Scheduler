@@ -60,7 +60,7 @@ public sealed class SmtpChannel : INotifyChannel
 
     public async Task SendAsync(MailItem mail, CancellationToken ct)
     {
-        if (!Ready) throw new RuleException("메일 서버(Notify:Smtp:Host·From)가 설정되지 않았습니다.");
+        if (!Ready) throw new RuleException("메일 서버(Notify:Smtp:Host·From)가 설정되지 않음");
         using var client = new SmtpClient(_o.Smtp.Host, _o.Smtp.Port)
         {
             EnableSsl = _o.Smtp.EnableSsl,
@@ -169,7 +169,7 @@ public class DigestService
         var users = (await _db.Users.AsNoTracking().Where(u => u.IsActive && u.Email != null)
                 .Select(u => new { u.Id, u.Name, u.Email }).ToListAsync(ct))
             .Where(u => NotifyOptions.NormalizeEmail(u.Email) != null).OrderBy(u => u.Id).ToList();
-        if (users.Count == 0 || !_channel.Ready) return new DigestRun(today, now, users.Count, 0, 0, 0, users.Count == 0 ? null : "메일 서버가 설정되지 않았습니다.");
+        if (users.Count == 0 || !_channel.Ready) return new DigestRun(today, now, users.Count, 0, 0, 0, users.Count == 0 ? null : "메일 서버가 설정되지 않음");
 
         var projects = await _projects.AllAsync(q => q.Where(p => p.State == ProjectState.Active));
         var titles = new Dictionary<int, string?>();
@@ -200,7 +200,7 @@ public class DigestService
                 // 이미 받은 사람에게 지연·임박 메일이 거듭 나간다
                 failed++;
                 error = ex.Message;
-                _log.LogWarning(ex, "메일 요약을 만들지 못했습니다: {User}", u.Name);
+                _log.LogWarning(ex, "메일 요약을 만들지 못함: {User}", u.Name);
                 continue;
             }
             try
@@ -212,7 +212,7 @@ public class DigestService
                 // 한 사람이 실패해도 다른 사람은 보낸다. 보내지 못한 알림은 EmailedAt 이 비어 다음 요약에 다시 실린다
                 failed++;
                 error = ex.Message;
-                _log.LogWarning(ex, "메일 요약을 보내지 못했습니다: {User}", u.Name);
+                _log.LogWarning(ex, "메일 요약을 보내지 못함: {User}", u.Name);
                 continue;
             }
             // 메일은 이미 나갔으므로 보낸 것으로 센다. 보낸 표시(EmailedAt)를 저장하지 못하면 다음 요약에 같은 알림이 한 번 더 실린다 —
@@ -227,8 +227,8 @@ public class DigestService
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _db.ChangeTracker.Clear();
-                error = "메일은 보냈지만 보낸 표시를 남기지 못했습니다(다음 요약에 다시 실릴 수 있습니다): " + ex.Message;
-                _log.LogWarning(ex, "메일 요약을 보낸 뒤 보낸 표시를 저장하지 못했습니다: {User}", u.Name);
+                error = "메일은 보냈지만 보낸 표시를 남기지 못함(다음 요약에 다시 실릴 수 있음): " + ex.Message;
+                _log.LogWarning(ex, "메일 요약을 보낸 뒤 보낸 표시를 저장하지 못함: {User}", u.Name);
             }
         }
         return new DigestRun(today, now, users.Count, sent, failed, notes, error);
@@ -238,7 +238,7 @@ public class DigestService
         IReadOnlyList<MyWork> late, IReadOnlyList<MyWork> soon)
     {
         var b = new StringBuilder();
-        b.AppendLine($"{name} 님, {today:yyyy-MM-dd}(한국 시간) 과제 스케줄러 요약입니다.");
+        b.AppendLine($"{name} 님, {today:yyyy-MM-dd}(한국 시간) 과제 스케줄러 요약");
         if (notes.Count > 0)
         {
             b.AppendLine().AppendLine($"[읽지 않은 알림 {notes.Count}건]");
@@ -261,7 +261,7 @@ public class DigestService
         }
         b.AppendLine();
         if (_o.BaseUrl != null) b.AppendLine($"내 할 일: {_o.BaseUrl}My").AppendLine($"알림: {_o.BaseUrl}My/Notifications");
-        b.AppendLine($"이 메일은 근무일 {_o.DailyHour}시(한국 시간)에 하루 한 번 보냅니다. 받는 주소는 관리자가 관리 > 사용자에서 바꿉니다.");
+        b.AppendLine($"이 메일은 근무일 {_o.DailyHour}시(한국 시간)에 하루 한 번 보냄. 받는 주소는 관리자가 관리 > 사용자에서 바꿈");
         var subject = $"[과제 스케줄러] {today:MM-dd} 요약 — 알림 {notes.Count}건" + (late.Count > 0 ? $", 지연 {late.Count}건" : "");
         return new MailItem(email, subject, b.ToString());
     }
@@ -269,18 +269,18 @@ public class DigestService
     // 관리 화면의 '시험 메일 보내기'. 요약을 꺼 둔 서버에서도 메일 서버 설정을 확인할 수 있게 Enabled 와 관계없이 보낸다
     public async Task SendTestAsync(string? email, string by, CancellationToken ct)
     {
-        var to = NotifyOptions.NormalizeEmail(email) ?? throw new RuleException("메일 주소를 확인해 주세요.", "email");
-        if (!_channel.Ready) throw new RuleException("메일 서버(Notify:Smtp:Host·From)가 설정되지 않았습니다. appsettings 의 Notify:Smtp 를 채운 뒤 서버를 다시 시작하세요.", "email");
-        var body = $"과제 스케줄러의 시험 메일입니다. {by} 님이 {KoreaClock.ToKst(_clock.UtcNow):yyyy-MM-dd HH:mm}(한국 시간)에 보냈습니다.\n"
-                   + (_o.Enabled ? $"하루 요약은 근무일 {_o.DailyHour}시(한국 시간)에 보냅니다." : "하루 요약은 꺼져 있습니다(Notify:Enabled).");
+        var to = NotifyOptions.NormalizeEmail(email) ?? throw new RuleException("메일 주소 확인", "email");
+        if (!_channel.Ready) throw new RuleException("메일 서버(Notify:Smtp:Host·From)가 설정되지 않음. appsettings 의 Notify:Smtp 를 채운 뒤 서버를 다시 시작", "email");
+        var body = $"과제 스케줄러의 시험 메일. {by} 님이 {KoreaClock.ToKst(_clock.UtcNow):yyyy-MM-dd HH:mm}(한국 시간)에 보냄\n"
+                   + (_o.Enabled ? $"하루 요약은 근무일 {_o.DailyHour}시(한국 시간)에 보냄" : "하루 요약은 꺼져 있음(Notify:Enabled)");
         try
         {
             await _channel.SendAsync(new MailItem(to, "[과제 스케줄러] 시험 메일", body), ct);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or RuleException))
         {
-            _log.LogWarning(ex, "시험 메일을 보내지 못했습니다: {To}", to);
-            throw new RuleException("보내지 못했습니다: " + ex.Message, "email");
+            _log.LogWarning(ex, "시험 메일을 보내지 못함: {To}", to);
+            throw new RuleException("보내지 못함: " + ex.Message, "email");
         }
     }
 }
@@ -335,8 +335,8 @@ public class NotifyWorker : BackgroundService
         if (!Due(_o, now, _state.Last?.Date, cal)) return null;
         var run = await scope.ServiceProvider.GetRequiredService<DigestService>().RunAsync(ct);
         _state.Save(run);
-        if (run.Failed > 0) _log.LogWarning("메일 요약: {Failed}명에게 보내지 못했습니다 — {Error}", run.Failed, run.Error);
-        else _log.LogInformation("메일 요약: {Sent}명에게 보냈습니다(알림 {Notes}건)", run.Sent, run.Notifications);
+        if (run.Failed > 0) _log.LogWarning("메일 요약: {Failed}명에게 보내지 못함 — {Error}", run.Failed, run.Error);
+        else _log.LogInformation("메일 요약: {Sent}명에게 보냄(알림 {Notes}건)", run.Sent, run.Notifications);
         return run;
     }
 

@@ -9,14 +9,14 @@
     async function restore(btn) {
         var ok = await App.confirm({
             title: '과제 복원',
-            message: '"' + btn.dataset.title + '" 과제를 되살립니다. 단계·작업·첨부·활동 이력이 그대로 돌아옵니다.',
+            message: '"' + btn.dataset.title + '" 과제를 되살림. 단계·작업·첨부·활동 이력이 그대로 돌아옴',
             verb: '복원'
         });
         if (!ok) return;
         await App.busy(btn, async function () {
             try {
                 await App.post(url('Restore'), { id: +btn.dataset.restore, version: +btn.dataset.version });
-                App.toast('과제를 복원했습니다.');
+                App.toast('과제 복원 완료');
                 window.location.reload();
             } catch (err) { App.toast(err.message, 'error'); }
         });
@@ -25,14 +25,14 @@
     async function purge(btn) {
         var ok = await App.confirm({
             title: '영구 삭제',
-            message: '"' + btn.dataset.title + '" 과제와 단계·작업·첨부 파일·활동 이력을 영구히 지웁니다. 되돌릴 수 없습니다.',
+            message: '"' + btn.dataset.title + '" 과제와 단계·작업·첨부 파일·활동 이력을 영구히 삭제. 되돌릴 수 없음',
             verb: '영구 삭제'
         });
         if (!ok) return;
         await App.busy(btn, async function () {
             try {
                 await App.post(url('Purge'), { id: +btn.dataset.purge, version: +btn.dataset.version });
-                App.toast('과제를 영구 삭제했습니다.');
+                App.toast('과제를 영구 삭제 완료');
                 window.location.reload();
             } catch (err) { App.toast(err.message, 'error'); }
         });

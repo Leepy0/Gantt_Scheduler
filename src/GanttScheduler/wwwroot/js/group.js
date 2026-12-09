@@ -1,5 +1,5 @@
 // 프로젝트 상세: 묶인 과제의 간트. 과제 한 줄(단계 막대를 겹치지 않는 줄로 쌓은 요약) → 화살표로 단계 줄을 펼친다.
-// 과제 간 단계 연결(StageLink)은 단계 막대끼리 잇고, 접힌 과제는 그 과제 줄 안의 단계 막대에 잇는다. 가동 목표일은 세로선.
+// 과제 간 단계 연결(StageLink)은 단계 막대끼리 잇고, 접힌 과제는 그 과제 줄 안의 단계 막대에 잇는다. 완료 목표일은 세로선.
 // 판정(상태·지연·진행률·예상 종료·여유)은 모두 서버 값이다 — 여기서는 그리기만 한다
 (function () {
     'use strict';
@@ -97,7 +97,7 @@
 
     function goals() {
         var t = data.group && data.group.targetDate;
-        return t ? [{ date: t, label: '가동 목표 ' + D.md(t) }] : [];
+        return t ? [{ date: t, label: '완료 목표 ' + D.md(t) }] : [];
     }
 
     function render(keepScroll) {

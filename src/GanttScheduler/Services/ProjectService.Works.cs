@@ -61,8 +61,8 @@ public partial class ProjectService
     public async Task<WorksPreview> PreviewWorksAsync(PreviewWorksInput input)
     {
         var rows = ParseWorkText(input.Text);
-        if (rows.Count == 0) throw new RuleException("붙여 넣을 내용을 입력해 주세요. 한 줄에 작업 하나씩입니다.", "text");
-        if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있습니다.", "text");
+        if (rows.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 한 줄에 작업 하나씩", "text");
+        if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있음", "text");
         var p = await RequireByStageAsync(input.StageId);
         var stage = p.Stages.First(s => s.Id == input.StageId);
         var plans = await CheckWorkRowsAsync(p, rows.Select(r => (r, stage)).ToList());
@@ -76,8 +76,8 @@ public partial class ProjectService
     public async Task<int> AddWorksAsync(AddWorksInput input)
     {
         var rows = input.Rows ?? new();
-        if (rows.Count == 0) throw new RuleException("추가할 작업이 없습니다.", "rows");
-        if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있습니다.", "rows");
+        if (rows.Count == 0) throw new RuleException("추가할 작업이 없음", "rows");
+        if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있음", "rows");
         var p = await RequireByStageAsync(input.StageId);
         var stage = p.Stages.First(s => s.Id == input.StageId);
         CheckVersion(input.StageVersion, stage.Version, p.Id);
@@ -129,14 +129,14 @@ public partial class ProjectService
         {
             var r = x.Input;
             x.Title = string.IsNullOrWhiteSpace(r.Title) ? null : r.Title.Trim();
-            if (x.Title == null) x.Issues.Add(new(WorkColumns.Title, "작업명을 입력해 주세요."));
-            else if (x.Title.Length > Limits.WorkTitle) x.Issues.Add(new(WorkColumns.Title, $"작업명은 {Limits.WorkTitle}자 이내로 입력해 주세요."));
+            if (x.Title == null) x.Issues.Add(new(WorkColumns.Title, "작업명 입력"));
+            else if (x.Title.Length > Limits.WorkTitle) x.Issues.Add(new(WorkColumns.Title, $"작업명은 {Limits.WorkTitle}자 이내로 입력"));
 
             x.Owner = string.IsNullOrWhiteSpace(r.Owner) ? null : r.Owner.Trim();
             if (x.Owner != null)
             {
-                if (x.Owner.Length > Limits.UserName) x.Issues.Add(new(WorkColumns.Owner, $"담당자 이름은 {Limits.UserName}자 이내로 입력해 주세요."));
-                else if (users.TryGetValue(x.Owner, out var active)) { if (!active) x.Issues.Add(new(WorkColumns.Owner, $"'{x.Owner}' 은(는) 사용이 중지된 사용자입니다.")); }
+                if (x.Owner.Length > Limits.UserName) x.Issues.Add(new(WorkColumns.Owner, $"담당자 이름은 {Limits.UserName}자 이내로 입력"));
+                else if (users.TryGetValue(x.Owner, out var active)) { if (!active) x.Issues.Add(new(WorkColumns.Owner, $"'{x.Owner}' 은(는) 사용이 중지된 사용자")); }
                 else x.NewOwner = true;
             }
 
@@ -145,7 +145,7 @@ public partial class ProjectService
             x.End = string.IsNullOrWhiteSpace(r.PlanEnd) ? x.Start : ReadDate(x, r.PlanEnd, WorkColumns.End, today, required: false);
             if (x.Start != null && x.End != null)
             {
-                if (x.Start > x.End) x.Issues.Add(new(WorkColumns.End, "목표 시작일이 종료일보다 늦습니다."));
+                if (x.Start > x.End) x.Issues.Add(new(WorkColumns.End, "목표 시작일이 종료일보다 늦음"));
                 else
                 {
                     TryRule(x, WorkColumns.Start, () => Rules.ValidateDate(x.Start, p.StartDate, "목표 시작일", "planStart"));
@@ -165,14 +165,14 @@ public partial class ProjectService
             if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(stageText)) continue;
             if (string.IsNullOrEmpty(text))
             {
-                x.Issues.Add(new(WorkColumns.Predecessor, $"선행 단계 '{stageText}' 의 선행 작업도 적어 주세요."));
+                x.Issues.Add(new(WorkColumns.Predecessor, $"선행 단계 '{stageText}' 의 선행 작업도 입력"));
                 continue;
             }
             var names = PredecessorNames(text, plans, existing.Select(e => e.Work));
             var stages = string.IsNullOrEmpty(stageText) ? new List<string>() : SplitList(stageText);
             if (stages.Count > 1 && stages.Count != names.Count)
             {
-                x.Issues.Add(new(WorkColumns.PredecessorStage, "선행 단계와 선행 작업의 개수가 다릅니다. 단계는 하나만 적거나 작업마다 적어 주세요."));
+                x.Issues.Add(new(WorkColumns.PredecessorStage, "선행 단계와 선행 작업의 개수가 다름. 단계는 하나만 적거나 작업마다 입력"));
                 continue;
             }
             for (var k = 0; k < names.Count; k++)
@@ -181,19 +181,19 @@ public partial class ProjectService
                 var stageName = stages.Count == 0 ? null : stages.Count == 1 ? stages[0] : stages[k];
                 var label = stageName == null ? $"'{name}'" : $"'{stageName}' 단계의 '{name}'";
                 bool InStage(Stage st) => stageName == null || Same(st.Name, stageName);
-                if (stageName != null && !p.Stages.Any(InStage)) { x.Issues.Add(new(WorkColumns.PredecessorStage, $"선행 단계 '{stageName}' 을(를) 이 과제에서 찾지 못했습니다.")); continue; }
+                if (stageName != null && !p.Stages.Any(InStage)) { x.Issues.Add(new(WorkColumns.PredecessorStage, $"선행 단계 '{stageName}' 을(를) 이 과제에서 찾지 못함")); continue; }
 
                 var inRows = plans.Where(o => o != x && o.Title == name && InStage(o.Stage)).ToList();
                 if (inRows.Count > 1 && stageName == null) inRows = inRows.Where(o => o.Stage == x.Stage).ToList() is { Count: 1 } same ? same : inRows;
-                if (inRows.Count > 1) { x.Issues.Add(new(WorkColumns.Predecessor, $"선행 작업 {label} 이(가) 붙여넣은 줄에 여러 개 있습니다. 이름을 다르게 하거나 선행 단계를 적어 주세요.")); continue; }
+                if (inRows.Count > 1) { x.Issues.Add(new(WorkColumns.Predecessor, $"선행 작업 {label} 이(가) 붙여넣은 줄에 여러 개 있음. 이름을 다르게 하거나 선행 단계 입력")); continue; }
                 if (inRows.Count == 1) { x.Preds.Add((inRows[0], null)); continue; }
-                if (x.Title == name && InStage(x.Stage)) { x.Issues.Add(new(WorkColumns.Predecessor, "자기 자신을 선행으로 둘 수 없습니다.")); continue; }
+                if (x.Title == name && InStage(x.Stage)) { x.Issues.Add(new(WorkColumns.Predecessor, "자기 자신을 선행으로 둘 수 없음")); continue; }
                 var found = existing.Where(e => e.Work.Title == name && InStage(e.Stage)).ToList();
                 if (found.Count > 1 && stageName == null) found = found.Where(e => ReferenceEquals(e.Stage, x.Stage)).ToList() is { Count: 1 } same ? same : found;
                 if (found.Count == 1) x.Preds.Add((null, found[0].Work));
                 else x.Issues.Add(new(WorkColumns.Predecessor, found.Count == 0
-                    ? $"선행 작업 {label} 을(를) 이 과제에서 찾지 못했습니다."
-                    : $"선행 작업 {label} 이(가) 과제에 여러 개 있습니다. 선행 단계를 적어 주세요."));
+                    ? $"선행 작업 {label} 을(를) 이 과제에서 찾지 못함"
+                    : $"선행 작업 {label} 이(가) 과제에 여러 개 있음. 선행 단계 입력"));
             }
         }
 
@@ -206,7 +206,7 @@ public partial class ProjectService
             foreach (var x in remaining.ToList())
                 if (x.Preds.All(pr => pr.Row == null || !remaining.Contains(pr.Row))) { remaining.Remove(x); progress = true; }
         } while (progress);
-        foreach (var x in remaining) x.Issues.Add(new(WorkColumns.Predecessor, "선행 관계가 순환합니다."));
+        foreach (var x in remaining) x.Issues.Add(new(WorkColumns.Predecessor, "선행 관계가 순환함"));
 
         // 선행 일정: 아직 시작하지 않은 새 작업은 '끝나면 시작' 선행이 허용하는 날 이후에 시작해야 한다(작업 시트의 새 작업과 같은 규칙).
         // 완료한 단계의 작업은 밀기 대상이 아니므로 보지 않는다(Rules.IsMovable)
@@ -219,7 +219,7 @@ public partial class ProjectService
                 if (ps == null || pe == null) continue;
                 var earliest = Rules.EarliestStart(new WorkLink { Type = LinkType.FS }, ps.Value, pe.Value, x.WorkDays.Value, cal);
                 if (Rules.StartsBefore(x.Start.Value, earliest, cal))
-                    x.Issues.Add(new(WorkColumns.Start, $"선행 작업 '{row?.Title ?? work!.Title}' 이(가) {Fmt(pe)} 에 끝나므로 {Fmt(earliest)} 이후에 시작해야 합니다."));
+                    x.Issues.Add(new(WorkColumns.Start, $"선행 작업 '{row?.Title ?? work!.Title}' 이(가) {Fmt(pe)} 에 끝나므로 {Fmt(earliest)} 이후에 시작해야 함"));
             }
         }
         return plans;
@@ -239,11 +239,11 @@ public partial class ProjectService
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            if (required) x.Issues.Add(new(column, $"{column}일을 입력해 주세요."));
+            if (required) x.Issues.Add(new(column, $"{column}일 입력"));
             return null;
         }
         if (InputText.TryDate(text, today, out var d)) return d;
-        x.Issues.Add(new(column, $"'{text.Trim()}' 을(를) 날짜로 읽지 못했습니다. 2026-10-12, 2026.10.12, 10/12 처럼 적어 주세요."));
+        x.Issues.Add(new(column, $"'{text.Trim()}' 을(를) 날짜로 읽지 못함. 2026-10-12, 2026.10.12, 10/12 처럼 입력"));
         return null;
     }
 
@@ -283,7 +283,7 @@ public partial class ProjectService
 
         var cal = await CalendarAsync();
         if (Rules.Reschedule(p, cal, created).FirstOrDefault() is { } move)
-            throw new RuleException($"작업 '{move.Work.Title}' 이(가) 선행 일정보다 이르게 잡혀 있습니다. {Fmt(move.NewStart)} 이후로 고쳐 주세요.", "rows");
+            throw new RuleException($"작업 '{move.Work.Title}' 이(가) 선행 일정보다 이르게 잡혀 있음. {Fmt(move.NewStart)} 이후로 수정", "rows");
         return created;
     }
 }

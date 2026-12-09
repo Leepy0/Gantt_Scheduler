@@ -1,7 +1,7 @@
 // 화면 점검 스크립트: 실행 중인 앱을 데스크톱·모바일 크기로 돌며 주요 흐름을 눌러 보고 화면을 캡처한다.
-//   BASE_URL  대상 주소 (기본 http://localhost:5080) — 샘플 데이터(Seed:Demo)로 막 띄운 앱이어야 한다
+//   BASE_URL 대상 주소 (기본 http://localhost:5080) — 샘플 데이터(Seed:Demo)로 막 띄운 앱이어야 한다
 //   OUT_DIR   결과 폴더 (기본 e2e/out) — screens/*.png, exports/*(내보낸 Excel·PDF), report.md
-//   PW_CHANNEL=chrome  설치된 Chrome 사용 (CI). 지정하지 않으면 Playwright 의 Chromium
+//   PW_CHANNEL=chrome 설치된 Chrome 사용 (CI). 지정하지 않으면 Playwright 의 Chromium
 //   FAKE_EXPORT=1      내보내기 파일의 형식 검사를 건너뛴다 (가짜 내보내기를 쓰는 로컬 섀도 빌드용)
 //   ONLY=<문자열>      이름에 이 문자열이 든 단계만 돈다 ('|' 로 여러 개). 등록 단계는 다른 단계의 전제라 항상 돈다.
 //                      단계끼리 상태를 이어 쓰므로(샘플 과제를 고친 결과 등) 앞 단계를 건너뛰면 실패할 수 있다
@@ -84,7 +84,7 @@ async function capture(r) {
 // 앱 로그의 경고·오류를 종류별로 센다. ASP.NET 콘솔 로그는 "warn: 범주[번호]" 다음 줄에 내용이 온다
 function appLogSummary(file) {
     let lines;
-    try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) { return ['- 앱 로그를 읽지 못했습니다: ' + file]; }
+    try { lines = fs.readFileSync(file, 'utf8').split(/\r?\n/); } catch (e) { return ['- 앱 로그를 읽지 못함: ' + file]; }
     const counts = new Map();
     for (let i = 0; i < lines.length; i++) {
         const m = /^(warn|fail|crit): ([^\[]+)\[\d+\]/.exec(lines[i]);
@@ -142,7 +142,7 @@ async function closeSheet(page) {
     await page.waitForSelector(SHEET, { state: 'detached' });
 }
 
-// 입력을 바꾼 시트를 닫는다: 닫기 → '작성 중인 내용을 버릴까요?' → 버리기
+// 입력을 바꾼 시트를 닫는다: 닫기 → '작성 중인 내용을 버리기?' → 버리기
 async function discardSheet(page) {
     await page.locator(SHEET + ' [data-close]').first().click();
     await page.locator('dialog[open] [data-yes]', { hasText: '버리기' }).click();
@@ -179,7 +179,7 @@ async function mockStartFailure(p) {
         body.status.skipAuto = '99.0.1';
         body.status.startFailure = {
             version: '99.0.1', from: body.status.version, rolledBack: true, at, retry: 'apply',
-            error: '새 버전(v99.0.1)이 시작되지 않아(시작하다 멈춤) 이전 버전(v' + body.status.version + ')으로 자동으로 되돌렸습니다.',
+            error: '새 버전(v99.0.1)이 시작되지 않아(시작하다 멈춤) 이전 버전(v' + body.status.version + ')으로 자동으로 되돌림',
             detail: '2026-10-11 02:10:00\nSystem.IO.InvalidDataException: Failed to load configuration from file \'C:\\GanttScheduler\\appsettings.json\'.\n ---> System.FormatException: Could not parse the JSON file.',
         };
         await route.fulfill({ response: res, json: body });
@@ -387,7 +387,7 @@ function patchPanes(anyPage) {
         assert(card.includes('사용자 바꾸기') && card.includes('평영'), '지금 사용자가 표시되지 않음: ' + card);
         assert(card.includes('동명이인'), '기존 이름 연결 안내가 없음');
         // 관리자에 연결된 기기를 다른 이름으로 옮기면 돌아올 수 없다는 안내와 확인란
-        assert(card.includes('다시 관리자로 돌아올 수 없습니다'), '관리자 기기 안내가 없음: ' + card);
+        assert(card.includes('다시 관리자로 돌아올 수 없음'), '관리자 기기 안내가 없음: ' + card);
         assert(!(await page.isChecked('#leave-admin input[name=LeaveAdmin]')), '확인란이 기본으로 켜져 있음');
         await shot(page, 'd01b-switch-user');
         // 취소하면 원래 화면으로
@@ -412,14 +412,14 @@ function patchPanes(anyPage) {
         assert((await page.locator('.ptable-row').count()) === 2, '검색 결과가 2건이 아님');
     });
 
-    await step('프로젝트 — 묶인 과제 요약 막대·단계 펼치기·과제 간 연결·가동 목표선, 일/주 칸, 진행률 칩, 과제 넣고 빼기', async () => {
+    await step('프로젝트 — 묶인 과제 요약 막대·단계 펼치기·과제 간 연결·완료 목표선, 일/주 칸, 진행률 칩, 과제 넣고 빼기', async () => {
         await page.goto(BASE + '/Groups');
         await page.locator('.group-card', { hasText: '본사 물류 자동화' }).click();
         await page.waitForSelector('#gantt .g-row.project');
         assert((await page.locator('#gantt .g-row.project').count()) === 3, '묶인 과제 줄이 3개가 아님');
         // 과제 이름 옆 칩 = 진행률
         assert(/^\d+%$/.test((await page.locator('#gantt .g-row.project .g-name-side .chip').first().innerText()).trim()), '과제 칩이 진행률이 아님');
-        assert((await page.locator('#gantt .g-goal').count()) === 1, '가동 목표선이 없음');
+        assert((await page.locator('#gantt .g-goal').count()) === 1, '완료 목표선이 없음');
         assert((await page.locator('#gantt .g-links svg > path').count()) === 1, '과제 간 연결선이 접힌 상태에서 없음');
         await shot(page, 'd02g-group');
         await page.locator('#gantt .g-row.project', { hasText: '3라인 AGV' }).locator('.g-toggle').click();
@@ -437,7 +437,7 @@ function patchPanes(anyPage) {
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 1, '넣은 과제가 표에 없음');
         await Promise.all([page.waitForNavigation(), page.click('[data-remove="' + value + '"]')]);
         assert(await page.locator('tr[data-member="' + value + '"]').count() === 0, '뺀 과제가 표에 남음');
-        // 임베드 주소 창(프로젝트 간트 하나) → 임베드 화면: 과제 줄 3개·가동 목표선
+        // 임베드 주소 창(프로젝트 간트 하나) → 임베드 화면: 과제 줄 3개·완료 목표선
         const gid = new URL(page.url()).searchParams.get('id');
         await page.click('#embed-btn');
         await page.waitForSelector('.embed-choice');
@@ -446,7 +446,7 @@ function patchPanes(anyPage) {
         await page.keyboard.press('Escape');
         await page.goto(BASE + '/Embed/Group?group=' + gid);
         assert((await page.locator('.eg-name.is-project').count()) === 3, '임베드의 과제 줄이 3개가 아님');
-        assert((await page.locator('.eg-goal').count()) === 1, '임베드에 가동 목표선이 없음');
+        assert((await page.locator('.eg-goal').count()) === 1, '임베드에 완료 목표선이 없음');
         await shot(page, 'd02i-group-embed');
         // 과제 상세 머리에 프로젝트 링크
         await openProject(page, '본사 A제품 3라인 AGV 도입');
@@ -585,7 +585,7 @@ function patchPanes(anyPage) {
         await page.fill(SHEET + ' textarea[name=note]', '현장 확인 메모');
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open] [data-yes]');
-        assert((await page.locator('dialog[open]', { has: page.locator('[data-yes]') }).innerText()).includes('버릴까요'), '버릴지 묻는 창이 아님');
+        assert((await page.locator('dialog[open]', { has: page.locator('[data-yes]') }).innerText()).includes('버리기?'), '버릴지 묻는 창이 아님');
         await shot(page, 'd34-sheet-discard-confirm', false);
         await page.click('dialog[open] [data-no]');
         assert((await page.inputValue(SHEET + ' textarea[name=note]')) === '현장 확인 메모', '취소했는데 입력이 사라짐');
@@ -927,7 +927,7 @@ function patchPanes(anyPage) {
         assert((await page.inputValue(SHEET + ' input[name=name]')) === '현장 설치', '입력한 값이 사라짐');
         // 내가 손대지 않은 목표일은 그 사람이 바꾼 값으로 맞춘다 (그대로 저장하면 옛 값으로 되돌리므로)
         assert((await page.inputValue(SHEET + ' input[name=targetDate]')) === kstToday(40), '손대지 않은 목표일이 최신 값으로 바뀌지 않음');
-        assert((await page.locator(SHEET + ' [data-field=targetDate] [data-conflict-note]').innerText()).includes('그 값으로 바꿨습니다'), '맞춘 값 안내가 없음');
+        assert((await page.locator(SHEET + ' [data-field=targetDate] [data-conflict-note]').innerText()).includes('그 값으로 바꿈'), '맞춘 값 안내가 없음');
         await shot(page, 'd12-conflict', false);
         const names = await page.locator('#stepper .step-name').allInnerTexts();
         assert(names.some((n) => n.includes('설치·시운전')), '화면이 최신 내용으로 바뀌지 않음: ' + names.join(','));
@@ -972,7 +972,7 @@ function patchPanes(anyPage) {
         assert((await sheetError(page)).includes('다른 사용자가 먼저'), '동시 수정 안내가 아님');
         assert(await page.locator(SHEET + ' .pick-list label', { hasText: X }).locator('input').isChecked(), '다른 화면이 건 선행 작업이 목록에 없거나 체크되지 않음');
         const note = await page.locator(SHEET + ' [data-field=predecessors] [data-conflict-note]').innerText();
-        assert(note.includes(X) && note.includes('그 값으로 바꿨습니다'), '선행 작업 안내가 다름: ' + note);
+        assert(note.includes(X) && note.includes('그 값으로 바꿈'), '선행 작업 안내가 다름: ' + note);
         assert((await page.inputValue(SHEET + ' select[name=stageId]')) === wStage, '단계 선택이 비었거나 바뀜');
         await page.locator(SHEET + ' [data-field=predecessors]').scrollIntoViewIfNeeded();
         await shot(page, 'd12b-work-conflict', false);
@@ -1011,7 +1011,7 @@ function patchPanes(anyPage) {
 
         await page.evaluate(() => App.checkVersion());
         await page.waitForSelector('#change-banner:not([hidden])');
-        assert((await page.locator('#change-banner').innerText()).includes('다른 사용자가 이 과제를 바꿨습니다'), '띠 문구가 아님');
+        assert((await page.locator('#change-banner').innerText()).includes('다른 사용자가 이 과제를 바꿈'), '띠 문구가 아님');
         await shot(page, 'd37-change-banner', false);
         await page.click('#change-banner [data-banner-refresh]');
         await page.waitForSelector('#change-banner', { state: 'hidden' });
@@ -1062,7 +1062,7 @@ function patchPanes(anyPage) {
 
         const res = await page.goto(BASE + '/Projects/Detail?id=999999');
         assert(res.status() === 404, '없는 과제가 404 가 아님: ' + res.status());
-        assert((await page.locator('main').innerText()).includes('찾는 화면이 없습니다'), '404 안내 문구가 없음');
+        assert((await page.locator('main').innerText()).includes('찾는 화면이 없음'), '404 안내 문구가 없음');
         await shot(page, 'd36-not-found');
     });
 
@@ -1361,9 +1361,9 @@ function patchPanes(anyPage) {
         await page.fill('input[name="Form.Vendor"]', '대성물류');
         await page.click('#edit-form button[type=submit]');
         await page.waitForSelector('#edit-form .form-error');
-        assert((await page.locator('#edit-form .form-error').innerText()).includes('다른 사용자가 이 과제를 먼저 수정했습니다'), '충돌 안내가 아님');
+        assert((await page.locator('#edit-form .form-error').innerText()).includes('다른 사용자가 이 과제를 먼저 수정함'), '충돌 안내가 아님');
         const note = await page.locator('#edit-form [data-field=description] [data-conflict-note]').innerText();
-        assert(note.includes('다른 화면에서 쓴 설명') && note.includes('그 값으로 바꿨습니다'), '바뀐 값 안내가 아님: ' + note);
+        assert(note.includes('다른 화면에서 쓴 설명') && note.includes('그 값으로 바꿈'), '바뀐 값 안내가 아님: ' + note);
         assert((await page.inputValue('textarea[name="Form.Description"]')) === '다른 화면에서 쓴 설명', '손대지 않은 설명이 최신 값이 아님');
         assert((await page.inputValue('input[name="Form.Vendor"]')) === '대성물류', '입력한 협력사가 사라짐');
         await shot(page, 'd42-edit-conflict');
@@ -1416,7 +1416,7 @@ function patchPanes(anyPage) {
         assert(reviewNote.includes(otherReview) && !reviewNote.includes('그 값으로'), '둘 다 바꾼 칸 안내가 아님: ' + reviewNote);
         assert((await page.locator(SHEET + ' .sched-row').nth(0).locator('input[name^=target]').inputValue()) === mine, '내 입력이 사라짐');
         const approvalNote = await page.locator(SHEET + ' .sched-row').nth(1).locator('[data-conflict-note]').innerText();
-        assert(approvalNote.includes('그 값으로 바꿨습니다'), '손대지 않은 칸을 최신 값으로 맞추지 않음: ' + approvalNote);
+        assert(approvalNote.includes('그 값으로 바꿈'), '손대지 않은 칸을 최신 값으로 맞추지 않음: ' + approvalNote);
         assert((await page.locator(SHEET + ' .sched-row').nth(1).locator('input[name^=target]').inputValue()) === otherApproval, '품의가 최신 값이 아님');
         await shot(page, 'd42c-schedule-conflict', false);
 
@@ -1803,14 +1803,14 @@ function patchPanes(anyPage) {
         await openProject(c, COLLAB);
         await c.click('.tabs [data-tab=activity]');
         // 본문에서 '@' 를 치면 이름 칸으로 옮겨 목록에서 고른다(이름에 공백이 있을 수 있어 본문을 파싱하지 않는다)
-        await c.fill('#comment-text', '모델 검증 결과 공유합니다 ');
+        await c.fill('#comment-text', '모델 검증 결과 공유함 ');
         await c.focus('#comment-text');
         await c.keyboard.press('End');
         await c.keyboard.type('@');
         await c.waitForFunction(() => document.activeElement && document.activeElement.matches('[data-mention-input]'));
         await c.keyboard.type('없는사람');
         await c.keyboard.press('Enter');
-        assert((await c.locator('#comment-mentions [data-mention-hint]').innerText()).includes('목록에 없습니다'), '목록에 없는 이름을 받음');
+        assert((await c.locator('#comment-mentions [data-mention-hint]').innerText()).includes('목록에 없음'), '목록에 없는 이름을 받음');
         await c.fill('#comment-mentions [data-mention-input]', '평영');
         await c.keyboard.press('Enter');
         assert((await c.locator('#comment-mentions .mention-chip').allInnerTexts()).join() === '@평영', '고른 사람 칩이 없음');
@@ -2120,7 +2120,7 @@ function patchPanes(anyPage) {
         await shot(page, 'd18d-admin-holiday-paste', false);
         await submitSheet(page);
         await page.waitForSelector('[data-holiday-notice]');
-        assert((await page.locator('[data-holiday-notice]').innerText()).includes('2건을 추가했습니다'), '붙여넣기 결과 안내가 없음');
+        assert((await page.locator('[data-holiday-notice]').innerText()).includes('2건 추가 완료'), '붙여넣기 결과 안내가 없음');
         assert((await page.locator(`.year-chip[data-year="${y}"][aria-pressed=true]`).count()) === 1, '붙여 넣은 해로 바뀌지 않음');
         assert((await page.locator('.columns').innerText()).includes('삼일절'), '붙여 넣은 공휴일이 목록에 없음');
 
@@ -2130,14 +2130,14 @@ function patchPanes(anyPage) {
         await form.locator('input[name=date]').fill(day);
         await form.locator('input[name=name]').fill('e2e 임시 공휴일');
         await form.locator('button[type=submit]').click();
-        await page.waitForFunction(() => (document.querySelector('[data-holiday-notice]') || {}).innerText?.includes('공휴일을 저장했습니다'));
+        await page.waitForFunction(() => (document.querySelector('[data-holiday-notice]') || {}).innerText?.includes('공휴일 저장 완료'));
         const saved = await page.locator('[data-holiday-notice]').innerText();
         assert(saved.includes('진행 과제'), '일정 영향 안내가 없음: ' + saved);
         await page.locator('.node', { hasText: 'e2e 임시 공휴일' }).locator('.node-main').click();
         await page.click(SHEET + ' [data-danger]');
         await page.locator('dialog[open] [data-yes]').click();
         await page.waitForSelector(SHEET, { state: 'detached' });
-        await page.waitForFunction(() => (document.querySelector('[data-holiday-notice]') || {}).innerText?.includes('공휴일을 삭제했습니다'));
+        await page.waitForFunction(() => (document.querySelector('[data-holiday-notice]') || {}).innerText?.includes('공휴일 삭제 완료'));
         assert(!(await page.locator('.columns').innerText()).includes('e2e 임시 공휴일'), '지운 공휴일이 남음');
     });
 
@@ -2367,8 +2367,8 @@ function patchPanes(anyPage) {
         await page.click('[data-act=check]');
         await page.waitForSelector('.start-failure');
         const text = await page.locator('.start-failure').innerText();
-        assert(text.includes('자동으로 되돌렸습니다') && text.includes('InvalidDataException'), '시작 실패 안내·원인이 없음: ' + text);
-        assert(text.includes('자동으로 다시 받거나 적용하지 않습니다'), '자동 적용 제외 안내가 없음');
+        assert(text.includes('자동으로 되돌림') && text.includes('InvalidDataException'), '시작 실패 안내·원인이 없음: ' + text);
+        assert(text.includes('자동으로 다시 받거나 적용하지 않음'), '자동 적용 제외 안내가 없음');
         assert(await page.locator('.start-failure [data-act=retry]').isVisible(), '다시 시도 단추가 없음');
         // 받아 둔 파일로 다시 적용하는 단추는 '지금 적용'과 같이 막힌다 (화면 점검은 로컬 빌드라 적용할 수 없다)
         assert((await page.locator('.start-failure [data-act=retry]').isDisabled()) === !sig.canApply,

@@ -226,7 +226,7 @@ public class UsabilityServiceTests : IClassFixture<TestDb>
     [Fact]
     public async Task 과제를_바꾸는_모든_경로가_변경_시각을_갱신한다()
     {
-        // 상세 화면의 '다른 사용자가 바꿨습니다' 띠는 Project.UpdatedAt 하나만 본다 — 댓글·체크리스트까지 모두 갱신해야 한다
+        // 상세 화면의 '다른 사용자가 바꿈' 띠는 Project.UpdatedAt 하나만 본다 — 댓글·체크리스트까지 모두 갱신해야 한다
         var id = await NewProjectAsync("테스트 변경 시각");
         var stage = (await ViewAsync(id)).Stages[0];
 

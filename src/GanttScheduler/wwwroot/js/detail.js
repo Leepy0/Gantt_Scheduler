@@ -29,7 +29,7 @@
 
     // 근무일 수·휴일 안내·의존 밀기는 서버가 계산한다(미리보기 ?handler=Preview). 화면의 휴일 판정은 간트 음영(gantt.js)에만 쓴다
 
-    // 진행 중인 변경 요청 수 — 그동안은 '다른 사용자가 바꿨습니다' 확인을 하지 않는다(내 저장을 남의 변경으로 착각하지 않게)
+    // 진행 중인 변경 요청 수 — 그동안은 '다른 사용자가 바꿈' 확인을 하지 않는다(내 저장을 남의 변경으로 착각하지 않게)
     var pending = 0;
 
     // 서버가 준 한국 날짜로 화면의 '오늘'을 맞춘다 (오래 열어 둔 화면이 어제 날짜로 저장하지 않게)
@@ -59,7 +59,7 @@
     }
 
     // 변경 요청 하나(저장·올리기 등)의 공통 처리: 응답이 올 때까지 변경 확인을 쉬고(pending), 응답의 최신 과제·오늘로 다시 그리고,
-    // '다른 사용자가 바꿨습니다' 띠를 지운다 (응답이 최신 과제이므로). 이 길을 거치지 않으면 내 변경을 남의 변경으로 알린다
+    // '다른 사용자가 바꿈' 띠를 지운다 (응답이 최신 과제이므로). 이 길을 거치지 않으면 내 변경을 남의 변경으로 알린다
     function change(request) {
         pending++;
         return request.then(function (r) {
@@ -77,7 +77,7 @@
     }
 
     // 동시 수정 안내 (시트의 onConflict 가 돌려주는 문구)
-    var CONFLICT = '다른 사용자가 먼저 수정했습니다. 바뀐 값은 반영했습니다. 확인 후 다시 저장하세요.';
+    var CONFLICT = '다른 사용자가 먼저 수정함. 바뀐 값은 반영 완료. 확인 후 다시 저장';
 
     // 동시 수정 뒤 한 칸 맞추기 (세 갈래 비교): 시트를 연 때의 값(base)·최신 값(latest)·지금 입력 값.
     // 내가 손대지 않은 칸은 최신 값으로 바꿔 넣는다 — 그대로 다시 저장하면 다른 사람이 바꾼 값을 옛 값으로 되돌리기 때문이다.
@@ -353,12 +353,12 @@
         api('ReorderStages', {
             projectId: P.id,
             order: next.map(function (x) { return { id: x, version: stageById(x).version }; })
-        }).then(function () { App.toast('단계 순서를 바꿨습니다.'); },
+        }).then(function () { App.toast('단계 순서를 바꿈'); },
             function (err) { App.toast(err.message, 'error'); });
     }
 
     function sortStages(by) {
-        api('SortStages', { projectId: P.id, by: by }).then(function () { App.toast(by === 'end' ? '종료순으로 정렬했습니다.' : '시작순으로 정렬했습니다.'); },
+        api('SortStages', { projectId: P.id, by: by }).then(function () { App.toast(by === 'end' ? '종료순으로 정렬 완료' : '시작순으로 정렬 완료'); },
             function (err) { App.toast(err.message, 'error'); });
     }
 
@@ -503,7 +503,7 @@
               '<span class="spacer"></span><button type="button" class="btn danger" id="btn-delete">' + icon('trash') + '과제 삭제</button></section>'
             : (P.state === 'done' || P.state === 'dropped' ? ''
                 : '<section class="card danger-zone"><div><h3>과제 중단</h3>' +
-                  '<p class="muted">진행하지 않을 과제는 중단으로 바꿉니다 (삭제는 관리자만)</p></div>' +
+                  '<p class="muted">진행하지 않을 과제는 중단으로 바꿈 (삭제는 관리자만)</p></div>' +
                   '<span class="spacer"></span><button type="button" class="btn danger" id="btn-drop">' + icon('flag') + '과제 중단</button></section>');
         $('tab-info').innerHTML =
             '<div class="info-grid"><section class="card"><header class="card-head"><h2>기본 정보</h2></header><dl class="dl">' +
@@ -601,7 +601,7 @@
         if (!ok) return;
         try {
             await api('DeleteFile', { id: id });
-            App.toast('삭제했습니다.');
+            App.toast('삭제 완료');
         } catch (err) { App.toast(err.message, 'error'); }
     }
 
@@ -714,7 +714,7 @@
             html += feedItem(a);
             // 새 활동(위쪽)과 지난번에 본 활동 사이의 구분선 — 아래로 더 지난 기록이 있을 때만
             if (i === lastNew && i < feedItems.length - 1) {
-                html += '<li class="feed-divider" role="separator"><span>' + icon('up') + '여기부터 위가 새 활동입니다 (' + fresh + '건 · 지난번에 본 뒤)</span></li>';
+                html += '<li class="feed-divider" role="separator"><span>' + icon('up') + '여기부터 위가 새 활동 (' + fresh + '건 · 지난번에 본 뒤)</span></li>';
             }
         });
         $('feed').innerHTML = html || '<li><span></span><p class="muted">활동 없음</p></li>';
@@ -821,7 +821,7 @@
         }
         renderFeed();
         var el = document.getElementById('a' + id);
-        if (!el) { App.toast('활동을 찾지 못했습니다.', 'error'); return; }
+        if (!el) { App.toast('활동을 찾지 못함', 'error'); return; }
         document.querySelectorAll('#feed > li.hit').forEach(function (x) { x.classList.remove('hit'); });
         el.classList.add('hit');
         el.setAttribute('tabindex', '-1');
@@ -850,24 +850,24 @@
             title: '댓글 고치기',
             html: field('text', '내용', '<textarea name="text" rows="4" maxlength="' + LIM.text + '" required>' + esc(a.text) + '</textarea>') +
                 '<div data-mentions data-field="mentions"></div>' +
-                '<p class="hint">처음 남긴 글은 기록으로 남고, 목록에는 \'(수정됨)\'이 붙습니다. 새로 고른 사람에게만 알림이 갑니다.</p>',
+                '<p class="hint">처음 남긴 글은 기록으로 남고, 목록에는 \'(수정됨)\'이 붙음. 새로 고른 사람에게만 알림이 감</p>',
             primary: '저장',
             onOpen: function (form) {
                 picker = Collab.mentions(form.querySelector('[data-mentions]'), form.elements.text, people, a.mentions || []);
             },
             onSubmit: async function (form) {
                 await api('EditComment', { id: a.id, text: form.elements.text.value, mentions: picker ? picker.ids() : [] });
-                App.toast('댓글을 고쳤습니다.');
+                App.toast('댓글을 고침');
             }
         });
     }
 
     async function deleteComment(a) {
-        var ok = await App.confirm({ title: '댓글 지우기', message: '이 댓글의 내용을 지웁니다. 목록에는 \'삭제된 댓글\'로 자리만 남습니다.', verb: '지우기' });
+        var ok = await App.confirm({ title: '댓글 지우기', message: '이 댓글의 내용을 삭제. 목록에는 \'삭제된 댓글\'로 자리만 남음', verb: '지우기' });
         if (!ok) return;
         try {
             await api('DeleteComment', { id: a.id });
-            App.toast('댓글을 지웠습니다.');
+            App.toast('댓글을 삭제함');
         } catch (err) { App.toast(err.message, 'error'); }
     }
 
@@ -907,7 +907,7 @@
         async function upload(file) {
             if (!file) return;
             if (!/^image\/(png|jpeg|gif)$/.test(file.type)) { onError('PNG·JPG·GIF 만 가능'); return; }
-            if (file.size > data.upload.maxBytes) { onError('이미지는 ' + data.upload.maxMB + 'MB 이하만 넣을 수 있습니다.'); return; }
+            if (file.size > data.upload.maxBytes) { onError('이미지는 ' + data.upload.maxMB + 'MB 이하만 넣을 수 있음'); return; }
             var name = file.name && /\.(png|jpe?g|gif)$/i.test(file.name) ? file.name
                 : '붙여넣기-' + App.today.replace(/-/g, '') + '-' + Date.now().toString(36) + (file.type === 'image/png' ? '.png' : file.type === 'image/gif' ? '.gif' : '.jpg');
             var form = new FormData();
@@ -1008,8 +1008,8 @@
     function crossViolationText(x) {
         if (!x.violated) return '';
         return x.role === 'pred'
-            ? '선행 단계가 허용하는 날(' + D.md(x.earliest) + ')보다 이 단계 목표일이 이릅니다'
-            : '후행 단계 목표일이 이 단계가 허용하는 날(' + D.md(x.earliest) + ')보다 이릅니다';
+            ? '선행 단계가 허용하는 날(' + D.md(x.earliest) + ')보다 이 단계 목표일이 앞섬'
+            : '후행 단계 목표일이 이 단계가 허용하는 날(' + D.md(x.earliest) + ')보다 앞섬';
     }
 
     // 어긋난 연결은 노랑(위험) 칩 — 선행 쪽 과제처럼 자기 일정에는 문제가 없는 단계에도 붙으므로 지연(빨강)으로 보이지 않게 한다
@@ -1034,7 +1034,7 @@
             '<div class="inline-btns"><button type="button" class="btn small primary" data-cross-save>' + icon('link') + '연결</button>' +
             '<button type="button" class="btn small" data-cross-cancel>취소</button></div></div>' +
             '<div class="inline-btns" data-cross-open-row><button type="button" class="btn small" data-cross-open>' + icon('link') + '다른 과제 연결</button></div>' +
-            '<span class="hint">일정은 자동으로 옮기지 않고 어긋나면 경고합니다.</span></div>';
+            '<span class="hint">일정은 자동으로 옮기지 않고 어긋나면 경고함</span></div>';
     }
 
     // 연결 목록·추가 칸. 입력에 name 을 두지 않는다 — 누르는 즉시 저장되므로 시트의 '작성 중인 내용' 확인 대상이 아니다
@@ -1099,7 +1099,7 @@
                     sheet.setError(null);
                     add.hidden = true;
                     box.querySelector('[data-cross-open-row]').hidden = false;
-                    App.toast('연결했습니다.');
+                    App.toast('연결 완료');
                 } catch (err) { sheet.setError(err.message, err.field); }
                 refresh();
             });
@@ -1111,7 +1111,7 @@
                 try {
                     await api('RemoveStageLink', { id: +del.dataset.crossDel, projectId: P.id });
                     sheet.setError(null);
-                    App.toast('연결을 해제했습니다.');
+                    App.toast('연결 해제 완료');
                 } catch (err) { sheet.setError(err.message, err.field); }
                 refresh();
             });
@@ -1151,7 +1151,7 @@
         if (isNew) planPane += '<div data-target-preview></div>';
         if (!isNew) {
             planPane += '<div data-reason hidden class="form">' +
-                field('reason', '변경 사유' + helpQ('reason', '목표일을 바꿀 때 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') +
+                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') +
                 reasonCodeHtml() +
                 (later > 0 ? '<label class="check"><input type="checkbox" name="cascade" />이후 ' + later + '개 단계도 이동' + helpQ('cascade', '연쇄 이동') + '</label>' : '') +
                 cascadeWorksHtml(s) +
@@ -1167,7 +1167,7 @@
                 '<input type="date" name="completedDate" value="' + (s.completedDate || '') + '" />' +
                 '<div class="inline-btns"><button type="button" class="btn small" data-done-today>' + icon('check') + '오늘 완료</button>' +
                 '<button type="button" class="btn small" data-clear-done>완료 취소</button></div></div>' +
-                '<p class="form-warn" data-future hidden>' + icon('alert') + '<span>완료일이 미래입니다.</span></p>' +
+                '<p class="form-warn" data-future hidden>' + icon('alert') + '<span>완료일이 미래</span></p>' +
                 (!s.completedDate && s.openWorks > 0
                     ? '<label class="check" data-close-works hidden><input type="checkbox" name="closeWorks" />' +
                       '남은 작업 ' + s.openWorks + '건도 완료 처리</label>'
@@ -1184,7 +1184,7 @@
 
         function stageConflict(form, sheet) {
             var cur = stageById(sid);
-            if (!cur) return '다른 사용자가 단계를 삭제했습니다.';
+            if (!cur) return '다른 사용자가 단계를 삭제함';
             sheet.clearConflictNotes();
             var f = form.elements;
             mergeField(sheet, f.name, 'name', s.name, cur.name);
@@ -1235,7 +1235,7 @@
                         // 시트를 연 뒤 다른 사람이 바꾼 단계(작업이 늘었을 수 있다)를 모르고 지우지 않게 본 버전을 함께 보낸다
                         await api('DeleteStage', { id: sid, version: version });
                         sheet.close();
-                        App.toast('단계를 삭제했습니다.');
+                        App.toast('단계 삭제 완료');
                     } catch (err) { stageFail(sheet, err); }
                 }
             },
@@ -1321,7 +1321,7 @@
                 var addWorks = form.querySelector('[data-stage-add-works]');
                 // 단계 시트는 저장하지 않은 입력이 없을 때만 닫고 붙여넣기 시트로 넘어간다(입력이 있으면 먼저 저장하거나 버리게)
                 if (addWorks) addWorks.addEventListener('click', function () {
-                    if (sheet.isDirty()) { sheet.setError('저장하지 않은 입력이 있습니다.'); return; }
+                    if (sheet.isDirty()) { sheet.setError('저장하지 않은 입력이 있음'); return; }
                     sheet.close();
                     openWorksPaste(stageById(sid));
                 });
@@ -1432,7 +1432,7 @@
                     autoTarget: f.autoTarget.checked,
                     version: version
                 });
-                App.toast(isNew ? '단계를 추가했습니다.' : '단계를 저장했습니다.');
+                App.toast(isNew ? '단계 추가 완료' : '단계 저장 완료');
             }
         });
     }
@@ -1448,7 +1448,7 @@
             draftKey: 'target.' + s.id,
             onConflict: function (form, sheet) {
                 var cur = stageById(s.id);
-                if (!cur) return '다른 사용자가 단계를 삭제했습니다.';
+                if (!cur) return '다른 사용자가 단계를 삭제함';
                 sheet.clearConflictNotes();
                 var changed = [];
                 if (cur.targetDate !== s.targetDate) changed.push('목표일 ' + (cur.targetDate || '미정'));
@@ -1461,7 +1461,7 @@
             },
             html: '<div class="form-note" data-target-note></div>' +
                 field('targetDate', '바꿀 목표일', '<input type="date" name="targetDate" required value="' + newDate + '" />') +
-                field('reason', '변경 사유' + helpQ('reason', '목표일을 바꿀 때 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
+                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
                 reasonCodeHtml() +
                 (later > 0 ? '<label class="check"><input type="checkbox" name="cascade" />이후 ' + later + '개도 이동' + helpQ('cascade', '연쇄 이동') + '</label>' : '') +
                 cascadeWorksHtml(s) +
@@ -1498,7 +1498,7 @@
                     reason: f.reason.value, reasonCode: reasonCodeOf(form), cascade: f.cascade ? f.cascade.checked : false,
                     cascadeWorks: f.cascadeWorks ? f.cascadeWorks.checked : false, version: s.version
                 });
-                App.toast('목표일을 변경했습니다.');
+                App.toast('목표일을 변경함');
             }
         });
     }
@@ -1524,7 +1524,7 @@
             draftKey: 'plan.' + w.id,
             onConflict: function (form, sheet) {
                 var cur = workById(w.id);
-                if (!cur) return '다른 사용자가 작업을 삭제했습니다.';
+                if (!cur) return '다른 사용자가 작업을 삭제함';
                 sheet.clearConflictNotes();
                 if (cur.planStart !== w.planStart || cur.planEnd !== w.planEnd) sheet.conflictNote(null, '목표 일정 ' + cur.planStart + ' ~ ' + cur.planEnd);
                 w = cur;      // 끌어 온 날짜 말고는 최신 값으로 저장한다
@@ -1536,7 +1536,7 @@
                 field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + from + '" />') +
                 field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + to + '" />') +
                 '</div>' +
-                field('reason', '변경 사유' + helpQ('reason', '목표일을 바꿀 때 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
+                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
                 reasonCodeHtml() +
                 '<div data-plan-preview></div>',
             primary: '변경',
@@ -1564,7 +1564,7 @@
             onSubmit: async function (form) {
                 var f = form.elements;
                 await api('SaveWork', workPayload(w, { planStart: f.planStart.value || null, planEnd: f.planEnd.value || null, reason: f.reason.value, reasonCode: reasonCodeOf(form) }));
-                App.toast('목표 일정을 변경했습니다.');
+                App.toast('목표 일정을 변경함');
             }
         });
     }
@@ -1578,7 +1578,7 @@
             title: '재계획',
             wide: true,
             draftKey: 'replan.' + P.id,
-            html: '<p class="hint">예측이 목표보다 늦은 미착수 작업을 예측대로 옮깁니다. ' +
+            html: '<p class="hint">예측이 목표보다 늦은 미착수 작업을 예측대로 옮김. ' +
                 '진행 중·완료 작업은 그대로.</p>' +
                 '<div data-replan-preview></div>' +
                 field('reason', '재계획 사유', '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
@@ -1595,17 +1595,17 @@
             onConflict: function (form, sheet) {
                 sheet.clearConflictNotes();
                 if (preview) preview.now();
-                return '다른 사용자가 일정을 바꿨습니다. 목록을 확인 후 다시 저장하세요.';
+                return '다른 사용자가 일정을 바꿈. 목록을 확인 후 다시 저장';
             },
             onClose: function () { if (preview) preview.stop(); },
             onSubmit: async function (form) {
                 var r = preview && preview.result();
-                if (!r || !r.moved.length) { App.toast('옮길 작업이 없습니다.'); return false; }
+                if (!r || !r.moved.length) { App.toast('옮길 작업이 없음'); return false; }
                 await api('Replan', {
                     projectId: P.id, reason: form.elements.reason.value, reasonCode: reasonCodeOf(form), version: P.version,
                     rows: r.moved.map(function (m) { return { workId: m.id, version: m.version, planStart: m.newStart, planEnd: m.newEnd }; })
                 });
-                App.toast('작업 ' + r.moved.length + '건 옮겼습니다.');
+                App.toast('작업 ' + r.moved.length + '건 옮김');
             }
         });
     }
@@ -1643,7 +1643,7 @@
             }
         } catch (err) {
             if (!box.isConnected || +box.dataset.gen !== gen) return;
-            if (!beforeId) box.innerHTML = '<li class="muted">불러오지 못했습니다. ' + esc(err.message) + '</li>';
+            if (!beforeId) box.innerHTML = '<li class="muted">불러오지 못함. ' + esc(err.message) + '</li>';
             else App.toast(err.message, 'error');
         }
     }
@@ -1656,7 +1656,7 @@
 
     function openWorkSheet(w, stageId) {
         var isNew = !w;
-        if (isNew && !P.stages.length) { App.toast('단계를 먼저 추가해 주세요.', 'error'); return; }
+        if (isNew && !P.stages.length) { App.toast('단계를 먼저 추가', 'error'); return; }
 
         var sid = isNew ? stageId : w.stageId;
         var stage = stageById(sid) || P.stages[0];
@@ -1731,7 +1731,7 @@
         // 시트는 세 칸으로 나눈다: 정보(이름·담당·메모) · 일정(목표·선행) · 진행(진행률·실적·진행 내용)
         var planStatus = '', progressStatus = '';
         if (!isNew) {
-            if (w.depViolation) planStatus += '<p class="form-error">' + icon('link') + '<span>선행보다 먼저 시작합니다. 일정을 조정하세요.</span></p>';
+            if (w.depViolation) planStatus += '<p class="form-error">' + icon('link') + '<span>선행보다 먼저 시작함. 일정 조정</span></p>';
             if (w.closedOn) progressStatus += '<div class="form-note">' + icon('check') + '<div>단계 완료 ' + D.md(w.closedOn) + ' 로 종료</div></div>';
             var bits = [];
             if (w.float != null && !w.closedOn) bits.push(w.float <= 0 ? '여유 없음' : '여유 ' + w.float + '근무일');
@@ -1760,7 +1760,7 @@
             field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + planEnd + '" />') +
             '</div><span class="hint" data-plan-hint></span>' +
             (isNew ? '' : '<div data-reason hidden>' +
-                field('reason', '변경 사유' + helpQ('reason', '목표일을 바꿀 때 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') + reasonCodeHtml() + '</div>') +
+                field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') + reasonCodeHtml() + '</div>') +
             '<div class="field" data-field="predecessors"><span class="label">선행 <span class="opt">선택</span>' + helpQ('links', '의존 관계 — 유형과 간격') + '</span>' +
             '<label class="check pre-other"><input type="checkbox" data-pre-other />다른 단계 표시</label>' +
             preHtml + '<span class="hint" data-pre-picked hidden></span></div>' +
@@ -1772,7 +1772,7 @@
             field('actualStart', '실적 시작', '<input type="date" name="actualStart" value="' + (isNew ? '' : w.actualStart || '') + '" />', true) +
             field('actualEnd', '실적 종료', '<input type="date" name="actualEnd" value="' + (isNew ? '' : w.actualEnd || '') + '" />', true) +
             '</div>' +
-            '<p class="form-warn" data-future hidden>' + icon('alert') + '<span>실적 일자가 미래입니다.</span></p>';
+            '<p class="form-warn" data-future hidden>' + icon('alert') + '<span>실적 일자가 미래</span></p>';
         if (!isNew) {
             progressPane += '<div class="sheet-section"><h3>진행 내용</h3><ul class="mini-feed" data-feed></ul>' +
                 '<textarea data-comment data-draft="comment" rows="2" maxlength="' + LIM.text + '" placeholder="진행 내용 (@ 로 알릴 사람, 이미지 붙여넣기)" aria-label="진행 내용"></textarea>' +
@@ -1803,7 +1803,7 @@
             draftKey: 'work.' + (isNew ? 'new.' + P.id : w.id),
             onConflict: isNew ? null : workConflict = function (form, sheet) {
                 var cur = workById(w.id);
-                if (!cur) return '다른 사용자가 작업을 삭제했습니다.';
+                if (!cur) return '다른 사용자가 작업을 삭제함';
                 sheet.clearConflictNotes();
                 var f = form.elements;
                 // 고른 값은 그대로 두고 목록만 최신 과제로 다시 그린다. 고른 단계가 없어졌으면 최신 단계로 둔다(아래 비교에서 안내)
@@ -1847,7 +1847,7 @@
                         // 시트를 연 뒤 다른 사람이 실적·일정을 적었으면 모르고 지우지 않게 본 버전을 함께 보낸다
                         await api('DeleteWork', { id: w.id, version: w.version });
                         sheet.close();
-                        App.toast('작업을 삭제했습니다.');
+                        App.toast('작업 삭제 완료');
                     } catch (err) {
                         var message = err.message;
                         if (err.status === 409 && workConflict) message = workConflict(sheet.form, sheet) || message;
@@ -1992,16 +1992,16 @@
                     if (preview) preview.update();
                     sheet.showPane('info');
                     f.title.focus();
-                    App.toast('\'' + added + '\' 추가했습니다.');
+                    App.toast('\'' + added + '\' 추가 완료');
                     return false;
                 }
                 // 빠른 갱신의 진행 내용 한 줄은 저장 뒤 이 작업의 진행 내용(댓글)으로 남긴다
                 if (quickNote && !isNew) {
                     try {
                         await api('Comment', { projectId: P.id, stageId: +f.stageId.value, workId: w.id, text: quickNote });
-                    } catch (err) { App.toast('저장했지만 진행 내용은 남기지 못했습니다: ' + err.message, 'error'); }
+                    } catch (err) { App.toast('저장했지만 진행 내용은 남기지 못함: ' + err.message, 'error'); }
                 }
-                App.toast(isNew ? '작업을 추가했습니다.' : '작업을 저장했습니다.');
+                App.toast(isNew ? '작업 추가 완료' : '작업 저장 완료');
             }
         });
     }
@@ -2035,7 +2035,7 @@
             },
             onSubmit: async function (form) {
                 await api('State', { projectId: P.id, state: form.elements.state.value, reason: form.elements.reason.value, version: P.version });
-                App.toast('상태를 변경했습니다.');
+                App.toast('상태를 변경함');
             }
         });
     }
@@ -2053,7 +2053,7 @@
                 '<div class="field" data-field="locationId"><span class="label">위치</span>' + LocationPicker.html('clone') + '</div>' +
                 field('owner', '담당', '<input name="owner" maxlength="' + LIM.userName + '" list="dl-users" autocomplete="off" value="' + esc(data.me.name) + '" />') +
                 '<label class="check"><input type="checkbox" name="works" checked />작업과 의존 관계도 복사</label>' +
-                '<span class="hint">단계·체크리스트·내역을 복사합니다. 날짜는 새 착수일에 맞춥니다. 실적·활동·첨부·기준선은 제외. 작업 담당은 원본 그대로입니다.</span>',
+                '<span class="hint">단계·체크리스트·내역을 복사함. 날짜는 새 착수일에 맞춤. 실적·활동·첨부·기준선은 제외. 작업 담당은 원본 그대로</span>',
             primary: '복제',
             onOpen: function (form) {
                 picker = LocationPicker.bind(form.querySelector('[data-location-picker]'), locations, P.locationId);
@@ -2063,7 +2063,7 @@
                 var f = form.elements;
                 var loc = picker.value();
                 if (!loc) {
-                    var bad = new Error('법인을 선택해 주세요.');
+                    var bad = new Error('법인 선택');
                     bad.field = 'locationId';
                     throw bad;
                 }
@@ -2082,7 +2082,7 @@
         if (!P.baselineAt) {
             try {
                 await api('Baseline', { id: P.id, version: P.version });
-                App.toast('기준선을 확정했습니다.');
+                App.toast('기준선 확정 완료');
             } catch (err) { App.toast(err.message, 'error'); }
             return;
         }
@@ -2090,7 +2090,7 @@
         App.sheet({
             title: '기준선 다시 확정',
             primary: '다시 확정',
-            html: '<p class="form-warn">' + icon('alert') + '<span>기준선을 덮어씁니다. 밀린 일수가 0 이 되고 되돌릴 수 없습니다.</span></p>' +
+            html: '<p class="form-warn">' + icon('alert') + '<span>기준선을 덮어씀. 밀린 일수가 0 이 되고 되돌릴 수 없음</span></p>' +
                 '<div class="form-note" data-baseline-ends>' + icon('pin') + '<span>기준선 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' + esc(P.endTarget || '미정') + '</b>' +
                 (P.slipDays ? ' (' + signed(P.slipDays) + '일)' : '') + '</span></div>' +
                 field('reason', '사유' + helpQ('baseline', '기준선과 차수'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" required placeholder="사유"></textarea>'),
@@ -2099,11 +2099,11 @@
                 opened = P.version;
                 form.querySelector('[data-baseline-ends] span').innerHTML = '기준선 목표 종료 <b>' + esc(P.baselineEnd || '미정') + '</b> → 지금 목표 종료 <b>' +
                     esc(P.endTarget || '미정') + '</b>' + (P.slipDays ? ' (' + signed(P.slipDays) + '일)' : '');
-                return '다른 사용자가 과제를 바꿨습니다. 확인 후 다시 확정하세요.';
+                return '다른 사용자가 과제를 바꿈. 확인 후 다시 확정';
             },
             onSubmit: async function (form) {
                 await api('Baseline', { id: P.id, reason: form.elements.reason.value, version: opened });
-                App.toast('기준선을 다시 확정했습니다.');
+                App.toast('기준선을 다시 확정 완료');
             }
         });
     }
@@ -2114,8 +2114,8 @@
         App.sheet({
             title: '과제 삭제',
             primary: '휴지통으로 보내기',
-            html: '<p class="form-warn">' + icon('trash') + '<span>"' + esc(P.title) + '" 과제를 휴지통으로 보냅니다. 목록·대시보드·보고에서 빠지고, ' +
-                '보관 기간 안에는 관리 &gt; 휴지통에서 되살릴 수 있습니다.</span></p>' +
+            html: '<p class="form-warn">' + icon('trash') + '<span>"' + esc(P.title) + '" 과제를 휴지통으로 보냄. 목록·대시보드·보고에서 빠지고, ' +
+                '보관 기간 안에는 관리 &gt; 휴지통에서 되살릴 수 있음</span></p>' +
                 field('reason', '사유', '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>', true),
             onSubmit: async function (form) {
                 try {
@@ -2125,7 +2125,7 @@
                     if (err.data && err.data.conflict) {
                         await reload();
                         opened = P.version;
-                        throw new Error('다른 사용자가 과제를 바꿨습니다. 확인 후 다시 삭제하세요.');
+                        throw new Error('다른 사용자가 과제를 바꿈. 확인 후 다시 삭제');
                     }
                     throw err;
                 }
@@ -2242,7 +2242,7 @@
         if (typeof saved !== 'string' || !saved.trim()) return;
         var note = document.createElement('div');
         note.className = 'form-note draft-note';
-        note.innerHTML = icon('edit') + '<span>저장하지 않은 진행 내용이 있습니다.</span><span class="spacer"></span>' +
+        note.innerHTML = icon('edit') + '<span>저장하지 않은 진행 내용이 있음</span><span class="spacer"></span>' +
             '<button type="button" class="btn small" data-draft-restore>복원</button>' +
             '<button type="button" class="btn small ghost" data-draft-drop>버리기</button>';
         $('comment-form').insertBefore(note, $('comment-form').firstChild);
@@ -2305,7 +2305,7 @@
                 box.value = '';
                 clearTimeout(commentTimer);
                 App.draft.clear(commentKey);
-                App.toast('등록했습니다.');
+                App.toast('등록 완료');
             } catch (err) { App.toast(err.message, 'error'); }
         });
     });
@@ -2314,12 +2314,12 @@
         e.preventDefault();
         var input = $('file-input');
         var file = input.files && input.files[0];
-        if (!file) { App.toast('파일을 선택해 주세요.', 'error'); return; }
+        if (!file) { App.toast('파일 선택', 'error'); return; }
         // 서버에 보내기 전에 걸러 헛걸음을 줄인다 (서버도 같은 검사를 한다)
         var dot = file.name.lastIndexOf('.');
         var ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : '';
-        if (data.upload.extensions.indexOf(ext) < 0) { App.toast('올릴 수 없는 형식입니다(' + (ext || '확장자 없음') + ').', 'error'); return; }
-        if (file.size > data.upload.maxBytes) { App.toast('파일은 ' + data.upload.maxMB + 'MB 이하만 올릴 수 있습니다.', 'error'); return; }
+        if (data.upload.extensions.indexOf(ext) < 0) { App.toast('올릴 수 없는 형식(' + (ext || '확장자 없음') + ')', 'error'); return; }
+        if (file.size > data.upload.maxBytes) { App.toast('파일은 ' + data.upload.maxMB + 'MB 이하만 올릴 수 있음', 'error'); return; }
 
         var btn = $('upload-btn');
         var label = btn.innerHTML;
@@ -2332,7 +2332,7 @@
             form.append('file', file);
             await change(App.upload(App.url('/Projects/Files?handler=Upload') + compareQuery(), form));
             input.value = '';
-            App.toast('올렸습니다.');
+            App.toast('올림');
         } catch (err) {
             App.toast(err.message, 'error');
         } finally {
@@ -2369,7 +2369,7 @@
         history.back();
     });
 
-    // ── '다른 사용자가 이 과제를 바꿨습니다' 띠 ──
+    // ── '다른 사용자가 이 과제를 바꿈' 띠 ──
     // 1분마다 서버 버전을 물을 때(App.onPoll) 이 과제의 마지막 변경 시각만 함께 묻는다. 화면이 가진 것보다 새것이면 알리고,
     // 입력 중일 수 있으므로 저절로 새로 고치지 않는다. 내 저장은 응답의 최신 과제로 시각을 맞추므로 띠가 뜨지 않는다
     var bannerKind = '';
@@ -2379,7 +2379,7 @@
         bannerKind = kind;
         el.classList.toggle('alarm', kind === 'deleted');
         if (kind === 'changed') {
-            el.innerHTML = icon('refresh') + '<span>다른 사용자가 이 과제를 바꿨습니다.</span>' +
+            el.innerHTML = icon('refresh') + '<span>다른 사용자가 이 과제를 바꿈</span>' +
                 '<button type="button" class="btn small" data-banner-refresh>새로 고침</button>';
             el.querySelector('[data-banner-refresh]').addEventListener('click', function () {
                 reload().catch(function (err) {
@@ -2387,7 +2387,7 @@
                 });
             });
         } else if (kind === 'deleted') {
-            el.innerHTML = icon('alert') + '<span>다른 사용자가 삭제한 과제입니다.</span>' +
+            el.innerHTML = icon('alert') + '<span>다른 사용자가 삭제한 과제</span>' +
                 '<a class="btn small" href="' + App.url('/Projects') + '">과제 목록</a>';
         } else {
             el.innerHTML = '';

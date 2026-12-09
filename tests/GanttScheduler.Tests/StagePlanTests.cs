@@ -400,8 +400,8 @@ public class StagePlanServiceTests : IClassFixture<TestDb>
             new(st[2].Id, Day(10, 12), null),       // 근무일
         });
         Assert.Equal(st.Select(x => x.Id), rows.Select(r => r.StageId));
-        Assert.Equal("목표일이 휴일(한글날)입니다.", rows[0].TargetNote);
-        Assert.Equal("목표일이 휴일입니다.", rows[1].TargetNote);
+        Assert.Equal("목표일이 휴일(한글날)", rows[0].TargetNote);
+        Assert.Equal("목표일이 휴일", rows[1].TargetNote);
         Assert.Null(rows[2].TargetNote);
         Assert.All(rows.Skip(3), r => Assert.Null(r.TargetNote));
     }

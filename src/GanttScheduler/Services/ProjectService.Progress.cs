@@ -21,7 +21,7 @@ public partial class ProjectService
     {
         var text = Text(input.Note, Limits.ActivityText, "진행 내용", "note");
         var stageId = await _db.WorkItems.Where(w => w.Id == input.WorkId).Select(w => (int?)w.StageId).FirstOrDefaultAsync()
-            ?? throw new RuleException("작업을 찾을 수 없습니다. 삭제되었을 수 있습니다. 화면을 새로고침해 주세요.");
+            ?? throw new RuleException("작업을 찾을 수 없음. 삭제되었을 수 있음. 화면 새로고침");
         var p = await RequireByStageAsync(stageId);
         var stage = p.Stages.First(s => s.Id == stageId);
         var w = stage.Works.First(x => x.Id == input.WorkId);

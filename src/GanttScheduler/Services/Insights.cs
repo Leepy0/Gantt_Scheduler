@@ -282,7 +282,7 @@ public class InsightService
         if (f.ProjectId == null && from < to.AddYears(-HistoryMaxYears))
         {
             from = to.AddYears(-HistoryMaxYears);
-            notice = $"여러 과제의 이력은 한 번에 {HistoryMaxYears}년까지 볼 수 있어 시작일을 {from:yyyy-MM-dd} 로 맞췄습니다. 더 오래된 이력은 기간을 나눠 보거나 과제를 골라 보세요.";
+            notice = $"여러 과제의 이력은 한 번에 {HistoryMaxYears}년까지 볼 수 있어 시작일을 {from:yyyy-MM-dd} 로 맞춤. 더 오래된 이력은 기간을 나눠 보거나 과제를 골라 보기";
         }
         var start = KoreaClock.StartOfDayUtc(from);
         var end = KoreaClock.StartOfDayUtc(to.AddDays(1));

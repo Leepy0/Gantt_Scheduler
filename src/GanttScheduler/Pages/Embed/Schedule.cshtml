@@ -19,19 +19,19 @@
     <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Schedule", "Stamp")">
         @if (d == null)
         {
-            <p class="embed-empty">과제를 찾을 수 없습니다. 주소의 과제 번호(?project=번호)를 확인해 주세요.</p>
+            <p class="embed-empty">과제를 찾을 수 없음. 주소의 과제 번호(?project=번호) 확인</p>
         }
         else
         {
             var detail = Url.Page("/Projects/Detail", new { id = d.ProjectId });
             <header class="embed-head">
-                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 엽니다">@d.Title</a>
+                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
                 <span class="embed-asof num">반영 @d.AsOf</span>
             </header>
             @if (d.Stages.Count == 0)
             {
-                <p class="embed-empty">등록된 단계가 없습니다.</p>
+                <p class="embed-empty">등록된 단계가 없음</p>
             }
             else
             {

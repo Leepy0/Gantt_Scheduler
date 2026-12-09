@@ -29,12 +29,12 @@ public sealed class EmbedOptions
         if (items.Any(o => o is SelfOnly or "'self'"))
         {
             if (items.Count > 1)
-                throw new InvalidOperationException($"Embed:FrameAncestors 의 \"{SelfOnly}\" 는 혼자 적어야 합니다(이 서버 자신만 허용). 다른 사이트도 허용하려면 그 출처만 적으세요.");
+                throw new InvalidOperationException($"Embed:FrameAncestors 의 \"{SelfOnly}\" 는 혼자 적어야 함(이 서버 자신만 허용). 다른 사이트도 허용하려면 그 출처만 입력");
             items.Clear();
         }
         foreach (var o in items)
             if (!IsOrigin(o))
-                throw new InvalidOperationException($"Embed:FrameAncestors 의 '{o}' 는 출처 형식이 아닙니다. 예: https://weekly.example.local, http://10.0.0.5:8080, *, {SelfOnly}");
+                throw new InvalidOperationException($"Embed:FrameAncestors 의 '{o}' 는 출처 형식이 아님. 예: https://weekly.example.local, http://10.0.0.5:8080, *, {SelfOnly}");
         return new EmbedOptions { FrameAncestors = items };
     }
 
@@ -66,7 +66,7 @@ public record EmbedChangeDay(DateOnly Date, List<EmbedChangeLine> Lines);
 
 public record EmbedSchedule(int ProjectId, string Title, string Stamp, string AsOf, List<EmbedStageCol> Stages);
 
-// 프로젝트(과제 묶음) 임베드: 과제마다 머리 줄(요약 막대·진행률) + 단계 줄. Goal: 가동 목표일의 날짜 칸 번호(범위 밖·없으면 null)
+// 프로젝트(과제 묶음) 임베드: 과제마다 머리 줄(요약 막대·진행률) + 단계 줄. Goal: 완료 목표일의 날짜 칸 번호(범위 밖·없으면 null)
 public record EmbedGroupRow(int ProjectId, string Name, bool IsProject, int? Progress, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip);
 
 public record EmbedGroupGantt(int GroupId, string Name, string Stamp, string AsOf, DateOnly WeekFrom, DateOnly WeekTo,

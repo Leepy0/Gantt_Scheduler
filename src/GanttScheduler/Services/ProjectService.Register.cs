@@ -53,7 +53,7 @@ public partial class ProjectService
     {
         ProjectTitle.Validate(rule);
         var category = await _db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == categoryId)
-            ?? throw new RuleException("유형을 찾을 수 없습니다.");
+            ?? throw new RuleException("유형을 찾을 수 없음");
         var purposes = (await _db.ProjectPurposes.AsNoTracking().ToListAsync()).Select(x => x.Name).OrderByDescending(n => n.Length).ToList();
         var recent = await _db.LiveProjects.AsNoTracking().Where(p => p.CategoryId == categoryId)
             .Include(p => p.Equipments).Include(p => p.Containers)
@@ -121,7 +121,7 @@ public partial class ProjectService
     // 유형의 템플릿 목록: 기본 단계 + 사용 중인 템플릿 묶음 (묶음의 단계·작업 수는 글을 해석해 센다)
     public async Task<List<TemplateOption>> TemplateOptionsAsync(int categoryId)
     {
-        var category = await CategoryForCreateAsync(categoryId) ?? throw new RuleException("과제 유형을 먼저 골라 주세요.", "categoryId");
+        var category = await CategoryForCreateAsync(categoryId) ?? throw new RuleException("과제 유형을 먼저 선택", "categoryId");
         var list = new List<TemplateOption> { new(null, "기본 단계", category.StageTemplates.Count, category.StageTemplates.Sum(t => t.Works.Count)) };
         var sets = (await _db.TemplateSets.AsNoTracking().Where(s => s.CategoryId == categoryId && s.IsActive).ToListAsync())
             .OrderBy(s => s.SortOrder).ThenBy(s => s.Id);
@@ -137,23 +137,23 @@ public partial class ProjectService
     // 묶음의 단계 이름이 기본 단계와 같으면 등록할 때 종류(검수·입고)·체크리스트를 이어받는다(붙여넣기 규칙)
     public async Task<TreeRows> TemplateRowsAsync(int categoryId, int? setId, DateOnly? startDate, int? locationId)
     {
-        var category = await CategoryForCreateAsync(categoryId) ?? throw new RuleException("과제 유형을 먼저 골라 주세요.", "categoryId");
+        var category = await CategoryForCreateAsync(categoryId) ?? throw new RuleException("과제 유형을 먼저 선택", "categoryId");
         var start = startDate ?? _clock.Today;
         Rules.ValidateStartDate(start, _clock.Today);
         List<StageTemplate> templates;
         if (setId is int id)
         {
             var set = await _db.TemplateSets.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id && s.CategoryId == categoryId)
-                ?? throw new RuleException("템플릿 묶음을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.");
+                ?? throw new RuleException("템플릿 묶음을 찾을 수 없음. 화면 새로고침");
             var parsed = TemplateSetText.Parse(set.Body);
-            if (parsed.Issues.Count > 0) throw new RuleException($"템플릿 묶음 '{set.Name}' 에 문제가 있습니다: {parsed.Issues[0].Message} 관리자에게 알려 주세요.");
+            if (parsed.Issues.Count > 0) throw new RuleException($"템플릿 묶음 '{set.Name}' 에 문제가 있음: {parsed.Issues[0].Message} 관리자에게 알리기");
             // 종류(검수·입고)는 이름이 같은 기본 단계에서 — 추천 입고일을 넣을 단계를 알아보려고
             foreach (var t in parsed.Stages)
                 t.Kind = category.StageTemplates.FirstOrDefault(x => Same(x.Name, t.Name))?.Kind ?? StageKind.Normal;
             templates = parsed.Stages;
         }
         else templates = category.StageTemplates.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToList();
-        if (templates.Count == 0) throw new RuleException("이 유형에는 기본 단계가 없습니다. 단계를 직접 넣어 주세요.");
+        if (templates.Count == 0) throw new RuleException("이 유형에는 기본 단계가 없음. 단계를 직접 넣기");
 
         int? lead = null;
         if (locationId is int loc && loc > 0) lead = (await LocationsAsync()).CorporationOf(loc)?.OceanLeadDays;
@@ -181,7 +181,7 @@ public partial class ProjectService
     // 선행은 '끝나면 시작'으로만 옮긴다(붙여넣기 형식이 간격·유형을 담지 않으므로)
     public async Task<TreeRows> ProjectRowsAsync(int categoryId, int sourceId, DateOnly? startDate)
     {
-        var src = await LoadForChangeAsync(sourceId) ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+        var src = await LoadForChangeAsync(sourceId) ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         var start = startDate ?? _clock.Today;
         Rules.ValidateStartDate(start, _clock.Today);
         var cal = await CalendarAsync();
@@ -237,7 +237,7 @@ public partial class ProjectService
     // 작업 기간(근무일)을 고치면 종료일을 서버가 정한다 — 화면은 근무일을 계산하지 않는다
     public async Task<DateOnly> WorkEndAsync(DateOnly start, int days)
     {
-        if (days < 1 || days > 999) throw new RuleException("기간은 1~999 근무일로 입력해 주세요.", "days");
+        if (days < 1 || days > 999) throw new RuleException("기간은 1~999 근무일로 입력", "days");
         var cal = await CalendarAsync();
         return Rules.Place(cal.NextWorkingDay(start), days, cal).End;
     }

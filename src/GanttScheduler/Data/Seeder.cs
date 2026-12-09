@@ -23,10 +23,10 @@ public static class DbInitializer
         if (cfg.GetValue<bool>("Seed:Demo")) await Seeder.SeedDemoAsync(db, clock);
         // 기준선 차수 이력이 생기기 전에 확정한 과제에 1차를 만든다(멱등 — 이미 차수가 있으면 건너뛴다)
         var migrated = await GanttScheduler.Services.BaselineHistory.EnsureFirstRoundsAsync(db);
-        if (migrated > 0) log.LogInformation("기준선 차수 이력: 과제 {Count}건의 기존 기준선을 1차로 옮겼습니다.", migrated);
+        if (migrated > 0) log.LogInformation("기준선 차수 이력: 과제 {Count}건의 기존 기준선을 1차로 옮김", migrated);
         // 종료일 열이 생기기 전에 끝난(완료·중단) 과제의 종료일을 한 번 채운다(멱등 — 값이 있으면 건너뛴다)
         var closed = await GanttScheduler.Services.ClosedDates.FillAsync(db, clock.Today);
-        if (closed > 0) log.LogInformation("과제 종료일: 완료·중단 과제 {Count}건의 종료일을 채웠습니다.", closed);
+        if (closed > 0) log.LogInformation("과제 종료일: 완료·중단 과제 {Count}건의 종료일을 채움", closed);
     }
 
     // 마이그레이션 도입 전 SQLite DB(마이그레이션 이력 표가 없는데 내용이 있는 파일) 처리.
@@ -49,11 +49,11 @@ public static class DbInitializer
                 await db.Database.ExecuteSqlRawAsync(
                     "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);");
                 await db.Database.ExecuteSqlRawAsync("INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, {1});", new object[] { first, product });
-                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씁니다 (기준선 {Migration}).", first);
+                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씀 (기준선 {Migration})", first);
             }
             else if (env.IsDevelopment())
             {
-                log.LogWarning("모델이 바뀌어 SQLite DB 를 새로 만듭니다 (기존 미리보기 데이터는 지워집니다).");
+                log.LogWarning("모델이 바뀌어 SQLite DB 를 새로 만듦 (기존 미리보기 데이터는 삭제됨)");
                 await db.Database.EnsureDeletedAsync();
             }
             else
@@ -62,7 +62,7 @@ public static class DbInitializer
                 await db.Database.CloseConnectionAsync();
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 var backup = SetAside(path, clock.UtcNow);
-                log.LogWarning("마이그레이션 도입 전의 SQLite DB 구조를 알 수 없어 새로 만듭니다. 기존 DB 는 {Backup} 로 옮겨 두었습니다.", backup);
+                log.LogWarning("마이그레이션 도입 전의 SQLite DB 구조를 알 수 없어 새로 만듦. 기존 DB 는 {Backup} 로 옮겨 둠", backup);
             }
         }
         // 구조 표시 파일은 더 쓰지 않는다 (구조는 마이그레이션 이력으로 본다)

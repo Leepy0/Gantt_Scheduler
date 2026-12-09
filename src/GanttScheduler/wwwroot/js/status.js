@@ -40,7 +40,7 @@
         }).join('');
         return '<section class="card setup-card" id="setup"><div class="card-head"><h2>첫 설정 점검표</h2>' +
             '<span class="chip warn">' + icon('alert') + '남은 항목 ' + left + '개</span></div>' +
-            '<p class="muted">처음 설치한 서버에서 해 둘 일입니다. 법인이 없으면 과제를 등록할 수 없고, 공휴일이 없으면 근무일 계산이 주말만 뺍니다.</p>' +
+            '<p class="muted">처음 설치한 서버에서 해 둘 일. 법인이 없으면 과제를 등록할 수 없고, 공휴일이 없으면 근무일 계산이 주말만 뺌</p>' +
             '<ul class="setup-list">' + rows + '</ul></section>';
     }
 
@@ -90,7 +90,7 @@
             '<dt>기록 없음</dt><dd class="num">' + a.orphanCount + '개' + (a.orphanCount ? ' · ' + esc(App.size(a.orphanBytes)) : '') + '</dd></dl>';
         if (a.missing.length) h += '<div class="field"><span class="label">파일이 없는 첨부 (과제 번호/저장 이름)</span><pre class="notes">' + esc(a.missing.join('\n')) + (a.missingCount > a.missing.length ? '\n…' : '') + '</pre></div>';
         if (a.orphans.length) h += '<div class="field"><span class="label">기록이 없는 파일</span><pre class="notes">' + esc(a.orphans.join('\n')) + (a.orphanCount > a.orphans.length ? '\n…' : '') + '</pre></div>';
-        h += '<p class="hint">파일이 없는 첨부는 DB 만 복원했거나 저장소를 옮긴 경우에 생깁니다. 막 올라온 파일(10분 이내)은 고아로 보지 않습니다.</p>';
+        h += '<p class="hint">파일이 없는 첨부는 DB 만 복원했거나 저장소를 옮긴 경우에 생김. 막 올라온 파일(10분 이내)은 고아로 보지 않음</p>';
         return h + '</section>';
     }
 
@@ -108,8 +108,8 @@
             '<div class="seg small" role="group" aria-label="보기">' +
             '<button type="button" data-logs="all" class="' + (onlyErrors ? '' : 'on') + '" aria-pressed="' + !onlyErrors + '">전체</button>' +
             '<button type="button" data-logs="error" class="' + (onlyErrors ? 'on' : '') + '" aria-pressed="' + onlyErrors + '">오류만</button></div></div>' +
-            (rows ? '<ul class="log-list">' + rows + '</ul>' : '<div class="empty">' + icon('check') + '서버가 시작된 뒤 기록된 ' + (onlyErrors ? '오류가' : '경고·오류가') + ' 없습니다.</div>') +
-            '<p class="hint">서버를 다시 시작하면 이 목록은 비워집니다. 지난 기록은 로그 파일(일자별, 보존 기간 Logs:KeepDays)에 있습니다.</p></section>';
+            (rows ? '<ul class="log-list">' + rows + '</ul>' : '<div class="empty">' + icon('check') + '서버가 시작된 뒤 기록된 ' + (onlyErrors ? '오류가' : '경고·오류가') + ' 없음</div>') +
+            '<p class="hint">서버를 다시 시작하면 이 목록은 비워짐. 지난 기록은 로그 파일(일자별, 보존 기간 Logs:KeepDays)에 있음</p></section>';
     }
 
     function render() {
@@ -137,14 +137,14 @@
             var a = report.attachments;
             App.confirm({
                 title: '고아 파일 정리',
-                message: '첨부 기록이 없는 파일 ' + a.orphanCount + '개(' + App.size(a.orphanBytes) + ')를 지웁니다. 되돌릴 수 없습니다.',
+                message: '첨부 기록이 없는 파일 ' + a.orphanCount + '개(' + App.size(a.orphanBytes) + ')를 삭제. 되돌릴 수 없음',
                 verb: '지우기'
             }).then(function (yes) {
                 if (!yes) return;
                 App.post(url + '?handler=CleanOrphans').then(function (r) {
                     report = r.report;
                     render();
-                    App.toast('파일 ' + r.removed + '개(' + r.freed + ')를 지웠습니다.');
+                    App.toast('파일 ' + r.removed + '개(' + r.freed + ')를 삭제함');
                 }).catch(function (err) { App.toast(err.message, 'error'); });
             });
         }

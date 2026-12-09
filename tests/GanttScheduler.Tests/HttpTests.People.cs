@@ -58,7 +58,7 @@ public partial class HttpTests
             var merge = await client.SendAsync(AdminPost(token, "Merge", new { fromId, intoId, reason = "오타" }));
             Assert.Equal(HttpStatusCode.OK, merge.StatusCode);
             var mj = await merge.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Contains("합쳤습니다", mj.GetProperty("notice").GetString());
+            Assert.Contains("합침", mj.GetProperty("notice").GetString());
             Assert.DoesNotContain(mj.GetProperty("nodes").EnumerateArray(), n => n.GetProperty("id").GetInt32() == fromId);
 
             // 이관: 넘겨받을 사람이 없으면 400(field toId), 있으면 사용 중지

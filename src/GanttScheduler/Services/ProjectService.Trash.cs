@@ -46,10 +46,10 @@ public partial class ProjectService
     public async Task RestoreAsync(int id, int? version = null)
     {
         var p = await _db.Projects.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt != null)
-            ?? throw new RuleException("휴지통에서 과제를 찾을 수 없습니다. 이미 복원했거나 영구 삭제했을 수 있습니다.");
+            ?? throw new RuleException("휴지통에서 과제를 찾을 수 없음. 이미 복원했거나 영구 삭제했을 수 있음");
         CheckVersion(version, p.Version, p.Id);
         if (!Rules.CanDeleteProject(p, _me.User?.Id, _me.IsAdmin))
-            throw new RuleException("과제 복원은 담당자·등록자 또는 관리자만 할 수 있습니다.");
+            throw new RuleException("과제 복원은 담당자·등록자 또는 관리자만 할 수 있음");
         var when = ProjectService.Fmt(KoreaClock.KstDate(p.DeletedAt!.Value));
         p.DeletedAt = null;
         p.DeletedById = null;
@@ -66,9 +66,9 @@ public partial class ProjectService
     // version 은 화면이 본 과제 Version — 수동 영구 삭제는 관리자가 본 그 삭제 건일 때만 지운다(자동 정리는 넘기지 않는다)
     public async Task<PurgeLogView> PurgeAsync(int id, bool auto = false, int? version = null)
     {
-        if (!auto && !_me.IsAdmin) throw new RuleException("영구 삭제는 관리자만 할 수 있습니다.");
+        if (!auto && !_me.IsAdmin) throw new RuleException("영구 삭제는 관리자만 할 수 있음");
         var p = await _db.Projects.Include(x => x.Links).Include(x => x.DeletedBy).FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt != null)
-            ?? throw new RuleException("휴지통에서 과제를 찾을 수 없습니다. 이미 복원했거나 영구 삭제했을 수 있습니다.");
+            ?? throw new RuleException("휴지통에서 과제를 찾을 수 없음. 이미 복원했거나 영구 삭제했을 수 있음");
         CheckVersion(version, p.Version, p.Id);
         var log = new DeletedProjectLog
         {

@@ -11,11 +11,11 @@
     <span class="spacer"></span>
     <a class="btn" asp-page="/Projects/Index"><svg class="ic"><use href="#i-list" /></svg>과제 목록</a>
 </div>
-<p class="muted group-intro">여러 과제를 하나의 목표(가동일)로 묶어 일정을 함께 봅니다. 예: 물류 자동화 = 시뮬레이션 · 용기 · AGV · AMR 과제.</p>
+<p class="muted group-intro">여러 과제를 하나의 목표(완료일)로 묶어 일정을 함께 봄. 예: 물류 자동화 = 시뮬레이션 · 용기 · AGV · AMR 과제</p>
 
 @if (Model.Rows.Count == 0)
 {
-    <section class="card"><p class="empty">아직 프로젝트가 없습니다. 아래에서 만들어 과제를 넣어 보세요.</p></section>
+    <section class="card"><p class="empty">아직 프로젝트가 없음. 아래에서 만들어 과제를 넣어 보기</p></section>
 }
 else
 {
@@ -34,7 +34,7 @@ else
                 <div class="group-card-nums">
                     <span><span class="label">진행률</span><b>@s.Progress%</b></span>
                     <span><span class="label">예상 종료</span><b>@(s.Expected?.ToString("yy-MM-dd") ?? "미정")</b></span>
-                    <span><span class="label">가동 목표</span><b>@(g.TargetDate?.ToString("yy-MM-dd") ?? "미정")</b></span>
+                    <span><span class="label">완료 목표</span><b>@(g.TargetDate?.ToString("yy-MM-dd") ?? "미정")</b></span>
                     <span class="@(s.Slack < 0 ? "alarm" : "")"><span class="label">여유</span><b>@(s.Slack == null ? "-" : s.Slack < 0 ? $"{-s.Slack}일 초과" : $"{s.Slack}일")</b></span>
                 </div>
                 <div class="bar-track" role="img" aria-label="진행률 @s.Progress%"><i class="b" style="width:@(s.Progress)%;background:var(--accent)"></i></div>
@@ -66,7 +66,7 @@ else
         </div>
         <div class="field-row">
             <label class="field">
-                <span class="label">가동 목표일 <span class="opt">선택</span></span>
+                <span class="label">완료 목표일 <span class="opt">선택</span></span>
                 <input type="date" name="TargetDate" value="@Model.TargetDate?.ToString("yyyy-MM-dd")" />
             </label>
             <label class="field">

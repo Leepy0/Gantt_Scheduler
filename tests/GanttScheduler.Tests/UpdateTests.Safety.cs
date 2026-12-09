@@ -68,14 +68,14 @@ public partial class UpdateTests
         SignManifest(other);
         await svc.CheckAsync(CancellationToken.None);
         Assert.Null(svc.Status().Latest);
-        Assert.Contains("서명이 맞지 않습니다", svc.Status().CheckError);
+        Assert.Contains("서명이 맞지 않음", svc.Status().CheckError);
 
         // 서명한 뒤 내용(해시)을 바꾼 매니페스트
         SignManifest(signer);
         File.WriteAllText(ManifestPath, File.ReadAllText(ManifestPath).Replace("0.3.1", "0.3.9"));
         await svc.CheckAsync(CancellationToken.None);
         Assert.Null(svc.Status().Latest);
-        Assert.Contains("서명이 맞지 않습니다", svc.Status().CheckError);
+        Assert.Contains("서명이 맞지 않음", svc.Status().CheckError);
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public partial class UpdateTests
         var src = new UpdateSource(Path.Combine(_root, "없는 폴더"), Release, null, null);
         var svc = Service(source: src);
         await svc.CheckAsync(CancellationToken.None);
-        Assert.Contains("업데이트 폴더를 열 수 없습니다", svc.Status().CheckError);
+        Assert.Contains("업데이트 폴더를 열 수 없음", svc.Status().CheckError);
         Assert.Null(svc.Status().BrowserPage);
     }
 
@@ -301,7 +301,7 @@ public partial class UpdateTests
         });
         var watch = Stopwatch.StartNew();
         await svc.CheckAsync(CancellationToken.None);
-        Assert.Equal("배포된 버전 정보를 찾지 못했습니다.", svc.Status().CheckError);
+        Assert.Equal("배포된 버전 정보를 찾지 못함", svc.Status().CheckError);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
         Assert.DoesNotContain(http.Requests, u => u.Contains("api.github.com", StringComparison.Ordinal));
         Assert.All(http.Requests, u => Assert.StartsWith("https://github.com/", u));
@@ -312,7 +312,7 @@ public partial class UpdateTests
     {
         var (svc, _) = Remote("github:acme/releases", (req, ct) => throw new HttpRequestException("연결 거부"));
         await svc.CheckAsync(CancellationToken.None);
-        Assert.Contains("github.com 에 연결하지 못했습니다", svc.Status().CheckError);
+        Assert.Contains("github.com 에 연결하지 못함", svc.Status().CheckError);
         Assert.Contains("연결 거부", svc.Status().CheckError);
         Assert.Contains("직접 연결", svc.Status().CheckError);   // 어떤 경로로 나갔는지 보인다
         Assert.Contains("Update:Proxy:Address", svc.Status().CheckFix);
@@ -323,7 +323,7 @@ public partial class UpdateTests
     {
         var (dns, _) = Remote("github:acme/releases", (req, ct) => throw new HttpRequestException(HttpRequestError.NameResolutionError, "no such host"));
         await dns.CheckAsync(CancellationToken.None);
-        Assert.Contains("주소를 찾지 못했습니다 (DNS)", dns.Status().CheckError);
+        Assert.Contains("주소를 찾지 못함 (DNS)", dns.Status().CheckError);
 
         var (auth, _) = Remote("github:acme/releases", (req, ct) => Task.FromResult(FakeHttp.Status(HttpStatusCode.ProxyAuthenticationRequired)));
         await auth.CheckAsync(CancellationToken.None);
@@ -348,7 +348,7 @@ public partial class UpdateTests
         var watch = Stopwatch.StartNew();
         await svc.DownloadAsync(UpdateSource.ParseManifest(manifest)!, "테스터", CancellationToken.None);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
-        Assert.Contains("멈춰 중단했습니다", svc.Status().Error);
+        Assert.Contains("멈춰 중단함", svc.Status().Error);
         Assert.Null(svc.Status().Staged);
     }
 
@@ -543,7 +543,7 @@ public partial class UpdateTests
         // 결과: 실패, 되돌렸다는 이유
         var result = JsonSerializer.Deserialize<UpdateApplier.Result>(File.ReadAllText(Path.Combine(DataDir, "result.json")))!;
         Assert.False(result.Ok);
-        Assert.Contains("되돌렸습니다", result.Error);
+        Assert.Contains("되돌림", result.Error);
         // 상태: 교체 전 상태로 돌려놓고, 이 버전은 자동으로 다시 적용하지 않는다(옛 버전도 아는 SkipAuto), 시작 실패 기록
         var state = JsonNode.Parse(File.ReadAllText(Path.Combine(DataDir, "state.json")))!;
         Assert.Equal("0.3.1", state["SkipAuto"]!.GetValue<string>());
@@ -559,7 +559,7 @@ public partial class UpdateTests
         var st = svc.Status();
         var log = st.History.First();
         Assert.Equal(("apply", "0.3.0", "0.3.1", false), (log.Kind, log.From, log.To, log.Ok));
-        Assert.Contains("되돌렸습니다", log.Error);
+        Assert.Contains("되돌림", log.Error);
         Assert.Equal(2, st.History.Count);   // 예전 이력은 그대로
         Assert.Equal("0.3.1", st.StartFailure!.Version);
         Assert.True(st.StartFailure.RolledBack);
