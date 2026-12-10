@@ -44,7 +44,8 @@
                 <span class="spacer"></span>
                 <button type="button" class="eg-fold-all" data-eg-fold-all>모두 접기</button>
                 <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
-                <span class="embed-asof num">반영 @d.AsOf</span>
+                @* 반영 시각은 "n분 전"으로(사용자 요청). 처음은 방금, embed.js 가 받은 때(이 브라우저 시계)부터 센다 — 서버·PC 시계 차이에 흔들리지 않게 *@
+                <span class="embed-asof num" data-asof title="반영 @d.AsOf (한국 시간)">반영 방금</span>
             </header>
             @if (d.Rows.Count == 0)
             {

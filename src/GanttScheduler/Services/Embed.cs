@@ -54,7 +54,7 @@ public record EmbedStageCol(int Id, string Name, DateOnly? Target, DateOnly? Com
 
 public record EmbedBarPart(int Left, int Width, Rules.Tone Tone);   // 날짜 칸 번호(0부터)와 칸 수
 
-// StageId: 단계 줄은 그 단계, 작업 줄은 속한 단계(간략히·접기 기준). Role: 단계의 자리(이전·진행·다음, 그 밖은 null — 간략히에서 숨김).
+// StageId: 단계 줄은 그 단계, 작업 줄은 속한 단계(기본 보기·접기 기준). Role: 단계의 자리(이전·진행·다음, 그 밖은 null — 기본 보기에서 숨김).
 // HasWorks: 작업이 있는 단계 줄 — 막대(Parts)는 단계 요약으로, 작업을 접었을 때만 보인다.
 // Target·Done: 이름 옆에 적는 목표일(단계 목표일·작업 목표 종료)과 실적 완료일(사용자 요청 — "~26.11.29" 연하게, 완료일 진하게)
 public record EmbedRow(string Name, bool IsStage, Rules.Tone Tone, List<EmbedBarPart> Parts, string Tip, int StageId = 0, string? Role = null, bool HasWorks = false,

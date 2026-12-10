@@ -30,13 +30,14 @@
             <header class="embed-head">
                 <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
-                @* 간략히: 진행 단계와 앞뒤 한 단계만(자리 칩은 두지 않음 — 사용자 요청, 판단은 data-eg-role). 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
+                @* 기본(brief): 진행 단계와 앞뒤 한 단계만(자리 칩은 두지 않음 — 사용자 요청, 판단은 data-eg-role). 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
                 <span class="eg-unit" role="group" aria-label="보기" data-eg-mode data-default="@Model.DefaultView">
-                    <button type="button" data-mode="brief">간략히</button><button type="button" data-mode="full">자세히</button>
+                    <button type="button" data-mode="brief">기본</button><button type="button" data-mode="full">상세</button>
                 </span>
                 <button type="button" class="eg-fold-all" data-eg-sfold-all>모두 펼치기</button>
                 <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
-                <span class="embed-asof num">반영 @d.AsOf</span>
+                @* 반영 시각은 "n분 전"으로(사용자 요청). 처음은 방금, embed.js 가 받은 때(이 브라우저 시계)부터 센다 — 서버·PC 시계 차이에 흔들리지 않게 *@
+                <span class="embed-asof num" data-asof title="반영 @d.AsOf (한국 시간)">반영 방금</span>
             </header>
             @if (d.Rows.Count == 0)
             {

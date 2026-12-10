@@ -68,7 +68,7 @@
         if (allBtn) allBtn.textContent = all.length && all.every(function (id) { return folded.indexOf(id) >= 0; }) ? '모두 펼치기' : '모두 접기';
     }
 
-    // 과제 임베드 보기: 간략히(이전·진행·다음 단계만, 기본)·자세히(모든 단계). 고른 보기는 이 브라우저에 기억
+    // 과제 임베드 보기: 기본(이전·진행·다음 단계만)·상세(모든 단계) — 사용자 요청으로 이름을 간략히·자세히에서 바꿈. 고른 보기는 이 브라우저에 기억
     var MODE_KEY = 'embed-mode-gantt';
     function savedMode() { try { return localStorage.getItem(MODE_KEY); } catch (e) { return null; } }
     var modeNow = savedMode();
@@ -220,7 +220,18 @@
         window.parent.postMessage({ type: 'gantt-scheduler-embed', height: h, path: location.pathname }, '*');
     }
 
+    // 반영 시각: "방금·n분 전·n시간 전·n일 전"(사용자 요청). 새 내용으로 바뀌면(replace) 새 요소라 다시 0부터 센다
+    function tickAsOf() {
+        var el = document.querySelector('[data-asof]');
+        if (!el) return;
+        if (!el.getAttribute('data-loaded')) el.setAttribute('data-loaded', String(Date.now()));
+        var min = Math.floor((Date.now() - Number(el.getAttribute('data-loaded'))) / 60000);
+        el.textContent = '반영 ' + (min < 1 ? '방금' : min < 60 ? min + '분 전' : min < 1440 ? Math.floor(min / 60) + '시간 전' : Math.floor(min / 1440) + '일 전');
+    }
+
     applyOpen();
+    tickAsOf();
+    setInterval(tickAsOf, 30000);
     applyUnit();
     applyFold();
     applyStages();

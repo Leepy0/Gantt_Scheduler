@@ -1492,8 +1492,11 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
    다른 사이트의 iframe 안에 들어가므로 바탕은 흰색, 여백은 작게, 높이는 내용만큼 */
 .embed-body { background: var(--surface); }
 .embed { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-.embed-head { display: flex; align-items: baseline; gap: 8px; }
-.embed-title { font-size: var(--fs-md); font-weight: 600; color: var(--text); text-decoration: none; }
+/* 폭이 좁으면 단추·반영 시각은 줄째로 다음 줄로 내려가고(글자 단위로 쪼개지지 않게), 제목은 남은 폭에서 줄을 나눈다 */
+.embed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.embed-head > .eg-unit, .embed-head > .eg-fold-all, .embed-head > .embed-asof { flex: none; white-space: nowrap; }
+/* 좁은 화면에서 과제명이 두 줄이 되면 가운데쯤 공백에서 나눈다(사용자 요청): balance 가 줄 길이를 맞추고, keep-all 이 한글 낱말 중간을 끊지 않게 한다 */
+.embed-title { min-width: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text); text-decoration: none; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 .embed-title:hover { color: var(--accent); text-decoration: underline; }
 .embed-asof { font-size: var(--fs-xs); color: var(--text-3); }
 .embed-empty { color: var(--text-3); padding: 12px 0; }

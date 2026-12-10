@@ -485,7 +485,7 @@ function patchPanes(anyPage) {
         assert((await page.locator('#p-group').innerText()).includes('본사 물류 자동화'), '과제 상세에 프로젝트 링크가 없음');
     });
 
-    await step('과제 임베드 — 간략히(이전·진행·다음 단계)·자세히, 단계별 작업 접기(기본 모두 접힘)', async () => {
+    await step('과제 임베드 — 기본(이전·진행·다음 단계)·상세, 단계별 작업 접기(기본 모두 접힘)', async () => {
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         const pid = new URL(page.url()).searchParams.get('id');
         await page.goto(BASE + '/Embed/Gantt?project=' + pid);
@@ -494,16 +494,16 @@ function patchPanes(anyPage) {
         const stagesShown = () => page.locator('.eg-names .eg-name.is-stage:visible').count();
         const worksShown = () => page.locator('.eg-names [data-eg-sw]:visible').count();
         const n = await stagesShown();
-        assert(n >= 1 && n <= 3, '간략히인데 단계 줄이 ' + n + '개');
+        assert(n >= 1 && n <= 3, '기본 보기인데 단계 줄이 ' + n + '개');
         const roles = await page.$$eval('.eg-names .eg-name.is-stage:not([hidden])', (els) => els.map((e) => e.dataset.egRole));
-        assert(roles.length === n && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '간략히 단계가 이전·진행·다음이 아님: ' + roles.join(','));
+        assert(roles.length === n && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '기본 보기 단계가 이전·진행·다음이 아님: ' + roles.join(','));
         assert((await page.locator('.eg-role').count()) === 0, '과제 임베드에 이전·진행·다음 칩이 보임');
         assert((await worksShown()) === 0, '기본이 모두 접힘이 아님');
         await shot(page, 'd02k-task-embed-brief');
         await page.locator('.eg-names [data-eg-sfold]:visible').first().click();
         assert((await worksShown()) > 0, '단계를 펼쳤는데 작업이 보이지 않음');
         await page.click('[data-eg-mode] [data-mode=full]');
-        assert((await stagesShown()) === 8, '자세히인데 모든 단계가 보이지 않음');
+        assert((await stagesShown()) === 8, '상세인데 모든 단계가 보이지 않음');
         await shot(page, 'd02l-task-embed-full');
         assert((await page.locator('[data-eg-sfold-all]').innerText()).includes('모두 접기'), '펼친 단계가 있는데 모두 접기가 아님');
         await page.click('[data-eg-sfold-all]');
