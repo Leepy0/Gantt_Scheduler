@@ -129,8 +129,8 @@
                     '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 — Enter: 아래에 새 작업" aria-label="작업명" maxlength="200" /></div>' +
                     (r.started ? '<span class="tree-calc">진행 ' + r.progress + '%</span>' : '') + '</td>' +
                     '<td><input data-f="owner"' + cls(r, i, 'owner') + ' value="' + esc(r.owner) + '" list="dl-users" placeholder="담당" aria-label="담당" maxlength="50" autocomplete="off" /></td>' +
-                    '<td><input type="date" data-f="start"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
-                    '<td><input type="date" data-f="end"' + cls(r, i, 'end') + ' value="' + esc(r.end || '') + '" aria-label="목표 종료" /></td>' +
+                    '<td><input type="date" data-f="start" data-range-start="plan"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
+                    '<td><input type="date" data-f="end" data-range-end="plan"' + cls(r, i, 'end') + ' value="' + esc(r.end || '') + '" aria-label="목표 종료" /></td>' +
                     '<td class="num"><input type="number" data-f="days" min="1" max="999" inputmode="numeric" value="' + (c.workDays != null ? c.workDays : '') + '" aria-label="근무일" /></td>' +
                     '<td><select data-f="pred"' + cls(r, i, 'pred') + ' aria-label="선행 작업"' + (r.predKept ? ' disabled' : '') + '>' + predOptions(r) + '</select></td>' +
                     actions(r, i) + '</tr>';
@@ -384,8 +384,8 @@
             else if (f === 'end') { r.end = e.target.value; r.sug = false; }
             else if (f === 'start') {
                 r.start = e.target.value; r.sug = false;
-                // 시작을 옮기면 근무일 기간을 지켜 종료를 서버가 다시 정한다
-                if (r.k === 'w' && r.start && c.workDays) {
+                // 시작을 옮기면 근무일 기간을 지켜 종료를 서버가 다시 정한다 (기간 달력으로 시작·종료를 함께 고른 때는 고른 종료 그대로)
+                if (r.k === 'w' && r.start && c.workDays && !e.dpRange) {
                     try { r.end = await workEnd(r.start, c.workDays); } catch (err) { /* 미리보기가 문제를 알린다 */ }
                 }
             } else if (f === 'days') {

@@ -107,9 +107,9 @@
         }).join('');
         return '<form class="card filter-row" data-changes-filter>' +
             '<select name="kind" aria-label="종류"><option value="">종류 전체</option>' + kinds + '</select>' +
-            '<input type="date" name="from" value="' + esc(query.from) + '" aria-label="시작일" />' +
+            '<input type="date" name="from" data-range-start="period" value="' + esc(query.from) + '" aria-label="시작일" />' +
             '<span class="muted">~</span>' +
-            '<input type="date" name="to" value="' + esc(query.to) + '" aria-label="종료일" />' +
+            '<input type="date" name="to" data-range-end="period" value="' + esc(query.to) + '" aria-label="종료일" />' +
             '<select name="user" aria-label="사람"><option value="">사람 전체</option><option value="0"' + (query.user === '0' ? ' selected' : '') + '>서버(자동)</option>' + people + '</select>' +
             '<button type="submit" class="btn">' + icon('search') + '조회</button></form>';
     }

@@ -44,9 +44,9 @@
     <div class="filter-row">
         @if (r.Kind == "custom")
         {
-            <input type="date" name="from" value="@r.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
+            <input type="date" name="from" data-range-start="period" value="@r.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
             <span class="muted">~</span>
-            <input type="date" name="to" value="@r.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
+            <input type="date" name="to" data-range-end="period" value="@r.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
         }
         <select name="category" aria-label="유형">
             <option value="">유형 전체</option>

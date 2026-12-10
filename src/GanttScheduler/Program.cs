@@ -214,6 +214,8 @@ app.MapGet("/health/ready", async (HttpContext ctx, OpsChecks ops) =>
 app.MapNotificationApi();
 // 공개 읽기 API: 이름 등록 없이 GET, 모든 출처에서 읽기 허용(CORS) — Services/PublicApi.cs
 app.MapPublicApi();
+// 날짜 칸 달력의 공휴일·근무일 수 조회 (Services/CalendarApi.cs)
+app.MapCalendarApi();
 // 열려 있는 화면이 서버가 새 버전으로 바뀌었는지 확인하는 주소
 // today: 한국 날짜. 오래 열어 둔 화면이 날짜가 바뀐 것을 알아채고 다시 그린다(DB 를 읽지 않는다)
 app.MapGet("/version", (HttpContext ctx, IClock clock) =>

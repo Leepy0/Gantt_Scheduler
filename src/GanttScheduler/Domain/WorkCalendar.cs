@@ -47,6 +47,14 @@ public class WorkCalendar
     public DateOnly Shift(DateOnly d, DateOnly from, DateOnly to) =>
         DateOfOrdinal((long)Ordinal(d.DayNumber) - Ordinal(from.DayNumber) + Ordinal(to.DayNumber));
 
+    // d 가 근무일이면 그대로, 아니면 직전 근무일 (날짜 선택 달력의 '+1주' 처럼 끝 날짜를 근무일에 맞출 때)
+    public DateOnly PrevWorkingDay(DateOnly d) => IsWorkingDay(d) ? d : AddWorkingDays(d, -1);
+
+    // from~to(양 끝 포함)의 평일에 걸린 공휴일 수. 주말 공휴일은 이미 주말로 빠지므로 세지 않는다
+    // (날짜 선택 달력의 "주말 n·공휴일 m 제외" 안내 — 근무일 + 주말 + 이 값 = 달력일)
+    public int WeekdayHolidays(DateOnly from, DateOnly to) =>
+        to < from ? 0 : HolidaysUpTo(to.DayNumber) - HolidaysUpTo(from.DayNumber - 1L);
+
     // 선행 작업이 끝난 뒤 후행 작업이 시작할 수 있는 가장 이른 날
     public DateOnly EarliestStartAfter(DateOnly predecessorEnd, int lagDays) =>
         AddWorkingDays(predecessorEnd, 1 + Math.Max(0, lagDays));

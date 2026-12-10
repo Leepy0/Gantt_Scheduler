@@ -1674,6 +1674,36 @@ function patchPanes(anyPage) {
         await shot(page, 'd18e-admin-reason');
     });
 
+    await step('날짜 칸 달력 — 한 달(주차·공휴일), 짝 칸은 두 달 기간 달력(근무일 수·적용)', async () => {
+        await page.goto(BASE + '/Insights/History');
+        // 한 칸이 아닌 짝 칸(시작~종료): 두 달 달력
+        await page.click('input[name=from]');
+        await page.waitForSelector('.dp.dp-range');
+        assert(await page.locator('.dp .dp-grid').count() === 2, '기간 달력이 두 달이 아님');
+        assert(await page.locator('.dp .dp-wk').count() > 4, '주차 열이 없음');
+        const days = await page.locator('.dp .dp-day').evaluateAll(els => els.map(e => e.getAttribute('data-dp-day')));
+        const a = days[2], b = days[days.length - 3];
+        await page.click(`.dp [data-dp-day="${a}"]`);
+        await page.click(`.dp [data-dp-day="${b}"]`);
+        await page.waitForFunction(() => /근무일 <b>\d+일/.test((document.querySelector('[data-dp-sum]') || {}).innerHTML || ''));
+        await shot(page, 'd70-date-range');
+        await page.click('.dp [data-dp=apply]');
+        assert(await page.locator('.dp').count() === 0, '적용 후 달력이 닫히지 않음');
+        assert(await page.inputValue('input[name=from]') === a && await page.inputValue('input[name=to]') === b, '고른 기간이 칸에 들어가지 않음');
+        // 한 칸: 한 달 달력, 12월에 공휴일 점, 고르면 값이 들어가고 닫힘
+        await page.goto(BASE + '/Projects/Edit');
+        await page.click('#Form_StartDate');
+        await page.waitForSelector('.dp:not(.dp-range)');
+        await page.click('.dp [data-dp=months]');
+        await page.click('.dp [data-dp-month]:nth-child(12)');
+        await page.waitForSelector('.dp .dp-day.hol');
+        await shot(page, 'd71-date-single');
+        const pick = await page.locator('.dp .dp-day:not(.other)').nth(9).getAttribute('data-dp-day');
+        await page.click(`.dp [data-dp-day="${pick}"]`);
+        assert(await page.locator('.dp').count() === 0, '고른 뒤 달력이 닫히지 않음');
+        assert(await page.inputValue('#Form_StartDate') === pick, '고른 날짜가 칸에 들어가지 않음');
+    });
+
     await step('활동 더 보기 — 최근 50건만 먼저 싣고 나머지는 나눠 받음, 이 과제 전체 이력으로 이동', async () => {
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         // 활동을 50건 넘게 쌓는다: 미완료 단계의 체크를 켜고 끄기(짝수 번이라 원래 상태로 돌아온다). 주간 보고에 오르지 않는 활동이다

@@ -1510,8 +1510,8 @@
             },
             html: '<div class="form-note" data-plan-note></div>' +
                 '<div class="field-row">' +
-                field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + from + '" />') +
-                field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + to + '" />') +
+                field('planStart', '목표 시작', '<input type="date" name="planStart" data-range-start="plan" required value="' + from + '" />') +
+                field('planEnd', '목표 종료', '<input type="date" name="planEnd" data-range-end="plan" required value="' + to + '" />') +
                 '</div>' +
                 reasonFieldsHtml() +
                 '<div data-plan-preview></div>',
@@ -1746,8 +1746,8 @@
 
         var planPane = planStatus +
             '<div class="field-row">' +
-            field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + planStart + '"' + (isNew && stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
-            field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + planEnd + '" />') +
+            field('planStart', '목표 시작', '<input type="date" name="planStart" data-range-start="plan" required value="' + planStart + '"' + (isNew && stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
+            field('planEnd', '목표 종료', '<input type="date" name="planEnd" data-range-end="plan" required value="' + planEnd + '" />') +
             '</div><span class="hint" data-plan-hint></span>' +
             (isNew ? '' : '<div data-reason hidden>' +
                 field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') + reasonCodeHtml() + '</div>') +
@@ -1759,8 +1759,8 @@
 
         var progressPane = progressStatus + quickHtml +
             '<div class="field-row">' +
-            field('actualStart', '실적 시작', '<input type="date" name="actualStart" value="' + (isNew ? '' : w.actualStart || '') + '" />', true) +
-            field('actualEnd', '실적 종료', '<input type="date" name="actualEnd" value="' + (isNew ? '' : w.actualEnd || '') + '" />', true) +
+            field('actualStart', '실적 시작', '<input type="date" name="actualStart" data-range-start="actual" value="' + (isNew ? '' : w.actualStart || '') + '" />', true) +
+            field('actualEnd', '실적 종료', '<input type="date" name="actualEnd" data-range-end="actual" value="' + (isNew ? '' : w.actualEnd || '') + '" />', true) +
             '</div>' +
             '<p class="form-warn" data-future hidden>' + icon('alert') + '<span>실적 일자가 미래</span></p>';
         if (!isNew) {
@@ -1782,9 +1782,9 @@
                 field('quickPre', '선행', '<select name="quickPre" data-quick-pre></select><span class="hint" data-pre-auto-note hidden>시작일을 앞당겨 기본 선행 해제</span>', true) +
                 '</div>' +
                 '<div class="field-row three">' +
-                field('planStart', '목표 시작', '<input type="date" name="planStart" required value="' + planStart + '"' + (stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
+                field('planStart', '목표 시작', '<input type="date" name="planStart" data-range-start="plan" required value="' + planStart + '"' + (stage.workMin ? ' min="' + stage.workMin + '"' : '') + ' />') +
                 field('days', '근무일', '<input type="number" name="days" min="1" max="999" inputmode="numeric" />') +
-                field('planEnd', '목표 종료', '<input type="date" name="planEnd" required value="' + planEnd + '" />') +
+                field('planEnd', '목표 종료', '<input type="date" name="planEnd" data-range-end="plan" required value="' + planEnd + '" />') +
                 '</div><span class="hint" data-plan-hint></span> <span class="hint" data-stage-window></span>' +
                 '<div data-work-preview></div>' +
                 '<details class="more-fields" data-more><summary>' + icon('plus') + '자세히 — 단계 · 부담당 · 메모 · 선행 여러 개</summary><div class="form">' +
@@ -1903,11 +1903,21 @@
                     preview.update();
                 } catch (err) { sheet.setError(err.message, 'days'); }
             });
-            // 시작을 옮기면 근무일을 지켜 종료도 옮긴다
-            f.planStart.addEventListener('change', async function () {
+            // 시작을 옮기면 근무일을 지켜 종료도 옮긴다 (기간 달력으로 시작·종료를 함께 고른 때는 고른 종료 그대로)
+            f.planStart.addEventListener('change', async function (e) {
+                if (e.dpRange) return;
                 var d = +f.days.value;
                 if (!(d >= 1) || !f.planStart.value) return;
                 try { f.planEnd.value = (await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + d)).end; preview.update(); } catch (err) { /* 미리보기가 알린다 */ }
+            });
+            // 종료를 직접 고치면 근무일 칸을 서버가 센 값으로 맞춘다(근무일 계산은 WorkCalendar — /api/workdays)
+            f.planEnd.addEventListener('change', async function () {
+                var a = f.planStart.value, b = f.planEnd.value;
+                if (!a || !b || b < a) return;
+                try {
+                    var r = await App.get(App.url('/api/workdays?from=' + a + '&to=' + b));
+                    if (f.planStart.value === a && f.planEnd.value === b) f.days.value = r.workDays;
+                } catch (err) { /* 근무일 칸만 그대로 */ }
             });
             // 작업명 칸에 여러 줄을 붙여 넣으면 '작업 여러 개 추가'로 넘긴다
             f.title.addEventListener('paste', function (e) {

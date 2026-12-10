@@ -172,6 +172,13 @@ public class RulesTests
 
         Assert.Equal(Day(12), cal.EarliestStartAfter(Day(8), 0));
         Assert.Equal(Day(14), cal.EarliestStartAfter(Day(8), 2));
+
+        // 날짜 선택 달력의 기간 요약·근무일 맞춤
+        Assert.Equal(Day(8), cal.PrevWorkingDay(Day(11)));         // 일 → 금(9일)도 휴일이라 목
+        Assert.Equal(Day(12), cal.PrevWorkingDay(Day(12)));
+        Assert.Equal(1, cal.WeekdayHolidays(Day(5), Day(11)));     // 평일 공휴일 1(한글날)
+        Assert.Equal(0, cal.WeekdayHolidays(Day(10), Day(11)));
+        Assert.Equal(0, cal.WeekdayHolidays(Day(11), Day(5)));     // 거꾸로면 0
     }
 
     [Fact]

@@ -250,8 +250,8 @@
                 html += '<tr class="tree-work' + bad + '" data-id="' + r.id + '">' +
                     '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name" value="' + esc(r.name) + '" placeholder="작업명" aria-label="작업명" maxlength="200" /></div></td>' +
                     '<td><input data-f="owner" value="' + esc(r.owner) + '" list="user-names" placeholder="과제 담당" aria-label="담당" maxlength="50" /></td>' +
-                    '<td><input type="date" data-f="start" value="' + esc(r.start) + '" aria-label="목표 시작" /></td>' +
-                    '<td><input type="date" data-f="end" value="' + esc(r.end) + '" aria-label="목표 종료" /></td>' +
+                    '<td><input type="date" data-f="start" data-range-start="plan" value="' + esc(r.start) + '" aria-label="목표 시작" /></td>' +
+                    '<td><input type="date" data-f="end" data-range-end="plan" value="' + esc(r.end) + '" aria-label="목표 종료" /></td>' +
                     '<td class="num"><input type="number" data-f="days" min="1" max="999" inputmode="numeric" value="' + (c.days != null ? c.days : '') + '" aria-label="근무일" /></td>' +
                     '<td><select data-f="pred" aria-label="선행 작업">' + predOptions(r) + '</select></td>' +
                     actionsHtml(r, i) + '</tr>';
@@ -547,8 +547,8 @@
         else if (f === 'end') r.end = e.target.value;
         else if (f === 'start') {
             r.start = e.target.value;
-            // 시작을 옮기면 근무일 기간을 지켜 종료를 서버가 다시 정한다
-            if (r.start && c.days) {
+            // 시작을 옮기면 근무일 기간을 지켜 종료를 서버가 다시 정한다 (기간 달력으로 시작·종료를 함께 고른 때는 고른 종료 그대로)
+            if (r.start && c.days && !e.dpRange) {
                 try { r.end = (await App.get(url('WorkEnd', q({ start: r.start, days: c.days })))).end; tr.querySelector('[data-f=end]').value = r.end; }
                 catch (err) { /* 종료는 그대로 — 미리보기가 문제를 알린다 */ }
             }

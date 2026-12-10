@@ -1742,3 +1742,54 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .more-fields[open] > summary .ic { transform: rotate(45deg); }
 .more-fields > .form { margin-top: 8px; }
 @media (max-width: 767px) { .field-row.three { grid-template-columns: minmax(0, 1fr) 96px; } .field-row.three > :last-child { grid-column: 1 / -1; } }
+
+/* ── 날짜 칸 달력 (wwwroot/js/datepicker.js) ─────────────────────────
+   칸은 input[type=date] 그대로, 브라우저 달력 단추는 누름을 칸으로 넘겨(pointer-events) 앱 달력이 뜨게 한다.
+   주말·공휴일은 간트와 같은 --day-off 회색. 빨강은 지연 전용이라 일요일·공휴일에도 쓰지 않는다 */
+html.dp-on input[type=date] { cursor: pointer; }
+html.dp-on input[type=date]::-webkit-calendar-picker-indicator { pointer-events: none; }
+html.dp-on input[type=date][aria-expanded=true] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.dp {
+    position: fixed; inset: auto; margin: 0; z-index: 60; padding: 12px; width: max-content; max-width: calc(100vw - 16px);
+    background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2);
+    font-size: var(--fs-sm); user-select: none;
+}
+.dp-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.dp-title { flex: 1; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; font-weight: 600; font-size: var(--fs-md); text-align: center; cursor: pointer; }
+.dp-title:hover { background: var(--surface-2); }
+span.dp-title { cursor: default; }
+span.dp-title:hover { background: none; }
+.dp-nav { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.dp-nav:hover { background: var(--surface-2); }
+.dp-nav .ic { width: 16px; height: 16px; }
+.dp-cals { display: flex; gap: 12px; }
+.dp-grid { border-collapse: separate; border-spacing: 2px; }
+.dp-grid th { height: 24px; font-size: var(--fs-xs); font-weight: 400; color: var(--text-3); }
+.dp-grid td { padding: 0; width: 36px; height: 32px; }
+.dp-grid .dp-wk { width: 32px; font-size: var(--fs-xs); color: var(--accent-mid); text-align: center; border-right: 1px solid var(--line); }
+.dp-day {
+    position: relative; width: 36px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--text); font-size: var(--fs-sm); cursor: pointer;
+}
+.dp-day:hover { background: var(--surface-2); }
+.dp-day.other { color: var(--line-strong); }
+.dp-day.off { background: var(--day-off); color: var(--text-3); }
+.dp-day.hol::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text-3); }
+.dp-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.dp-day.in { background: var(--accent-weak); color: var(--accent-strong); }
+.dp-day.sel { background: var(--accent); color: #fff; font-weight: 600; }
+.dp-day.sel.hol::after { background: #fff; }
+.dp-day:disabled { color: var(--line-strong); background: none; cursor: not-allowed; text-decoration: line-through; }
+.dp-day:focus-visible, .dp-months button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+.dp-months { display: grid; grid-template-columns: repeat(4, 64px); gap: 4px; }
+.dp-months button { height: 36px; border: 0; border-radius: var(--r-sm); background: none; font-size: var(--fs-sm); cursor: pointer; }
+.dp-months button:hover { background: var(--surface-2); }
+.dp-months button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.dp-sum { margin-top: 8px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); }
+.dp-sum b { color: var(--text); font-weight: 600; }
+.dp-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dp-sp { flex: 1; }
+.dp-info { font-size: var(--fs-xs); color: var(--text-3); }
+.dp-chip { min-height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text-2); font-size: var(--fs-xs); cursor: pointer; }
+.dp-chip:hover { background: var(--surface-2); }
+.dp-chip:disabled { color: var(--line-strong); cursor: not-allowed; }
