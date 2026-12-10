@@ -221,8 +221,6 @@
     function actionsHtml(r, i) {
         return '<td class="tree-act">' +
             (r.k === 's' ? '<button type="button" class="btn icon small ghost" data-act="add-work" aria-label="작업 추가" title="작업 추가">' + icon('plus') + '</button>' : '') +
-            '<button type="button" class="btn icon small ghost" data-act="up" aria-label="위로" title="위로 (Alt+↑)"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-            '<button type="button" class="btn icon small ghost" data-act="down" aria-label="아래로" title="아래로 (Alt+↓)"' + (i === rows.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>' +
             '<button type="button" class="btn icon small ghost" data-act="remove" aria-label="삭제" title="삭제">' + icon('x') + '</button></td>';
     }
 
@@ -241,7 +239,7 @@
             if (r.k === 's') {
                 var placeholder = c.auto ? '작업 기준' : '미정';
                 html += '<tr class="tree-stage' + bad + '" data-id="' + r.id + '">' +
-                    '<td class="tree-name"><input data-f="name" value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" /></td>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name" value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" /></div></td>' +
                     '<td class="muted">—</td><td class="muted">—</td>' +
                     '<td><input type="date" data-f="end" value="' + esc(r.end) + '" aria-label="단계 목표일" title="비우면 ' + placeholder + '" />' +
                     (!r.end && c.target ? '<span class="tree-calc" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : (!r.end ? '<span class="tree-calc">' + placeholder + '</span>' : '')) + '</td>' +
@@ -250,7 +248,7 @@
                     actionsHtml(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-id="' + r.id + '">' +
-                    '<td class="tree-name"><input data-f="name" value="' + esc(r.name) + '" placeholder="작업명" aria-label="작업명" maxlength="200" /></td>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name" value="' + esc(r.name) + '" placeholder="작업명" aria-label="작업명" maxlength="200" /></div></td>' +
                     '<td><input data-f="owner" value="' + esc(r.owner) + '" list="user-names" placeholder="과제 담당" aria-label="담당" maxlength="50" /></td>' +
                     '<td><input type="date" data-f="start" value="' + esc(r.start) + '" aria-label="목표 시작" /></td>' +
                     '<td><input type="date" data-f="end" value="' + esc(r.end) + '" aria-label="목표 종료" /></td>' +
@@ -568,13 +566,18 @@
         changed();
     });
 
+    // 손잡이 끌기로 순서 변경(단계는 딸린 작업과 함께)
+    App.treeDragSort(bodyEl, {
+        attr: 'id', rows: function () { return rows; }, keyOf: function (r) { return r.id; },
+        moved: function () { render(); changed(); }
+    });
+
     bodyEl.addEventListener('click', function (e) {
         var b = e.target.closest('[data-act]');
         if (!b) return;
         var id = +b.closest('tr[data-id]').dataset.id;
         var act = b.dataset.act;
-        if (act === 'up' || act === 'down') move(id, act === 'up' ? -1 : 1);
-        else if (act === 'remove') remove(id);
+        if (act === 'remove') remove(id);
         else if (act === 'add-work') {
             var end = blockOf(indexOf(id))[1];
             var w = newWork();

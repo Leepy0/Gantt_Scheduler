@@ -282,17 +282,15 @@
             }
             list.forEach(function (n, i) {
                 var extra = extraText(n);
-                html += '<div class="node' + (hasNext && n.id === selected[level] ? ' sel' : '') + (n.active ? '' : ' off') + '">' +
+                var sortable = isAdmin && !c.fixedOrder && list.length > 1;
+                html += '<div class="node' + (hasNext && n.id === selected[level] ? ' sel' : '') + (n.active ? '' : ' off') + '"' + (sortable ? ' data-mv="' + level + ':' + n.id + '"' : '') + '>' +
+                    (sortable ? App.dragGrip() : '') +
                     '<button type="button" class="node-main" data-select="' + level + ':' + n.id + '"' + (hasNext ? '' : ' data-edit="' + level + ':' + n.id + '"') + '>' +
                     '<span class="node-name">' + esc(n.name) + '</span>' +
                     (extra ? '<span class="node-extra">' + esc(extra) + '</span>' : '') +
                     (n.active ? '' : '<span class="chip">사용 중지</span>') + '</button>';
                 if (isAdmin) {
                     html += '<span class="node-actions">';
-                    if (!c.fixedOrder) {
-                        html += '<button type="button" class="btn icon small" data-move="' + level + ':' + n.id + ':-1" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-                            '<button type="button" class="btn icon small" data-move="' + level + ':' + n.id + ':1" aria-label="아래로"' + (i === list.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>';
-                    }
                     html += '<button type="button" class="btn icon small" data-edit="' + level + ':' + n.id + '" aria-label="편집">' + icon('edit') + '</button></span>';
                 }
                 html += '</div>';
@@ -335,13 +333,12 @@
         if (!stage) html += '<p class="column-empty">기본 단계를 먼저 선택</p>';
         else if (!list.length) html += '<p class="column-empty">등록된 기본 작업이 없음</p>';
         list.forEach(function (n, i) {
-            html += '<div class="node">' +
+            var sortable = isAdmin && list.length > 1;
+            html += '<div class="node"' + (sortable ? ' data-mv="4:' + n.id + '"' : '') + '>' + (sortable ? App.dragGrip() : '') +
                 '<button type="button" class="node-main" data-tw-edit="' + n.id + '"><span class="node-name">' + esc(n.name) + '</span>' +
                 '<span class="node-extra">' + esc(templateWorkExtra(n)) + '</span></button>';
             if (isAdmin) {
                 html += '<span class="node-actions">' +
-                    '<button type="button" class="btn icon small" data-move="4:' + n.id + ':-1" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-                    '<button type="button" class="btn icon small" data-move="4:' + n.id + ':1" aria-label="아래로"' + (i === list.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>' +
                     '<button type="button" class="btn icon small" data-tw-edit="' + n.id + '" aria-label="편집">' + icon('edit') + '</button></span>';
             }
             html += '</div>';
@@ -634,6 +631,7 @@
                 input.value = '';
                 sheet.setError(null);
                 refresh();
+                input.focus();
                 App.toast('IP 연결 완료');
             } catch (err) { sheet.setError(err.message, err.field); }
         }
@@ -673,6 +671,18 @@
 
     AdminPeople.bind(body);
 
+    // 손잡이 끌기로 순서 변경 — 놓은 자리에 있던 항목의 자리로 옮긴다(같은 상위 안에서만)
+    App.dragSort(body, {
+        item: '.node[data-mv]',
+        drop: async function (src, mark) {
+            var m = src.dataset.mv.split(':');
+            var place = App.dragPlace(src, mark, '.node[data-mv]', function (x) { return +x.dataset.mv.split(':')[1]; });
+            if (!place) return;
+            try { await change('Move', { kind: kind, level: +m[0], id: +m[1], dir: place.dir, toId: place.toId }); }
+            catch (err) { App.toast(err.message, 'error'); }
+        }
+    });
+
     body.addEventListener('click', async function (e) {
         if (conf().custom) return;
         var t;
@@ -685,12 +695,6 @@
         if (e.target.closest('[data-csv]')) { openCsv(); return; }
         if ((t = e.target.closest('[data-tw-add]'))) { openTemplateWork(+t.dataset.twAdd, null); return; }
         if ((t = e.target.closest('[data-tw-edit]'))) { openTemplateWork(null, +t.dataset.twEdit); return; }
-        if ((t = e.target.closest('[data-move]'))) {
-            var m = t.dataset.move.split(':');
-            try { await change('Move', { kind: kind, level: +m[0], id: +m[1], dir: +m[2] }); }
-            catch (err) { App.toast(err.message, 'error'); }
-            return;
-        }
         if ((t = e.target.closest('.node-actions [data-edit]'))) {
             var p = t.dataset.edit.split(':');
             openEdit(+p[0], +p[1]);
@@ -726,6 +730,7 @@
                     predecessorId: last ? last.id : null
                 });
                 App.toast('기본 작업 추가 완료');
+                refocus('[data-tw-quick="' + stageId + '"]');
             } catch (err) { App.toast(err.message, 'error'); }
             return;
         }
@@ -742,8 +747,15 @@
                 name: form.elements.name.value,
                 date: form.elements.date ? form.elements.date.value : null
             });
+            refocus('[data-add="' + level + '"]');
         } catch (err) { App.toast(err.message, 'error'); }
     });
+
+    // 이름을 적고 Enter 로 추가하면 다시 그린 같은 입력칸에 커서를 돌려 이어서 적게 한다(공휴일은 날짜 칸부터)
+    function refocus(formSel) {
+        var input = body.querySelector('form' + formSel + ' input');
+        if (input) input.focus();
+    }
 
     // 다른 화면(서버 상태의 첫 설정 점검표 등)에서 /Admin#holiday 처럼 탭을 정해 들어올 수 있다
     function tabFromHash() {

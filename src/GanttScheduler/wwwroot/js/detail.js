@@ -368,42 +368,11 @@
             function (err) { App.toast(err.message, 'error'); });
     }
 
-    // 목록의 단계 카드 끌어 놓기 (간트는 gantt.js 가 같은 일을 한다)
-    (function bindListReorder() {
-        var list = $('schedule-list');
-        var dragId = null;
-        function card(e) { return e.target.closest ? e.target.closest('[data-stage-card]') : null; }
-        function clear() { list.querySelectorAll('.stage-card').forEach(function (c) { c.classList.remove('drop-before', 'drop-after', 'reorder-src'); }); }
-        function after(e, c) { var rc = c.getBoundingClientRect(); return e.clientY > rc.top + rc.height / 2; }
-        list.addEventListener('dragstart', function (e) {
-            var g = e.target.closest && e.target.closest('.stage-grip');
-            var c = g && card(e);
-            if (!c) return;
-            dragId = +c.dataset.stageCard;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', String(dragId));
-            c.classList.add('reorder-src');
-        });
-        list.addEventListener('dragend', function () { dragId = null; clear(); });
-        list.addEventListener('dragover', function (e) {
-            var c = card(e);
-            if (dragId == null || !c || +c.dataset.stageCard === dragId) return;
-            e.preventDefault();
-            var a = after(e, c);
-            clear();
-            c.classList.add(a ? 'drop-after' : 'drop-before');
-            list.querySelector('[data-stage-card="' + dragId + '"]').classList.add('reorder-src');
-        });
-        list.addEventListener('drop', function (e) {
-            var c = card(e);
-            if (dragId == null || !c) return;
-            e.preventDefault();
-            var from = dragId, a = after(e, c);
-            dragId = null;
-            clear();
-            reorderStages(from, +c.dataset.stageCard, a);
-        });
-    })();
+    // 목록의 단계 카드 끌어 놓기 (간트는 gantt.js 가 같은 일을 한다). 포인터 이벤트라 모바일에서도 손잡이로 옮긴다
+    App.dragSort($('schedule-list'), {
+        item: '[data-stage-card]',
+        drop: function (src, mark) { reorderStages(+src.dataset.stageCard, +mark.el.dataset.stageCard, mark.after); }
+    });
 
     // ── 일정: 목록 ──────────────────────────────────────────────────
     function renderList() {
@@ -440,7 +409,7 @@
                     '<span class="num">' + w.progress + '%</span></span></button></li>';
             }).join('');
             return '<section class="stage-card ' + s.status + '" data-stage-card="' + s.id + '">' +
-                '<div class="stage-top"><span class="stage-grip" draggable="true" title="끌어서 순서 변경" aria-hidden="true">' + icon('grip') + '</span>' +
+                '<div class="stage-top"><span class="drag-grip stage-grip" title="끌어서 순서 변경" aria-hidden="true">' + icon('grip') + '</span>' +
                 '<button type="button" class="stage-head" data-stage="' + s.id + '"><h3>' + esc(s.name) + '</h3>' + stageChip(s) +
                 (s.parallel ? chip('', null, '앞 단계와 동시') : '') +
                 (s.checkTotal ? chip(s.checkDone === s.checkTotal ? 'ok' : '', 'tasks', '체크 ' + s.checkDone + '/' + s.checkTotal) : '') +
@@ -1201,9 +1170,6 @@
             // Excel 에서 복사한 작업 목록을 이 단계에 한 번에 넣는다
             infoPane += '<div class="field"><span class="label">작업</span><div class="inline-btns">' +
                 '<button type="button" class="btn small" data-stage-add-works>' + icon('tasks') + '여러 개 추가</button></div></div>';
-            infoPane += '<div class="field"><span class="label">순서</span><div class="inline-btns">' +
-                '<button type="button" class="btn small" data-move="-1"' + (index <= 0 ? ' disabled' : '') + '>' + icon('up') + '앞으로</button>' +
-                '<button type="button" class="btn small" data-move="1"' + (index >= P.stages.length - 1 ? ' disabled' : '') + '>' + icon('down') + '뒤로</button></div></div>';
         }
         var html = '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div>' +
             (isNew ? '' : '<div data-pane="progress">' + progressPane + '</div>');
@@ -1353,21 +1319,6 @@
                     openWorksPaste(stageById(sid));
                 });
 
-                form.querySelectorAll('[data-move]').forEach(function (b) {
-                    b.addEventListener('click', function () {
-                        App.busy(b, async function () {
-                            // 맞바꿀 이웃 단계와 두 단계의 버전을 보낸다 — 그 사이 순서가 바뀌었으면 서버가 409 로 알린다
-                            var i = P.stages.findIndex(function (x) { return x.id === sid; });
-                            var other = P.stages[i + (+b.dataset.move < 0 ? -1 : 1)];
-                            try {
-                                await api('MoveStage', { id: sid, dir: +b.dataset.move, version: version,
-                                    otherId: other ? other.id : null, otherVersion: other ? other.version : null });
-                                sheet.close();
-                            } catch (err) { stageFail(sheet, err); }
-                        });
-                    });
-                });
-
                 // 체크리스트: 누르는 즉시 저장하고 목록만 다시 그린다
                 var checksEl = form.querySelector('[data-checks]');
                 if (checksEl) {
@@ -1434,7 +1385,7 @@
                     var input = form.querySelector('[data-new-check]');
                     var add = function () {
                         if (!input.value.trim()) return;
-                        run('SaveCheck', { stageId: sid, id: null, text: input.value }).then(function (ok) { if (ok) input.value = ''; });
+                        run('SaveCheck', { stageId: sid, id: null, text: input.value }).then(function (ok) { if (ok) input.value = ''; input.focus(); });
                     };
                     form.querySelector('[data-add-check]').addEventListener('click', add);
                     input.addEventListener('keydown', function (e) {

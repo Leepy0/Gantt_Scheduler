@@ -2079,7 +2079,11 @@ function patchPanes(anyPage) {
         await corpForm.locator('input[name=name]').fill('인도');
         await corpForm.locator('button[type=submit]').click();
         await page.waitForFunction(() => [...document.querySelectorAll('.column:first-child .node-name')].some((n) => n.textContent === '인도'));
-        await page.locator('.column').first().locator('.node', { hasText: '인도' }).locator('[data-move$=":-1"]').click();
+        // 순서: 손잡이를 끌어 바로 위 항목의 위쪽 절반에 놓기 (위·아래 단추 없음)
+        assert((await page.locator('.columns [data-move]').count()) === 0, '위·아래 단추가 남아 있음');
+        const corpNodes = page.locator('.column').first().locator('.node');
+        const corpCount = await corpNodes.count();
+        await corpNodes.nth(corpCount - 1).locator('.drag-grip').dragTo(corpNodes.nth(corpCount - 2), { targetPosition: { x: 60, y: 6 } });
         await page.waitForFunction(() => {
             const names = [...document.querySelectorAll('.column:first-child .node-name')].map((n) => n.textContent);
             return names.indexOf('인도') === names.length - 2;
@@ -2320,6 +2324,23 @@ function patchPanes(anyPage) {
         await page.waitForSelector('#tree-status [data-tree-errors]');
         await page.click('#edit-form button[type=submit]');
         assert(page.url().includes('/Projects/Edit'), '문제가 있는데 등록됨');
+        // 순서: 손잡이 끌기 — 마지막 단계를 첫 단계 위로(딸린 작업 수는 그대로), 첫 작업을 둘째 단계 아래로(그 단계의 첫 작업)
+        assert((await page.locator('#tree-body [data-act=up], #tree-body [data-act=down]').count()) === 0, '위·아래 단추가 남아 있음');
+        const stageNames = async () => page.locator('#tree-body tr.tree-stage [data-f=name]').evaluateAll((xs) => xs.map((x) => x.value));
+        const names0 = await stageNames();
+        await stages.nth(3).locator('.drag-grip').dragTo(stages.nth(0), { targetPosition: { x: 80, y: 4 } });
+        const names1 = await stageNames();
+        assert(names1[0] === names0[3] && names1.length === 4, '끌어 놓은 단계가 맨 앞으로 가지 않음: ' + names1.join(','));
+        assert((await page.locator('#tree-body tr.tree-work').count()) === 2, '단계를 옮긴 뒤 작업 수가 바뀜');
+        const workName = await page.locator('#tree-body tr.tree-work').first().locator('[data-f=name]').inputValue();
+        await page.locator('#tree-body tr.tree-work').first().locator('.drag-grip').dragTo(stages.nth(2), { targetPosition: { x: 80, y: 30 } });
+        const afterStage2 = await page.locator('#tree-body tr.tree-stage').nth(2).evaluate((tr) => {
+            let n = tr.nextElementSibling;
+            while (n && !n.dataset.id) n = n.nextElementSibling;
+            return n && n.classList.contains('tree-work') ? n.querySelector('[data-f=name]').value : null;
+        });
+        assert(afterStage2 === workName, '끌어 놓은 작업이 셋째 단계의 첫 작업이 아님: ' + afterStage2);
+        await shot(page, 'd60c-edit-tree-drag', false);
         await pasteRows(sample + '교육,,,,' + lastTarget + ',,,동시\n');
         await page.waitForSelector('#tree-status [data-tree-ok]');
         await page.click('#edit-form button[type=submit]');

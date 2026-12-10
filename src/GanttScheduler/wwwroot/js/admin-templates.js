@@ -74,15 +74,13 @@ var AdminTemplates = (function () {
         if (!list.length) html += '<p class="column-empty">등록된 묶음이 없음</p>';
         list.forEach(function (s, i) {
             var extra = ['단계 ' + s.stages, '작업 ' + s.works].join(' · ');
-            html += '<div class="node' + (s.active ? '' : ' off') + '" data-set="' + s.id + '">' +
+            html += '<div class="node' + (s.active ? '' : ' off') + '" data-set="' + s.id + '">' + (isAdmin && list.length > 1 ? App.dragGrip() : '') +
                 '<button type="button" class="node-main" data-set-edit="' + s.id + '"><span class="node-name">' + esc(s.name) + '</span>' +
                 '<span class="node-extra">' + esc(extra) + '</span>' +
                 (s.active ? '' : '<span class="chip">사용 중지</span>') +
                 (s.issues.length ? '<span class="chip alarm">' + icon('alert') + '문제 ' + s.issues.length + '</span>' : '') + '</button>';
             if (isAdmin) {
                 html += '<span class="node-actions">' +
-                    '<button type="button" class="btn icon small" data-set-move="' + s.id + ':-1" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-                    '<button type="button" class="btn icon small" data-set-move="' + s.id + ':1" aria-label="아래로"' + (i === list.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>' +
                     '<button type="button" class="btn icon small" data-set-edit="' + s.id + '" aria-label="편집">' + icon('edit') + '</button></span>';
             }
             html += '</div>';
@@ -116,13 +114,19 @@ var AdminTemplates = (function () {
             if (container.isConnected) draw();
         }, function (err) { container.innerHTML = '<p class="form-error">' + icon('alert') + '<span>' + esc(err.message) + '</span></p>'; });
 
+        // 손잡이 끌기로 묶음 순서 변경 (container 는 관리 화면을 다시 그릴 때마다 새로 만들어진다)
+        if (isAdmin) App.dragSort(container, {
+            item: '.node[data-set]',
+            drop: async function (src, mark) {
+                var place = App.dragPlace(src, mark, '.node[data-set]', function (x) { return +x.dataset.set; });
+                if (!place) return;
+                try { sets[category.id] = (await App.post(url('TemplateSetMove'), { id: +src.dataset.set, categoryId: category.id, dir: place.dir, toId: place.toId })).sets; draw(); }
+                catch (err) { App.toast(err.message, 'error'); }
+            }
+        });
         container.onclick = async function (e) {
             var t;
-            if ((t = e.target.closest('[data-set-move]'))) {
-                var m = t.dataset.setMove.split(':');
-                try { sets[category.id] = (await App.post(url('TemplateSetMove'), { id: +m[0], categoryId: category.id, dir: +m[1] })).sets; draw(); }
-                catch (err) { App.toast(err.message, 'error'); }
-            } else if ((t = e.target.closest('[data-set-edit]'))) {
+            if ((t = e.target.closest('[data-set-edit]'))) {
                 open(category, (sets[category.id] || []).filter(function (s) { return s.id === +t.dataset.setEdit; })[0], isAdmin, url, draw);
             } else if (e.target.closest('[data-set-add]')) {
                 open(category, null, isAdmin, url, draw);

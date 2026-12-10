@@ -34,7 +34,8 @@ public record MasterSave(
 
 // Active: 사용 중지/다시 사용에서 원하는 상태. 서버는 뒤집지 않고 이 값으로 맞춘다(같으면 아무 일도 하지 않는다) —
 // 두 번 누르거나 오래 열어 둔 화면에서 눌러도 반대로 동작하지 않게(퇴사자 사용 중지가 풀리는 일 등)
-public record MasterRef(string Kind, int Level, int Id, int Dir, bool? Active = null);
+// ToId: 끌어 놓기 — 그 항목의 자리로 옮긴다(없으면 Dir 로 한 칸)
+public record MasterRef(string Kind, int Level, int Id, int Dir, bool? Active = null, int? ToId = null);
 
 // 기준 정보(계층·유형·단계 템플릿·체크리스트·기기·용기·협력사·조직·사용자·공휴일) 관리.
 // 유형 트리는 1 유형 → 2 단계 템플릿 → 3 체크 항목이고, 단계 템플릿 아래의 기본 작업은 4 로 둔다(관리 화면은 단계 아래 따로 그린다)
@@ -844,7 +845,7 @@ public partial class MasterService
             {
                 var e = await _db.Locations.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.Locations.Where(x => x.ParentId == e.ParentId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v))
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId))
                 {
                     LogMove("location", e.Id, LocationLevels[e.Level - 1], e.Name, r.Dir);
                     // 제품군은 법인 공통 — 다른 법인의 같은 이름 제품군도 같은 순서 값으로(이름이 없는 법인 고유 항목은 그대로 뒤에)
@@ -861,70 +862,70 @@ public partial class MasterService
             {
                 var all = await _db.Categories.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
-                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("category", e.Id, "유형", e.Name, r.Dir);
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("category", e.Id, "유형", e.Name, r.Dir);
                 break;
             }
             case "category" when r.Level == 3:
             {
                 var e = await _db.TemplateCheckItems.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.TemplateCheckItems.Where(x => x.StageTemplateId == e.StageTemplateId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("check", e.Id, "체크 항목", e.Text, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("check", e.Id, "체크 항목", e.Text, r.Dir);
                 break;
             }
             case "category" when r.Level == 4:
             {
                 var e = await _db.TemplateWorks.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.TemplateWorks.Where(x => x.StageTemplateId == e.StageTemplateId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("templateWork", e.Id, "기본 작업", e.Title, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("templateWork", e.Id, "기본 작업", e.Title, r.Dir);
                 break;
             }
             case "category":
             {
                 var e = await _db.StageTemplates.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.StageTemplates.Where(x => x.CategoryId == e.CategoryId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("stage", e.Id, "단계 템플릿", e.Name, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("stage", e.Id, "단계 템플릿", e.Name, r.Dir);
                 break;
             }
             case "org":
             {
                 var e = await _db.OrgUnits.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.OrgUnits.Where(x => x.ParentId == e.ParentId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("org", e.Id, e.Level == 1 ? "그룹" : "파트", e.Name, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("org", e.Id, e.Level == 1 ? "그룹" : "파트", e.Name, r.Dir);
                 break;
             }
             case "equipment":
             {
                 var e = await _db.EquipmentTypes.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.EquipmentTypes.Where(x => x.ParentId == e.ParentId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("equipment", e.Id, e.ParentId == null ? "기기 대분류" : "기기 하위 타입", e.Name, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("equipment", e.Id, e.ParentId == null ? "기기 대분류" : "기기 하위 타입", e.Name, r.Dir);
                 break;
             }
             case "container":
             {
                 var all = await _db.ContainerTypes.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
-                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("container", e.Id, "용기", e.Name, r.Dir);
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("container", e.Id, "용기", e.Name, r.Dir);
                 break;
             }
             case "vendor":
             {
                 var all = await _db.Vendors.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
-                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("vendor", e.Id, "협력사", e.Name, r.Dir);
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("vendor", e.Id, "협력사", e.Name, r.Dir);
                 break;
             }
             case "reason":
             {
                 var all = await _db.DelayReasons.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
-                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("reason", e.Id, "지연 사유", e.Name, r.Dir);
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("reason", e.Id, "지연 사유", e.Name, r.Dir);
                 break;
             }
             case "purpose":
             {
                 var all = await _db.ProjectPurposes.ToListAsync();
                 var e = all.FirstOrDefault(x => x.Id == r.Id) ?? throw NotFound();
-                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v)) LogMove("purpose", e.Id, "과제 구분", e.Name, r.Dir);
+                if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("purpose", e.Id, "과제 구분", e.Name, r.Dir);
                 break;
             }
             default:
@@ -933,13 +934,16 @@ public partial class MasterService
         await _db.SaveChangesAsync();
     }
 
-    // 자리를 바꿨으면 true (맨 위·맨 아래에서 더 못 가면 false — 이력을 남기지 않는다)
-    private static bool Swap<T>(List<T> ordered, T item, int dir, Action<T, int> setSort) where T : class
+    // 자리를 바꿨으면 true (맨 위·맨 아래에서 더 못 가면 false — 이력을 남기지 않는다).
+    // isTarget 에 맞는 항목이 있으면(끌어 놓기) 그 항목의 자리로 옮기고, 없으면 dir 방향으로 한 칸
+    private static bool Swap<T>(List<T> ordered, T item, int dir, Action<T, int> setSort, Func<T, bool>? isTarget = null) where T : class
     {
         var i = ordered.FindIndex(x => ReferenceEquals(x, item));
-        var j = i + (dir < 0 ? -1 : 1);
-        if (i < 0 || j < 0 || j >= ordered.Count) return false;
-        (ordered[i], ordered[j]) = (ordered[j], ordered[i]);
+        var t = isTarget == null ? -1 : ordered.FindIndex(x => isTarget(x));
+        var j = t >= 0 ? t : i + (dir < 0 ? -1 : 1);
+        if (i < 0 || j < 0 || j >= ordered.Count || i == j) return false;
+        ordered.RemoveAt(i);
+        ordered.Insert(j, item);
         for (var k = 0; k < ordered.Count; k++) setSort(ordered[k], k + 1);
         return true;
     }

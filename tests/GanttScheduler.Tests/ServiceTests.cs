@@ -318,6 +318,15 @@ public class ServiceTests : IClassFixture<TestDb>
         var corps = (await s.Masters.ListAsync("location")).Where(n => n.Level == 1).Select(n => n.Name).ToList();
         Assert.Equal("인도", corps[^2]);
 
+        // 끌어 놓기: 맨 앞 항목의 자리로 — 나머지는 한 칸씩 뒤로
+        var first = (await s.Masters.ListAsync("location")).First(n => n.Level == 1);
+        await s.Masters.MoveAsync(new MasterRef("location", 1, india.Id, -1, ToId: first.Id));
+        var dragged = (await s.Masters.ListAsync("location")).Where(n => n.Level == 1).Select(n => n.Name).ToList();
+        Assert.Equal(new[] { "인도" }.Concat(corps.Where(n => n != "인도")), dragged);
+        // 맨 뒤 항목의 자리로
+        await s.Masters.MoveAsync(new MasterRef("location", 1, india.Id, 1, ToId: (await s.Masters.ListAsync("location")).Last(n => n.Level == 1).Id));
+        Assert.Equal("인도", (await s.Masters.ListAsync("location")).Last(n => n.Level == 1).Name);
+
         await s.Masters.ToggleAsync(new MasterRef("location", 1, india.Id, 0, Active: false));
         Assert.False((await s.Masters.ListAsync("location")).Single(n => n.Id == india.Id && n.Level == 1).Active);
 

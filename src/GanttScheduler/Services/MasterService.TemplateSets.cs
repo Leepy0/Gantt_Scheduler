@@ -95,12 +95,12 @@ public partial class MasterService
         await _db.SaveChangesAsync();
     }
 
-    public async Task MoveTemplateSetAsync(int id, int dir)
+    public async Task MoveTemplateSetAsync(int id, int dir, int? toId = null)
     {
         RequireAdmin();
         var e = await _db.TemplateSets.FirstOrDefaultAsync(s => s.Id == id) ?? throw NotFound();
         var all = await _db.TemplateSets.Where(s => s.CategoryId == e.CategoryId).ToListAsync();
-        if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, dir, (x, v) => x.SortOrder = v)) LogMove("template-set", e.Id, "템플릿 묶음", e.Name, dir);
+        if (Swap(all.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, dir, (x, v) => x.SortOrder = v, x => x.Id == toId)) LogMove("template-set", e.Id, "템플릿 묶음", e.Name, dir);
         await _db.SaveChangesAsync();
     }
 

@@ -98,7 +98,7 @@ public class IndexModel : PageModel
 
     // ── 유형의 과제명 규칙 미리보기·템플릿 묶음 ──
     public record TitleRuleInput(int CategoryId, string? Rule);
-    public record SetRef(int Id, int CategoryId, bool? Active, int Dir);
+    public record SetRef(int Id, int CategoryId, bool? Active, int Dir, int? ToId = null);
     public record SetBody(string? Body);
 
     // 규칙을 이 유형의 최근 과제에 적용해 본다(저장하지 않는다)
@@ -128,7 +128,7 @@ public class IndexModel : PageModel
         Json(async () => { await _masters.ToggleTemplateSetAsync(input.Id, input.Active); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
 
     public Task<IActionResult> OnPostTemplateSetMoveAsync([FromBody] SetRef input) =>
-        Json(async () => { await _masters.MoveTemplateSetAsync(input.Id, input.Dir); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+        Json(async () => { await _masters.MoveTemplateSetAsync(input.Id, input.Dir, input.ToId); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
 
     private static async Task<IActionResult> Json(Func<Task<object>> work)
     {

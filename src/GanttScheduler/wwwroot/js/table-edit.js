@@ -106,8 +106,6 @@
     function actions(r, i) {
         return '<td class="tree-act">' +
             (r.k === 's' ? '<button type="button" class="btn icon small ghost" data-act="add-work" aria-label="작업 추가" title="작업 추가">' + icon('plus') + '</button>' : '') +
-            '<button type="button" class="btn icon small ghost" data-act="up" aria-label="위로" title="위로 (Alt+↑)"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-            '<button type="button" class="btn icon small ghost" data-act="down" aria-label="아래로" title="아래로 (Alt+↓)"' + (i === rows.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>' +
             '<button type="button" class="btn icon small ghost" data-act="remove" aria-label="삭제" title="삭제">' + icon('x') + '</button></td>';
     }
 
@@ -119,7 +117,7 @@
             var bad = c.issues && c.issues.length ? ' row-bad' : '';
             if (r.k === 's') {
                 html += '<tr class="tree-stage' + bad + '" data-key="' + r.key + '">' +
-                    '<td class="tree-name"><input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" />' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" /></div>' +
                     (r.done ? '<span class="tree-calc">' + icon('check') + '완료 단계</span>' : '') + '</td>' +
                     '<td class="muted">—</td><td class="muted">—</td>' +
                     '<td><input type="date" data-f="end"' + cls(r, i, 'end') + ' value="' + esc(r.end) + '" aria-label="단계 목표일" title="비우면 작업 일정에 맞춤" />' + stageHint(r) + '</td>' +
@@ -128,7 +126,7 @@
                     actions(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-key="' + r.key + '">' +
-                    '<td class="tree-name"><input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 — Enter: 아래에 새 작업" aria-label="작업명" maxlength="200" />' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 — Enter: 아래에 새 작업" aria-label="작업명" maxlength="200" /></div>' +
                     (r.started ? '<span class="tree-calc">진행 ' + r.progress + '%</span>' : '') + '</td>' +
                     '<td><input data-f="owner"' + cls(r, i, 'owner') + ' value="' + esc(r.owner) + '" list="dl-users" placeholder="담당" aria-label="담당" maxlength="50" autocomplete="off" /></td>' +
                     '<td><input type="date" data-f="start"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
@@ -398,14 +396,22 @@
             updateCalc();
             changed();
         });
+        // 손잡이 끌기로 순서 변경(단계는 딸린 작업과 함께). 날짜를 제안받던 새 작업은 자리가 바뀌면 다시 제안받는다
+        App.treeDragSort(els.body, {
+            attr: 'key', rows: function () { return rows; }, keyOf: function (r) { return r.key; },
+            moved: function (r) {
+                if (r.k === 'w' && r.sug) { r.start = ''; r.end = ''; }
+                render();
+                changed();
+            }
+        });
         els.body.addEventListener('click', function (e) {
             var add = e.target.closest('[data-add-end]');
             if (add) { addWorkEnd(add.dataset.addEnd); return; }
             var b = e.target.closest('[data-act]');
             if (!b) return;
             var key = b.closest('tr[data-key]').dataset.key, act = b.dataset.act;
-            if (act === 'up' || act === 'down') move(key, act === 'up' ? -1 : 1);
-            else if (act === 'remove') remove(key);
+            if (act === 'remove') remove(key);
             else if (act === 'add-work') addWorkAt(indexOf(key) + 1, null);
         });
         els.body.addEventListener('keydown', function (e) {
@@ -522,7 +528,7 @@
     function mount(host) {
         host.innerHTML =
             '<div class="card table-edit">' +
-            '<div class="table-edit-head"><span class="hint">Enter: 아래에 새 작업(앞 작업 뒤로 이어짐) · 이름만 적으면 일정 자동 · Alt+↑↓ 순서 · 여러 줄 붙여넣기 = 작업 여러 개 · 진행 입력은 간트·목록에서</span></div>' +
+            '<div class="table-edit-head"><span class="hint">Enter: 아래에 새 작업(앞 작업 뒤로 이어짐) · 이름만 적으면 일정 자동 · 손잡이 끌기·Alt+↑↓: 순서 · 여러 줄 붙여넣기 = 작업 여러 개 · 진행 입력은 간트·목록에서</span></div>' +
             '<div class="table-wrap"><table class="tree-table"><thead><tr><th>단계 / 작업</th><th>담당</th><th>시작</th><th>목표 종료</th><th class="num">근무일</th><th>선행 · 동시</th><th></th></tr></thead>' +
             '<tbody data-table-body></tbody></table></div>' +
             '<div class="tree-gantt" data-table-gantt-box hidden><div class="tree-gantt-head"><span class="label">간트 미리보기</span>' +
