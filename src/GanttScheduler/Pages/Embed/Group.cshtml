@@ -58,7 +58,7 @@
                         @foreach (var r in d.Rows)
                         {
                             var href = Url.Page("/Projects/Detail", new { id = r.ProjectId });
-                            @* 과제 줄: 접기 단추(단계 줄 숨김 — embed.js 가 기억). 단계 줄: 이전·진행·다음 표시 *@
+                            @* 과제 줄: 접기 단추(단계 줄 숨김 — embed.js 가 기억). 단계 줄: 진행 단계와 앞뒤 한 단계(자리 칩은 두지 않음 — 사용자 요청) *@
                             if (r.IsProject)
                             {
                                 <div class="eg-name is-project" data-eg-p="@r.ProjectId"><button type="button" class="eg-fold" data-eg-fold="@r.ProjectId" aria-expanded="true" aria-label="@r.Name 단계 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a>@if (r.Progress != null)
@@ -66,7 +66,7 @@
                             }
                             else
                             {
-                                <div class="eg-name" data-eg-of="@r.ProjectId"><span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
+                                <div class="eg-name" data-eg-of="@r.ProjectId" data-eg-role="@r.Role"><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
                             }
                         }
                     </div>
@@ -109,7 +109,7 @@
                     <li><i class="sw t-planned"></i>예정</li>
                     <li><i class="sw sw-off"></i>주말·공휴일</li>
                     <li><i class="sw-goal"></i>완료 목표</li>
-                    <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 숫자 = 진행률 · 단계: 이전·진행·다음</li>
+                    <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 숫자 = 진행률 · 단계: 진행 단계와 앞뒤 한 단계</li>
                 </ul>
             }
 

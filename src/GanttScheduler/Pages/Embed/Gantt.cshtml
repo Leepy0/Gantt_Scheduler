@@ -30,7 +30,7 @@
             <header class="embed-head">
                 <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
                 <span class="spacer"></span>
-                @* 간략히: 이전·진행·다음 단계만. 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
+                @* 간략히: 진행 단계와 앞뒤 한 단계만(자리 칩은 두지 않음 — 사용자 요청, 판단은 data-eg-role). 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
                 <span class="eg-unit" role="group" aria-label="보기" data-eg-mode data-default="@Model.DefaultView">
                     <button type="button" data-mode="brief">간략히</button><button type="button" data-mode="full">자세히</button>
                 </span>
@@ -54,8 +54,7 @@
                                 <div class="eg-name is-stage @(r.HasWorks ? "has-works" : "")" data-eg-st="@r.StageId" data-eg-role="@(r.Role ?? "")">@if (r.HasWorks)
                                 {<button type="button" class="eg-fold" data-eg-sfold="@r.StageId" aria-expanded="false" aria-label="@r.Name 작업 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>}
                                 else
-                                {<span class="eg-fold-gap" aria-hidden="true"></span>}@if (r.Role != null)
-                                {<span class="eg-role @(r.Role == "진행" ? "now" : "")">@r.Role</span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
+                                {<span class="eg-fold-gap" aria-hidden="true"></span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
                             }
                             else
                             {

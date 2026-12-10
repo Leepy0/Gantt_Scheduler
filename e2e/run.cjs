@@ -464,8 +464,12 @@ function patchPanes(anyPage) {
         assert((await page.locator('.eg-name.is-project').count()) === 3, '임베드의 과제 줄이 3개가 아님');
         assert((await page.locator('.eg-goal').count()) === 1, '임베드에 완료 목표선이 없음');
         // 단계는 과제마다 이전·진행·다음 3줄 이하, 과제별 접기, 칸 단위 일·주(기본 주)
-        const roles = await page.$$eval('.eg-name[data-eg-of] .eg-role', (els) => els.map((e) => e.textContent));
-        assert(roles.length > 0 && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '단계 줄 표시가 이전·진행·다음이 아님: ' + roles.join(','));
+        const roles = await page.$$eval('.eg-name[data-eg-of]', (els) => els.map((e) => e.dataset.egRole));
+        assert(roles.length > 0 && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '단계 줄이 이전·진행·다음이 아님: ' + roles.join(','));
+        // 자리 칩(이전·진행·다음)은 화면에 두지 않는다(사용자 요청)
+        assert((await page.locator('.eg-role').count()) === 0, '프로젝트 임베드에 이전·진행·다음 칩이 보임');
+        // 완료한 단계는 목표일 없이 완료일만
+        assert((await page.locator('.eg-dates:has(.eg-done) .eg-target').count()) === 0, '완료한 단계에 목표일이 함께 보임');
         assert(await page.locator('.eg.eg-week').count() === 1, '프로젝트 임베드 기본이 주 단위가 아님');
         await shot(page, 'd02i-group-embed');
         const firstPid = await page.locator('[data-eg-fold]').first().getAttribute('data-eg-fold');
@@ -491,8 +495,9 @@ function patchPanes(anyPage) {
         const worksShown = () => page.locator('.eg-names [data-eg-sw]:visible').count();
         const n = await stagesShown();
         assert(n >= 1 && n <= 3, '간략히인데 단계 줄이 ' + n + '개');
-        const roles = await page.$$eval('.eg-names .eg-name.is-stage:not([hidden]) .eg-role', (els) => els.map((e) => e.textContent));
-        assert(roles.length === n && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '간략히 단계 표시가 이전·진행·다음이 아님: ' + roles.join(','));
+        const roles = await page.$$eval('.eg-names .eg-name.is-stage:not([hidden])', (els) => els.map((e) => e.dataset.egRole));
+        assert(roles.length === n && roles.every((r) => ['이전', '진행', '다음'].includes(r)), '간략히 단계가 이전·진행·다음이 아님: ' + roles.join(','));
+        assert((await page.locator('.eg-role').count()) === 0, '과제 임베드에 이전·진행·다음 칩이 보임');
         assert((await worksShown()) === 0, '기본이 모두 접힘이 아님');
         await shot(page, 'd02k-task-embed-brief');
         await page.locator('.eg-names [data-eg-sfold]:visible').first().click();

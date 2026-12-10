@@ -1665,8 +1665,6 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
 .eg-dates { flex: none; margin-left: auto; padding-left: 6px; display: inline-flex; gap: 4px; font-weight: 400; }
 .eg-target { color: var(--text-3); }
 .eg-done { color: var(--text); font-weight: 700; }
-.eg-role { flex: none; min-width: 28px; padding: 0 4px; line-height: 16px; border-radius: 8px; text-align: center; font-size: 10px; color: var(--text-3); border: 1px solid var(--line-strong); background: var(--surface); }
-.eg-role.now { color: var(--accent); border-color: var(--accent-mid); background: var(--accent-weak); font-weight: 600; }
 [data-eg-of][hidden] { display: none !important; }
 
 /* ── 화면 대화상자(서버 폼): 새 프로젝트·과제 넣기·빼기 ───────────────── */
