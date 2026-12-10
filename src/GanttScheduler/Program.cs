@@ -52,6 +52,8 @@ builder.Services.AddScoped<BoardService>();
 // 임베드 화면(/Embed — 주간 업무 사이트의 iframe): 넣을 수 있는 사이트(Embed:FrameAncestors)와 간트·일정 표 값
 builder.Services.AddSingleton(sp => EmbedOptions.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddScoped<EmbedService>();
+// 공개 읽기 API(/api/projects·/api/groups — 다른 사이트가 과제·프로젝트를 골라 임베드 주소를 넣는다, 명세 화면 /api/docs)
+builder.Services.AddScoped<PublicApiService>();
 // 접속 제어(허용 대역·첫 관리자·IP 재확인). 테스트가 바꾼 설정도 보이도록 서비스가 처음 쓰일 때 읽는다
 builder.Services.AddSingleton(sp => AccessOptions.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddScoped<CurrentUser>();
@@ -210,6 +212,8 @@ app.MapGet("/health/ready", async (HttpContext ctx, OpsChecks ops) =>
 });
 // 헤더 종의 읽지 않은 알림 수 (보이는 화면이 1분마다 묻는다 — Services/Notifications.cs)
 app.MapNotificationApi();
+// 공개 읽기 API: 이름 등록 없이 GET, 모든 출처에서 읽기 허용(CORS) — Services/PublicApi.cs
+app.MapPublicApi();
 // 열려 있는 화면이 서버가 새 버전으로 바뀌었는지 확인하는 주소
 // today: 한국 날짜. 오래 열어 둔 화면이 날짜가 바뀐 것을 알아채고 다시 그린다(DB 를 읽지 않는다)
 app.MapGet("/version", (HttpContext ctx, IClock clock) =>

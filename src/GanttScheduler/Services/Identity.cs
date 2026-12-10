@@ -106,7 +106,9 @@ public class UserGateMiddleware
         // 임베드(/Embed)도 같다 — 다른 사이트의 iframe 안에서 이름 등록 화면이 뜨면 그 사이트에서는 등록할 방법이 마땅치 않다.
         // 허용 대역 검사는 위에서 그대로 거쳤고, 사용자를 만들지 않으므로 첫 관리자 판정·담당자 목록에도 닿지 않는다
         var open = path.StartsWithSegments("/Welcome") || path.StartsWithSegments("/Error")
-            || ((path.StartsWithSegments("/Board") || path.StartsWithSegments("/Embed")) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)));
+            || ((path.StartsWithSegments("/Board") || path.StartsWithSegments("/Embed")) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)))
+            // 공개 읽기 API(/api/projects·/api/groups)와 그 명세 화면: 다른 사이트의 브라우저가 부른다. OPTIONS 는 CORS 사전 요청
+            || (PublicApi.IsOpenPath(path) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method) || HttpMethods.IsOptions(ctx.Request.Method)));
         if ((!me.IsKnown || me.NeedsConfirm) && !open)
         {
             var wantsJson = ctx.Request.Headers.Accept.ToString().Contains("application/json");

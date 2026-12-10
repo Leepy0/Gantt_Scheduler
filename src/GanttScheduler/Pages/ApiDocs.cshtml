@@ -1,0 +1,139 @@
+@page "/api/docs"
+@model ApiDocsModel
+@inject CurrentUser Me
+@{
+    ViewData["Title"] = "API 명세";
+    ViewData["Nav"] = "help";
+    // 이름 등록 전인 사람(다른 사이트 개발자)도 보는 화면 — 머리 메뉴(사용자 이름·알림)는 등록한 사람에게만
+    ViewData["Bare"] = !Me.IsKnown;
+    var b = Model.BaseUrl;
+}
+@functions {
+    static readonly (string Method, string Path, string Query, string Text)[] Endpoints =
+    {
+        ("GET", "/api/projects", "q, state, group", "과제 목록"),
+        ("GET", "/api/projects/{id}", "", "과제 하나 — 없으면 404"),
+        ("GET", "/api/groups", "q, state", "프로젝트(과제 묶음) 목록"),
+        ("GET", "/api/groups/{id}", "", "프로젝트 하나 — 없으면 404"),
+    };
+}
+<div class="api-doc">
+<div class="page-head">
+    <h1>API 명세</h1>
+    <span class="muted">과제 · 프로젝트 목록 읽기 전용</span>
+    <span class="spacer"></span>
+    @if (Me.IsKnown)
+    {
+        <a class="btn small" asp-page="/Help"><svg class="ic"><use href="#i-help" /></svg>도움말</a>
+    }
+</div>
+
+    <section class="card help-sec" id="overview">
+        <h2>개요</h2>
+        <ul class="help-list">
+            <li>기본 주소: <code class="api-code" id="api-base">@b</code></li>
+            <li>로그인(이름 등록) 없이 GET 으로 읽기. 고치는 주소 없음</li>
+            <li>모든 사이트에서 브라우저로 호출 가능(CORS <code>Access-Control-Allow-Origin: *</code>). 쿠키·인증 머리글 불필요</li>
+            <li>서버 접속 허용 대역 밖 PC 는 403(관리 &gt; 접속 제어와 같음)</li>
+            <li>응답은 JSON(UTF-8). 날짜 <code>yyyy-MM-dd</code>, 시각 UTC <code>yyyy-MM-ddTHH:mm:ssZ</code>. 값이 없으면 <code>null</code></li>
+            <li>목록 응답: <code>{ count, items: [...], generatedAt }</code>. 오류 응답: <code>{ ok: false, error }</code> + 상태 코드(400 · 404)</li>
+            <li>캐시하지 않음(<code>Cache-Control: no-store</code>). 상태·진행률은 대시보드·목록과 같은 계산</li>
+            <li>https 사이트에서 http 서버 직접 호출은 브라우저가 막음(혼합 콘텐츠) — 같은 http 사이트나 그 사이트 서버에서 호출</li>
+        </ul>
+    </section>
+
+    <section class="card help-sec" id="endpoints">
+        <h2>주소</h2>
+        <div class="table-scroll">
+            <table class="simple-table api-table">
+                <thead><tr><th>방식</th><th>주소</th><th>조건</th><th>내용</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var e in Endpoints)
+                    {
+                        <tr>
+                            <td class="nowrap"><span class="chip">@e.Method</span></td>
+                            <td><code class="api-code">@e.Path</code></td>
+                            <td>@(e.Query.Length > 0 ? e.Query : "—")</td>
+                            <td>@e.Text</td>
+                            <td class="nowrap">
+                                @if (!e.Path.Contains('{'))
+                                {
+                                    <a href="@(b + e.Path)" target="_blank" rel="noopener">열기</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <h3>조건(쿼리)</h3>
+        <ul class="help-list">
+            <li><code>q</code>: 검색어. 과제는 과제명 · 담당 · 법인 · 위치 · 협력사 · 작업 담당, 프로젝트는 이름 · 담당 · 묶인 과제명</li>
+            <li><code>state</code>: <code>all</code>(기본) · <code>open</code>(진행·보류) · <code>active</code> · <code>hold</code> · <code>done</code> · <code>dropped</code>. 과제는 <code>delayed</code>(지연)도 가능. 그 밖의 값은 400</li>
+            <li><code>group</code>: 프로젝트 번호. 그 프로젝트에 묶인 과제만</li>
+            <li>순서: 진행·보류 먼저 → 과제는 목표 종료일 이른 순, 프로젝트는 완료 목표일 이른 순</li>
+        </ul>
+        <h3>예</h3>
+        <ul class="help-list">
+            <li><a href="@b/api/projects?state=open" target="_blank" rel="noopener"><code class="api-code">@b/api/projects?state=open</code></a> — 진행·보류 과제</li>
+            <li><a href="@b/api/projects?q=AGV" target="_blank" rel="noopener"><code class="api-code">@b/api/projects?q=AGV</code></a> — 'AGV' 검색</li>
+            <li><a href="@b/api/groups?state=open" target="_blank" rel="noopener"><code class="api-code">@b/api/groups?state=open</code></a> — 진행·보류 프로젝트</li>
+        </ul>
+    </section>
+
+    <section class="card help-sec" id="project-fields">
+        <h2>과제 항목</h2>
+        <partial name="_ApiFields" model="ApiDocsModel.ProjectFields" />
+    </section>
+
+    <section class="card help-sec" id="group-fields">
+        <h2>프로젝트 항목</h2>
+        <partial name="_ApiFields" model="ApiDocsModel.GroupFields" />
+    </section>
+
+    <section class="card help-sec" id="embed">
+        <h2>임베드 주소(embed)</h2>
+        <ul class="help-list">
+            <li><code>url</code>: 임베드 화면 절대 주소. 일정 칸 · iframe src 에 그대로 사용</li>
+            <li><code>tag</code>: iframe + 높이 자동 맞춤 스크립트(과제 상세 '임베드 주소 → 태그 복사'와 같음). HTML 본문에 그대로 붙여 넣기</li>
+            <li>주소 뒤 선택 조건: <code>&amp;unit=day|week</code>(간트 칸 단위 — 과제 기본 일, 프로젝트 기본 주), <code>&amp;view=full</code>(과제 간트 상세 보기 — 기본은 이전·진행·다음 단계만)</li>
+            <li>임베드 화면은 30초마다 새 값 반영. 넣을 수 있는 사이트 제한은 서버 설정 <code>Embed:FrameAncestors</code></li>
+        </ul>
+    </section>
+
+    <section class="card help-sec" id="usage">
+        <h2>사용 예 — 과제 골라 임베드 주소 넣기</h2>
+        <pre class="api-pre"><code>fetch('@b/api/projects?state=open&amp;q=' + encodeURIComponent(검색어))
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    d.items.forEach(function (p) {
+      // 고르는 목록: 과제명 · 법인 · 담당 · 단계 · 진행률 · 종료일 · 상태
+      console.log(p.id, p.title, p.corporation, p.owner, p.currentStage, p.progress + '%', p.endDate, p.stateLabel);
+      // 고른 뒤 일정 칸에 넣을 값
+      console.log(p.embed.gantt.url);   // 또는 p.embed.gantt.tag (iframe 태그)
+    });
+  });</code></pre>
+        <ul class="help-list">
+            <li>프로젝트는 <code>/api/groups</code> 의 <code>embed.group</code> 사용</li>
+            <li>고른 번호만 저장했다면 <code>/api/projects/{id}</code> 로 최신 값 다시 읽기</li>
+        </ul>
+    </section>
+
+    <section class="card help-sec" id="sample">
+        <h2>응답 예 — 지금 데이터</h2>
+        @if (Model.ProjectSample == null && Model.GroupSample == null)
+        {
+            <p class="muted">등록한 과제 없음</p>
+        }
+        @if (Model.ProjectSample != null)
+        {
+            <h3>과제 하나 (<code>items[0]</code>)</h3>
+            <pre class="api-pre" id="api-sample-project"><code>@Model.ProjectSample</code></pre>
+        }
+        @if (Model.GroupSample != null)
+        {
+            <h3>프로젝트 하나</h3>
+            <pre class="api-pre" id="api-sample-group"><code>@Model.GroupSample</code></pre>
+        }
+    </section>
+</div>

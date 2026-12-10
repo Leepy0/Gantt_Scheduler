@@ -1,0 +1,13 @@
+@model IEnumerable<ApiDocsModel.Field>
+@* API 명세의 항목 표 (과제·프로젝트 공통) *@
+<div class="table-scroll">
+    <table class="simple-table api-table">
+        <thead><tr><th>항목</th><th>형식</th><th>내용</th></tr></thead>
+        <tbody>
+            @foreach (var f in Model)
+            {
+                <tr><td><code class="api-code">@f.Name</code></td><td class="nowrap">@f.Type</td><td>@f.Text</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

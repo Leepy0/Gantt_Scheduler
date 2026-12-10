@@ -1486,6 +1486,18 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
     .help-toc ol { padding-left: 28px; }
 }
 
+/* ── API 명세(/api/docs) ── */
+.api-doc { display: flex; flex-direction: column; gap: 16px; max-width: 1080px; }
+.api-doc h3 { margin-top: 8px; font-size: var(--fs-sm); }
+.api-code { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.help-sec code { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-xs); background: var(--surface-2); border-radius: var(--r-sm); padding: 0 4px; }
+.api-table td { vertical-align: top; }
+.api-table td.nowrap { white-space: nowrap; color: var(--text-2); }
+.api-pre { margin: 0; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+    overflow: auto; max-height: 480px; line-height: 1.5; }
+.api-pre code { background: none; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bare .api-doc { margin: 0 auto; }
+
 /* ── 사용자·기준 정보 관리 (사용자 정리·변경 이력·사용 현황·첨부 합계) ── */
 .files-total { margin: 0 4px; font-size: var(--fs-xs); }
 .admin-changes, .admin-usage { display: flex; flex-direction: column; gap: 16px; }
