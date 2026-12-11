@@ -114,7 +114,7 @@
             var name = input.value.trim();
             if (!name) return false;
             var p = people.filter(function (x) { return x.name === name; })[0];
-            if (!p) { say('"' + name + '" 은(는) 목록에 없습니다.', true); return false; }
+            if (!p) { say('"' + name + '" 은(는) 목록에 없음', true); return false; }
             if (!picked.some(function (x) { return x.id === p.id; })) picked.push({ id: p.id, name: p.name });
             input.value = '';
             say(HINT, false);
@@ -150,7 +150,7 @@
                 // 단어 처음의 '@' 만 (메일 주소 a@b 는 건너뛴다)
                 if (pos > 0 && v.charAt(pos - 1) === '@' && (pos === 1 || /\s/.test(v.charAt(pos - 2)))) {
                     at = pos - 1;
-                    say('이름을 고르세요. (Esc 취소)', false);
+                    say('이름 선택. (Esc 취소)', false);
                     input.focus();
                 }
             });

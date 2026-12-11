@@ -32,7 +32,7 @@ public class ExcelExporter
 
         const int head = 4;
         Header(ws, head, ("No", 5), ("과제명", 38), ("유형", 13), ("법인", 11), ("위치", 22), ("담당", 10), ("상태", 9),
-            ("현재 단계", 12), ("단계 목표일", 12), ("진행률", 9), ("지연(일)", 9), ("착수일", 12), ("목표 종료", 12), ("기준선 대비(일)", 13));
+            ("현재 단계", 12), ("단계 목표일", 12), ("진행률", 9), ("지연(일)", 9), ("착수일", 12), ("목표 종료", 12), ("계획 일정 대비(일)", 13));
 
         var r = head + 1;
         foreach (var p in rows)
@@ -89,14 +89,14 @@ public class ExcelExporter
         Pair(ws, 4, 1, "상태", p.Chip.Text);
         Pair(ws, 4, 4, "기간", $"{p.StartDate:yyyy-MM-dd} ~ {(p.EndTarget == null ? "미정" : p.EndTarget.Value.ToString("yyyy-MM-dd"))}");
         Pair(ws, 4, 8, "진행률", p.Progress + "%");
-        Pair(ws, 5, 1, "기준선", baseline);
+        Pair(ws, 5, 1, "계획 일정", baseline);
         Pair(ws, 5, 4, "목표일 변경", p.TargetChanges + "회");
         Pair(ws, 5, 8, "임계 작업", p.CriticalCount + "건");
 
         const int head = 7;
         Header(ws, head, ("구분", 7), ("단계 · 작업", 34), ("담당", 16), ("상태", 10), ("진행률", 8),
-            ("기준선 시작", 12), ("기준선 종료", 12), ("목표 시작", 12), ("목표 종료", 12), ("근무일", 8),
-            ("실적 시작", 12), ("실적 종료", 12), ("기준선 대비(일)", 13), ("선행 작업", 22), ("메모", 30));
+            ("계획 일정 시작", 12), ("계획 일정 종료", 12), ("목표 시작", 12), ("목표 종료", 12), ("근무일", 8),
+            ("실적 시작", 12), ("실적 종료", 12), ("계획 일정 대비(일)", 13), ("선행 작업", 22), ("메모", 30));
 
         var titles = p.Stages.SelectMany(s => s.Works).ToDictionary(w => w.Id, w => w.Title);
         // 선행 이름 뒤에 유형·간격 (끝나면 시작·간격 0 은 그대로 이름만 — 예전 양식과 같게)
@@ -349,11 +349,11 @@ public class ExcelExporter
         var asOf = report.Past && report.AsOf != null ? $" · 지연은 {report.AsOf.Value:yyyy-MM-dd} 기준, 진행률·현재 단계는 작성일 기준" : "";
         Title(ws, $"{report.Title} ({report.From:yyyy-MM-dd} ~ {report.To:MM-dd})" + (report.Scope == null ? "" : $" · {report.Scope}"),
             $"진행 과제 {report.Active} · 지연 {report.Delayed} · 이번 주 완료 {report.DoneCount}건 · 일정 변경 {report.ChangeCount}건(대상 {report.ChangeTargets}건)" +
-            $" · 상태·기준선 {report.StateCount}건 · 과제 완료 {report.Completed}건 · 작성일 {report.Today:yyyy-MM-dd}(한국 시간){asOf}");
+            $" · 상태·계획 일정 {report.StateCount}건 · 과제 완료 {report.Completed}건 · 작성일 {report.Today:yyyy-MM-dd}(한국 시간){asOf}");
 
         const int head = 4;
         Header(ws, head, ("과제", 30), ("유형", 12), ("법인", 9), ("담당", 9), ("상태", 12), ("진행률", 8), ("현재 단계", 16),
-            ($"{report.PeriodWord} 실적", 36), ("일정 변경 · 사유", 44), ("상태 · 기준선", 30), ("진행 내용", 38), ("밀린 항목", 32), ($"{report.NextWord} 계획", 34));
+            ($"{report.PeriodWord} 실적", 36), ("일정 변경 · 사유", 44), ("상태 · 계획 일정", 30), ("진행 내용", 38), ("밀린 항목", 32), ($"{report.NextWord} 계획", 34));
 
         var r = head + 1;
         foreach (var p in report.Cards())
@@ -372,9 +372,9 @@ public class ExcelExporter
             ws.Cell(r, 8).Value = Lines(p.Done.Select(x => x.Text));
             // 결정 하나에 함께 옮겨진 대상은 그 아래 들여 적는다 (결정 수와 대상 수를 함께 읽을 수 있게)
             ws.Cell(r, 9).Value = Lines(p.Changes.Select(x => x.Text
-                + (x.More == null ? "" : $"\n  함께 옮겨진 {x.More.Count}건: " + string.Join(", ", x.More))
-                + (x.Reason == null ? "" : $"\n  사유: {x.Reason}")));
-            ws.Cell(r, 10).Value = Lines((p.States ?? new()).Select(x => x.Text + (x.Reason == null ? "" : $"\n  사유: {x.Reason}")));
+                + (x.More == null ? "" : $"\n 함께 옮겨진 {x.More.Count}건: " + string.Join(", ", x.More))
+                + (x.Reason == null ? "" : $"\n 사유: {x.Reason}")));
+            ws.Cell(r, 10).Value = Lines((p.States ?? new()).Select(x => x.Text + (x.Reason == null ? "" : $"\n 사유: {x.Reason}")));
             ws.Cell(r, 11).Value = Lines(p.Comments.Select(x => $"{x.Text} ({x.User})"));
             ws.Cell(r, 12).Value = Lines((p.Overdue ?? new()).Select(x => $"{x.Kind} {x.Title} D+{x.LateDays}" + (x.Owner == null ? "" : $" ({x.Owner})")));
             ws.Cell(r, 13).Value = Lines(p.Next);
@@ -456,16 +456,16 @@ public class ExcelExporter
         guide.Column(2).Width = 100;
         var lines = new (string Key, string Text)[]
         {
-            ("과제 시트", "한 줄에 과제 하나. 1행 머리글은 지우거나 바꾸지 마세요. 과제명·유형·법인·착수일은 꼭 적습니다."),
-            ("유형", "'목록' 시트의 유형 이름 (칸을 누르면 고를 수 있습니다)."),
-            ("법인 · 위치", "법인 이름과, 그 아래 위치를 '제품군>라인>층' 처럼 > 로 이어 적습니다. 위치를 비우면 법인 전체입니다."),
-            ("담당", "사용자 이름. 비우면 올린 사람입니다. 목록에 없는 이름은 가져올 때 '새로 만들 담당자'로 확인을 받습니다."),
-            ("착수일 · 날짜", "2026-10-12, 2026.10.12, 2026/10/12, 10/12(올해) 모두 됩니다. 날짜 서식 칸이면 그대로 읽습니다."),
-            ("단계 목표일", "'단계명=날짜; 단계명=날짜' 처럼 한 칸에 적습니다. 예) 검토=2026-11-02; 품의=2026-11-16. 적지 않은 단계는 목표일 미정입니다."),
-            ("작업 시트", "선택. 과제명(과제 시트와 같게)·단계명·작업명·담당·목표 시작·목표 종료·선행 작업명. 종료를 비우면 하루짜리 작업입니다."),
-            ("선행 작업명", "같은 과제의 작업 이름(끝나면 시작). 여러 개는 ; 로 나눕니다. 선행이 끝나기 전에 시작하면 오류로 알려 줍니다."),
-            ("템플릿 작업", "작업 시트에 그 과제의 줄이 없으면 유형의 템플릿 작업을 만듭니다. 줄이 있으면 그 줄만으로 만듭니다."),
-            ("가져오기", "올리면 먼저 미리보기로 행·열마다 문제를 보여 줍니다. 문제가 하나라도 있으면 아무것도 등록하지 않습니다. " +
+            ("과제 시트", "한 줄에 과제 하나. 1행 머리글은 지우거나 바꾸지 금지. 과제명·유형·법인·착수일은 꼭 기록"),
+            ("유형", "'목록' 시트의 유형 이름 (칸을 누르면 고를 수 있음)"),
+            ("법인 · 위치", "법인 이름과, 그 아래 위치를 '제품군>라인>층' 처럼 > 로 이어 기록. 위치를 비우면 법인 전체"),
+            ("담당", "사용자 이름. 비우면 올린 사람. 목록에 없는 이름은 가져올 때 '새로 만들 담당자'로 확인을 받음"),
+            ("착수일 · 날짜", "2026-10-12, 2026.10.12, 2026/10/12, 10/12(올해) 모두 됨. 날짜 서식 칸이면 그대로 읽음"),
+            ("단계 목표일", "'단계명=날짜; 단계명=날짜' 처럼 한 칸에 기록. 예) 검토=2026-11-02; 품의=2026-11-16. 적지 않은 단계는 목표일 미정"),
+            ("작업 시트", "선택. 과제명(과제 시트와 같게)·단계명·작업명·담당·목표 시작·목표 종료·선행 작업명. 종료를 비우면 하루짜리 작업"),
+            ("선행 작업명", "같은 과제의 작업 이름(끝나면 시작). 여러 개는 ; 로 나눔. 선행이 끝나기 전에 시작하면 오류로 알려 줌"),
+            ("템플릿 작업", "작업 시트에 그 과제의 줄이 없으면 유형의 템플릿 작업을 만듦. 줄이 있으면 그 줄만으로 만듦"),
+            ("가져오기", "올리면 먼저 미리보기로 행·열마다 문제를 보여 줌. 문제가 하나라도 있으면 아무것도 등록하지 않음. " +
                          $"한 번에 과제 {ProjectService.MaxImportProjects}줄, 작업 {ProjectService.MaxImportWorks}줄까지."),
         };
         guide.Cell(1, 1).Value = "과제 가져오기 양식";
@@ -521,7 +521,7 @@ public class ExcelExporter
         Pair(ws, row, 5, $"{report.PeriodWord} 완료", report.DoneCount.ToString());
         row++;
         Pair(ws, row, 1, "일정 변경", $"{report.ChangeCount} (대상 {report.ChangeTargets})");
-        Pair(ws, row, 3, "상태·기준선", report.StateCount.ToString());
+        Pair(ws, row, 3, "상태·계획 일정", report.StateCount.ToString());
         Pair(ws, row, 5, "과제 완료", report.Completed.ToString());
         if (report.ActiveDelta != null)
         {
@@ -636,7 +636,7 @@ public class ExcelExporter
     {
         if (lastRow <= headRow)
         {
-            ws.Cell(headRow + 1, 1).Value = "내용이 없습니다.";
+            ws.Cell(headRow + 1, 1).Value = "내용이 없음";
             ws.Cell(headRow + 1, 1).Style.Font.FontColor = Muted;
             return;
         }
@@ -693,7 +693,7 @@ public class ExcelExporter
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
     }
 
-    // 기준선 대비 일수: 밀리면 빨강(+n), 당겨지면 초록(-n). 글자가 아니라 숫자로 넣고 표시 형식으로 부호를 붙인다 —
+    // 계획 일정 대비 일수: 밀리면 빨강(+n), 당겨지면 초록(-n). 글자가 아니라 숫자로 넣고 표시 형식으로 부호를 붙인다 —
     // 글자('+3')면 정렬·필터가 사전순이 되고 합계를 낼 수 없다
     private static void Slip(IXLCell cell, int? days)
     {

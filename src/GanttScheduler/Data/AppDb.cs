@@ -45,7 +45,10 @@ public class AppDb : DbContext
     public DbSet<TemplateWork> TemplateWorks => Set<TemplateWork>();
     public DbSet<ProjectSnapshot> ProjectSnapshots => Set<ProjectSnapshot>();
     public DbSet<DelayReason> DelayReasons => Set<DelayReason>();
+    public DbSet<ProjectPurpose> ProjectPurposes => Set<ProjectPurpose>();
+    public DbSet<TemplateSet> TemplateSets => Set<TemplateSet>();
     public DbSet<MasterChange> MasterChanges => Set<MasterChange>();
+    public DbSet<ProjectGroup> ProjectGroups => Set<ProjectGroup>();
 
     // 휴지통에 있지 않은 과제와 그 활동. 지운 과제는 모든 조회에서 이것으로 뺀다 — 전역 필터(HasQueryFilter)는 섀도 빌드의 가짜 EF 에 없어
     // 조회마다 명시적으로 고른다. 휴지통·영구 삭제·이전 작업만 Projects 를 그대로 쓴다
@@ -124,6 +127,7 @@ public class AppDb : DbContext
         {
             e.Property(x => x.Name).HasMaxLength(Limits.LocationName).IsRequired();
             e.Property(x => x.Country).HasMaxLength(Limits.Country);
+            e.Property(x => x.ShortName).HasMaxLength(Limits.LocationName);
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -131,6 +135,14 @@ public class AppDb : DbContext
         {
             e.Property(x => x.Name).HasMaxLength(Limits.CategoryName).IsRequired();
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.TitleRule).HasMaxLength(Limits.TitleRule);
+        });
+
+        b.Entity<TemplateSet>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Limits.TemplateSetName).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(Limits.TemplateSetBody).IsRequired();
+            e.HasOne(x => x.Category).WithMany(c => c.TemplateSets).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<StageTemplate>(e =>
@@ -301,7 +313,7 @@ public class AppDb : DbContext
             e.HasIndex(x => new { x.ActivityId, x.UserId }).IsUnique();
         });
 
-        // ── 기준선 차수 이력·휴지통 정리 기록 ──
+        // ── 계획 일정 차수 이력·휴지통 정리 기록 ──
         b.Entity<Baseline>(e =>
         {
             e.Property(x => x.Reason).HasMaxLength(Limits.Reason);
@@ -347,6 +359,7 @@ public class AppDb : DbContext
         });
 
         b.Entity<DelayReason>(e => e.Property(x => x.Name).HasMaxLength(Limits.DelayReasonName).IsRequired());
+        b.Entity<ProjectPurpose>(e => e.Property(x => x.Name).HasMaxLength(Limits.PurposeName).IsRequired());
 
         // ── 과제 종료일 (완료·중단 연도 조건) ──
         b.Entity<Project>(e => e.HasIndex(x => x.ClosedOn));
@@ -363,6 +376,18 @@ public class AppDb : DbContext
             // 최근 순 목록·기간 조건
             e.HasIndex(x => x.At);
         });
+
+        // ── 프로젝트(과제 묶음) ──
+        b.Entity<ProjectGroup>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Limits.GroupName).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(Limits.Description);
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        // 과제 → 프로젝트는 FK 없는 참조(Project.GroupId 주석). 프로젝트 화면이 묶인 과제를 고르는 색인만 둔다
+        b.Entity<Project>(e => e.HasIndex(x => x.GroupId));
     }
 }
 

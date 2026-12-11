@@ -18,7 +18,7 @@ public sealed class TestDb : IDisposable
 
     // 예: Server=localhost,1433;User Id=sa;Password=...;TrustServerCertificate=True (Database 는 테스트가 붙인다)
     public static string SqlServerBase => Environment.GetEnvironmentVariable("TEST_SQLSERVER")
-        ?? throw new InvalidOperationException("TEST_SQLSERVER 환경 변수가 필요합니다.");
+        ?? throw new InvalidOperationException("TEST_SQLSERVER 환경 변수가 필요");
 
     private readonly string _name = "gs_test_" + Guid.NewGuid().ToString("N");
     private readonly string _sqlitePath;

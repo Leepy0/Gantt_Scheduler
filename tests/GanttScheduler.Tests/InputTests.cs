@@ -126,9 +126,9 @@ public class InputServiceTests : IClassFixture<TestDb>
         Assert.True(pv.Rows[1].NewOwner);
         Assert.Equal(new[] { "새사람" }, pv.NewOwners);
         Assert.Contains(pv.Rows[2].Issues, i => i.Column == "목표 시작" && i.Message.Contains("날짜로 읽지"));
-        Assert.Contains(pv.Rows[3].Issues, i => i.Column == "목표 종료" && i.Message.Contains("늦습니다"));
+        Assert.Contains(pv.Rows[3].Issues, i => i.Column == "목표 종료" && i.Message.Contains("늦음"));
         Assert.Contains(pv.Rows[4].Issues, i => i.Column == "목표 시작" && i.Message.Contains("사이로"));
-        Assert.Contains(pv.Rows[5].Issues, i => i.Column == "선행 작업명" && i.Message.Contains("찾지 못했습니다"));
+        Assert.Contains(pv.Rows[5].Issues, i => i.Column == "선행 작업명" && i.Message.Contains("찾지 못함"));
         Assert.Contains(pv.Rows[6].Issues, i => i.Column == "목표 시작" && i.Message.Contains("2026-10-15 이후"));
         Assert.True(pv.Rows[7].Ok);
         Assert.Null(pv.Rows[7].Owner);
@@ -291,7 +291,7 @@ public class InputServiceTests : IClassFixture<TestDb>
         Assert.Equal((Day(10, 15), Day(10, 16)), (works[1].PlanStart, works[1].PlanEnd));     // 10-13 시작 → 선행 뒤 10-15 로
         await ScheduleAssert.AssertSchedulableAsync(_db, id);
 
-        // 선행으로 쓰인 템플릿을 지우면 뒤 작업은 선행 없이 남고, 단계 템플릿을 지우면 작업 템플릿도 함께 지워진다
+        // 선행으로 쓰인 템플릿을 지우면 뒤 작업은 선행 없이 남고, 단계 템플릿을 지우면 기본 작업도 함께 지워진다
         using (var s = _db.NewScope())
             await s.Masters.ToggleAsync(new MasterRef("category", 4, first, 0));
         using (var s = _db.NewScope())
@@ -330,6 +330,70 @@ public class InputServiceTests : IClassFixture<TestDb>
             Assert.False(await s.Db.StageTemplates.AnyAsync(t => t.Id == templateId));
             Assert.False(await s.Db.TemplateWorks.AnyAsync(w => w.StageTemplateId == templateId));
         }
+    }
+
+    [Fact]
+    public async Task 기준_정보_삭제는_과제나_하위_항목이_쓰면_거절하고_아니면_지운다()
+    {
+        int catId, stageId, lineId, floorId;
+        using (var s = _db.NewScope())
+        {
+            await s.Masters.SaveAsync(new MasterSave("category", 1, null, null, "삭제 시험 유형", null, null, "general", null, null, null));
+            catId = (await s.Db.Categories.FirstAsync(c => c.Name == "삭제 시험 유형")).Id;
+            await s.Masters.SaveAsync(new MasterSave("category", 2, null, catId, "삭제 시험 단계", null, null, null, null, null, null));
+            stageId = (await s.Db.StageTemplates.FirstAsync(t => t.CategoryId == catId)).Id;
+            await s.Masters.SaveAsync(new MasterSave("category", 4, null, stageId, "가", null, null, null, null, null, null, OffsetWorkDays: 0, DurationWorkDays: 1));
+            s.Db.TemplateSets.Add(new TemplateSet { CategoryId = catId, Name = "묶음", Body = "단계 1" });
+            await s.Db.SaveChangesAsync();
+
+            var corp = await s.Db.Locations.FirstAsync(l => l.Level == 1 && l.Name == "한국");
+            await s.Masters.SaveAsync(new MasterSave("location", 2, null, corp.Id, "삭제 시험 제품군", null, null, null, null, null, null));
+            lineId = (await s.Db.Locations.FirstAsync(l => l.Name == "삭제 시험 제품군")).Id;
+            await s.Masters.SaveAsync(new MasterSave("location", 3, null, lineId, "삭제 시험 라인", null, null, null, null, null, null));
+            floorId = (await s.Db.Locations.FirstAsync(l => l.Name == "삭제 시험 라인")).Id;
+        }
+
+        // 하위 항목이 있으면 거절, 하위부터 지우면 된다
+        using (var s = _db.NewScope())
+            Assert.Contains("하위 항목", (await Assert.ThrowsAsync<RuleException>(() => s.Masters.DeleteAsync(new MasterRef("location", 2, lineId, 0)))).Message);
+        using (var s = _db.NewScope())
+        {
+            await s.Masters.DeleteAsync(new MasterRef("location", 3, floorId, 0));
+            await s.Masters.DeleteAsync(new MasterRef("location", 2, lineId, 0));
+        }
+        using (var s = _db.NewScope())
+            Assert.False(await s.Db.Locations.AnyAsync(l => l.Id == lineId || l.Id == floorId));
+
+        // 과제가 쓰는 유형은 거절하고, 과제를 휴지통으로 보내도 휴지통 과제로 알린다
+        var (projectId, _) = await NewProjectAsync("삭제 시험 과제", "삭제 시험 유형");
+        using (var s = _db.NewScope())
+            Assert.Contains("과제 1건", (await Assert.ThrowsAsync<RuleException>(() => s.Masters.DeleteAsync(new MasterRef("category", 1, catId, 0)))).Message);
+        using (var s = _db.NewScope())
+            await s.Projects.DeleteAsync(projectId);
+        using (var s = _db.NewScope())
+            Assert.Contains("휴지통", (await Assert.ThrowsAsync<RuleException>(() => s.Masters.DeleteAsync(new MasterRef("category", 1, catId, 0)))).Message);
+
+        // 쓰는 과제가 없으면 딸린 단계·작업 템플릿·템플릿 묶음과 함께 지운다
+        using (var s = _db.NewScope())
+        {
+            var p = await s.Db.Projects.SingleAsync(x => x.Id == projectId);
+            p.CategoryId = (await s.Db.Categories.FirstAsync(c => c.Name == "물류")).Id;
+            await s.Db.SaveChangesAsync();
+        }
+        using (var s = _db.NewScope())
+            await s.Masters.DeleteAsync(new MasterRef("category", 1, catId, 0));
+        using (var s = _db.NewScope())
+        {
+            Assert.False(await s.Db.Categories.AnyAsync(c => c.Id == catId));
+            Assert.False(await s.Db.StageTemplates.AnyAsync(t => t.CategoryId == catId));
+            Assert.False(await s.Db.TemplateWorks.AnyAsync(w => w.StageTemplateId == stageId));
+            Assert.False(await s.Db.TemplateSets.AnyAsync(t => t.CategoryId == catId));
+            Assert.True(await s.Db.MasterChanges.AnyAsync(c => c.Text == "유형 삭제: 삭제 시험 유형"));
+        }
+
+        // 사용자는 지우지 않는다(합치기·사용 중지)
+        using (var s = _db.NewScope())
+            await Assert.ThrowsAsync<RuleException>(() => s.Masters.DeleteAsync(new MasterRef("user", 1, s.Me.Id, 0)));
     }
 
     // ── 복제 위치·담당 ───────────────────────────────────────────
@@ -571,11 +635,11 @@ public class InputServiceTests : IClassFixture<TestDb>
     {
         using var s = _db.NewScope();
         var none = await s.Projects.PreviewImportAsync(new ImportBook(null, null));
-        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트가 없습니다"));
+        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트가 없음"));
         var noCol = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", new() { "과제명", "유형" }, new()), null));
         Assert.Contains(noCol.Issues, i => i.Column == "법인");
         var empty = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", ProjectService.ImportColumns.Project.ToList(), new() { new(2, new() { "", "" }) }), null));
-        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제가 없습니다"));
+        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제가 없음"));
         Assert.Throws<RuleException>(() => new ProjectImporter().Read(new MemoryStream(new byte[] { 1, 2, 3 })));
     }
 }

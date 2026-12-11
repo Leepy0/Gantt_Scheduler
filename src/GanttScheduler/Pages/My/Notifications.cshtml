@@ -24,7 +24,7 @@
 <section class="card flush">
     @if (d.Items.Count == 0)
     {
-        <p class="empty"><svg class="ic"><use href="#i-check" /></svg>@(Model.Unread ? "읽지 않은 알림이 없습니다." : "알림이 없습니다.")</p>
+        <p class="empty"><svg class="ic"><use href="#i-check" /></svg>@(Model.Unread ? "읽지 않은 알림이 없음" : "알림이 없음")</p>
     }
     else
     {

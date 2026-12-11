@@ -1,0 +1,147 @@
+@page
+@model GanttScheduler.Pages.Embed.GroupModel
+@{
+    Layout = null;
+    var d = Model.Data;
+    var days = new[] { "일", "월", "화", "수", "목", "금", "토" };
+    string Tone(Rules.Tone t) => "t-" + t.ToString().ToLowerInvariant();
+}
+<!DOCTYPE html>
+@* 임베드(프로젝트 간트 + 이번 주 변경): 과제 임베드(Gantt)와 같은 모양·같은 스크립트(embed.js). 막대 위치는 서버가 날짜 칸 번호로 정한다 *@
+<html lang="ko" data-build="@Model.BuildId">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@(d?.Name ?? "프로젝트 없음") · 프로젝트 간트 · 과제 스케줄러</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="embed-body">
+    <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Group", "Stamp")">
+        @if (d == null)
+        {
+            <p class="embed-empty">프로젝트를 찾을 수 없음. 주소의 프로젝트 번호(?group=번호) 확인</p>
+        }
+        else
+        {
+            var groupUrl = Url.Page("/Groups/Detail", new { id = d.GroupId });
+            var todayIndex = d.Days.FindIndex(x => x.Today);
+            <header class="embed-head">
+                <a class="embed-title" href="@groupUrl" target="_blank" rel="noopener" title="프로젝트 화면을 새 탭에서 열기">@d.Name</a>
+                <span class="embed-sum num">
+                    진행률 @(d.Progress)%
+                    · 예상 종료 @(d.Expected?.ToString("MM/dd") ?? "미정")
+                    @if (d.TargetDate != null)
+                    {
+                        <text> · 완료 목표 @d.TargetDate.Value.ToString("MM/dd")</text>
+                        if (d.Slack != null)
+                        {
+                            <b class="@(d.Slack < 0 ? "late" : "")">@(d.Slack < 0 ? $" · {-d.Slack}일 초과" : $" · 여유 {d.Slack}일")</b>
+                        }
+                    }
+                    @if (d.Delayed > 0) { <b class="late"> · 지연 과제 @d.Delayed</b> }
+                </span>
+                <span class="spacer"></span>
+                <button type="button" class="eg-fold-all" data-eg-fold-all>모두 접기</button>
+                <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
+                @* 반영 시각은 "n분 전"으로(사용자 요청). 처음은 방금, embed.js 가 받은 때(이 브라우저 시계)부터 센다 — 서버·PC 시계 차이에 흔들리지 않게 *@
+                <span class="embed-asof num" data-asof title="반영 @d.AsOf (한국 시간)">반영 방금</span>
+            </header>
+            @if (d.Rows.Count == 0)
+            {
+                <p class="embed-empty">묶인 과제가 없음</p>
+            }
+            else
+            {
+                <div class="eg eg-group" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex" data-fold-key="@d.GroupId">
+                    <div class="eg-names">
+                        <div class="eg-corner">과제 · 단계</div>
+                        @foreach (var r in d.Rows)
+                        {
+                            var href = Url.Page("/Projects/Detail", new { id = r.ProjectId });
+                            @* 과제 줄: 접기 단추(단계 줄 숨김 — embed.js 가 기억). 단계 줄: 진행 단계와 앞뒤 한 단계(자리 칩은 두지 않음 — 사용자 요청) *@
+                            if (r.IsProject)
+                            {
+                                <div class="eg-name is-project" data-eg-p="@r.ProjectId"><button type="button" class="eg-fold" data-eg-fold="@r.ProjectId" aria-expanded="true" aria-label="@r.Name 단계 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a>@if (r.Progress != null)
+                                {<span class="eg-pct num @Tone(r.Tone)">@(r.Progress)%</span>}</div>
+                            }
+                            else
+                            {
+                                <div class="eg-name" data-eg-of="@r.ProjectId" data-eg-role="@r.Role"><a href="@href" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
+                            }
+                        }
+                    </div>
+                    <div class="eg-scroll" data-eg-scroll>
+                        <div class="eg-time">
+                            <partial name="_EmbedTimeHead" model="d.Days" />
+                            <div class="eg-body">
+                                <div class="eg-days" aria-hidden="true">
+                                    @foreach (var day in d.Days)
+                                    {
+                                        <i class="@(day.Off ? "off" : "") @(day.Monday ? "mon" : "") @(day.Today ? "today" : "")" title="@day.Date.ToString("MM/dd") (@days[(int)day.Date.DayOfWeek])"></i>
+                                    }
+                                </div>
+                                @if (d.Goal is int goal && goal >= 0 && goal < d.Days.Count)
+                                {
+                                    @* 완료 목표일: 그날 칸의 오른쪽 끝(그날까지 끝내야 한다) *@
+                                    <div class="eg-goal" style="left: calc(@(goal + 1) * var(--eg-day))" title="완료 목표 @d.TargetDate!.Value.ToString("MM/dd")"><span>완료 목표</span></div>
+                                }
+                                @foreach (var r in d.Rows)
+                                {
+                                    var href = Url.Page("/Projects/Detail", new { id = r.ProjectId });
+                                    <div class="eg-row @(r.IsProject ? "is-project" : "")" data-eg-of="@(r.IsProject ? null : r.ProjectId)">
+                                        @for (var i = 0; i < r.Parts.Count; i++)
+                                        {
+                                            var p = r.Parts[i];
+                                            var edge = (i == 0 ? " first" : "") + (i == r.Parts.Count - 1 ? " last" : "");
+                                            <a class="eg-bar @Tone(p.Tone)@edge" href="@href" target="_blank" rel="noopener" title="@r.Tip"
+                                               style="left: calc(@p.Left * var(--eg-day)); width: calc(@p.Width * var(--eg-day))"></a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <ul class="embed-legend" aria-label="범례">
+                    <li><i class="sw t-done"></i>완료</li>
+                    <li><i class="sw t-current"></i>진행 중</li>
+                    <li><i class="sw t-late"></i>지연분</li>
+                    <li><i class="sw t-planned"></i>예정</li>
+                    <li><i class="sw sw-off"></i>주말·공휴일</li>
+                    <li><i class="sw-goal"></i>완료 목표</li>
+                    <li class="muted">과제 줄: 착수 ~ 마지막 단계 목표, 숫자 = 진행률 · 단계: 진행 단계와 앞뒤 한 단계</li>
+                </ul>
+            }
+
+            var changeCount = d.Changes.Sum(g => g.Lines.Count) + d.MoreChanges;
+            <details class="eg-changes" data-eg-changes>
+                <summary><h2>이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
+                @if (d.Changes.Count == 0)
+                {
+                    <p class="muted">이번 주에 바뀐 일정·진행이 없음</p>
+                }
+                else
+                {
+                    @foreach (var g in d.Changes)
+                    {
+                        <h3 class="num">@g.Date.ToString("MM/dd") (@days[(int)g.Date.DayOfWeek])</h3>
+                        <ul>
+                            @foreach (var line in g.Lines)
+                            {
+                                <li>@line.Text@if (line.Reason != null)
+                                {<span class="eg-reason"> — 사유: @line.Reason</span>}</li>
+                            }
+                        </ul>
+                    }
+                    @if (d.MoreChanges > 0)
+                    {
+                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 각 과제 화면의 활동에서 볼 수 있음</p>
+                    }
+                }
+            </details>
+        }
+    </div>
+    <script src="~/js/embed.js" asp-append-version="true"></script>
+</body>
+</html>

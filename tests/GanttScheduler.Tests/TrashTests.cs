@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace GanttScheduler.Tests;
 
-// 휴지통(소프트 삭제·복원·영구 삭제)과 기준선 차수 이력
+// 휴지통(소프트 삭제·복원·영구 삭제)과 계획 일정 차수 이력
 public class TrashTests : IClassFixture<TestDb>
 {
     private readonly TestDb _db;
@@ -246,10 +246,10 @@ public class TrashTests : IClassFixture<TestDb>
         Assert.Equal(_db.Clock.UtcNow.AddDays(30), options.PurgeAt(_db.Clock.UtcNow));
     }
 
-    // ── 기준선 차수 ──────────────────────────────────────────────────
+    // ── 계획 일정 차수 ──────────────────────────────────────────────────
 
     [Fact]
-    public async Task 기준선은_확정할_때마다_새_차수가_되고_고른_차수_대비로_센다()
+    public async Task 계획일정은_확정할_때마다_새_차수가_되고_고른_차수_대비로_센다()
     {
         var (id, stageId) = await NewProjectAsync("차수 과제");
         var workId = await AddWorkAsync(stageId, "차수 작업", D(1), D(5));
@@ -274,7 +274,7 @@ public class TrashTests : IClassFixture<TestDb>
         Assert.Equal("테스터", latest.Baselines![1].User);
         Assert.Null(latest.CompareNo);
         Assert.Equal(3, latest.Stages[0].SlipDays);                                  // 최신(2차) 대비
-        Assert.Contains(latest.Activities!, a => a.Text.StartsWith("기준선 다시 확정 (2차"));
+        Assert.Contains(latest.Activities!, a => a.Text.StartsWith("계획 일정 다시 확정 (2차"));
 
         var first = await ViewAsync(id, compare: 1);
         Assert.Equal(1, first.CompareNo);
@@ -309,7 +309,7 @@ public class TrashTests : IClassFixture<TestDb>
         }
         Assert.Equal(3, (await ViewAsync(id, compare: 1)).Baselines!.Count);
 
-        // 복제는 기준선을 가져가지 않는다(규칙 15)
+        // 복제는 계획 일정을 가져가지 않는다(규칙 15)
         int clone;
         using (var s = _db.NewScope())
             clone = await s.Projects.CloneAsync(new CloneInput(id, "차수 사본", D(0), true));
@@ -319,10 +319,10 @@ public class TrashTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public async Task 기존_기준선은_시작할_때_한_번만_1차로_옮긴다()
+    public async Task 기존_계획일정은_시작할_때_한_번만_1차로_옮긴다()
     {
         using var s = _db.NewScope();
-        // 샘플 데이터는 차수 이력 없이 기준선 열만 채운 과제가 있다(이전 버전의 데이터와 같은 모양)
+        // 샘플 데이터는 차수 이력 없이 계획 일정 열만 채운 과제가 있다(이전 버전의 데이터와 같은 모양)
         var pending = await s.Db.Projects.Where(p => p.BaselineAt != null && !s.Db.Baselines.Any(b => b.ProjectId == p.Id)).Select(p => p.Id).ToListAsync();
         Assert.NotEmpty(pending);
         var moved = await BaselineHistory.EnsureFirstRoundsAsync(s.Db);
@@ -346,7 +346,7 @@ public class TrashTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public void 기준선_대비는_고른_기준값으로_센다()
+    public void 계획일정_대비는_고른_기준값으로_센다()
     {
         Assert.Equal(3, Rules.SlipDays(new DateOnly(2026, 10, 13), new DateOnly(2026, 10, 10)));
         Assert.Equal(-2, Rules.SlipDays(new DateOnly(2026, 10, 8), new DateOnly(2026, 10, 10)));

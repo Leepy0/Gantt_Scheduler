@@ -82,6 +82,8 @@ public class Location
     public string Name { get; set; } = "";
     public string? Country { get; set; }      // 법인(1레벨)만 사용
     public int OceanLeadDays { get; set; }    // 법인(1레벨)만 사용 — 해상 운송 소요일
+    // 과제명 규칙의 {법인} 등에 쓰는 약칭(예: 한국 → 본사). 비우면 이름을 쓴다
+    public string? ShortName { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -94,6 +96,10 @@ public class Category
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
     public List<StageTemplate> StageTemplates { get; set; } = new();
+    // 과제명 규칙(예: "{법인} {제품군} {라인} {기기} {구분}") — 등록 화면이 이 규칙으로 이름을 채운다. 비우면 ProjectTitle.DefaultRule
+    public string? TitleRule { get; set; }
+    // 단계·작업 템플릿 묶음 — 기본 단계(StageTemplates) 외에 고를 수 있는 다른 구성
+    public List<TemplateSet> TemplateSets { get; set; } = new();
 }
 
 // 유형별 기본 단계 — 과제 생성 시점에 Stage 로 복사(스냅샷)된다
@@ -181,7 +187,7 @@ public class Project
     public AppUser? CreatedBy { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int Version { get; set; }                // 동시 수정 감지용 — 과제 정보·상태가 바뀔 때마다 증가
-    public DateTime? BaselineAt { get; set; }       // 기준선을 확정한 시각 (없으면 미확정)
+    public DateTime? BaselineAt { get; set; }       // 계획 일정을 확정한 시각 (없으면 미확정)
     // 과제 종료일: 완료면 마지막 단계 완료일, 중단이면 중단 처리일(Rules.ClosedOn). 진행·보류는 없음.
     // 목록의 완료·중단 연도 조건과 '올해 완료'가 단계 완료일을 매번 다시 모으지 않고 DB 에서 거르기 위해 저장한다
     public DateOnly? ClosedOn { get; set; }
@@ -190,6 +196,10 @@ public class Project
     public int? DeletedById { get; set; }
     public AppUser? DeletedBy { get; set; }
     public string? DeleteReason { get; set; }
+    // 묶인 프로젝트(과제 묶음). 과제는 한 프로젝트에만 속한다 — 예상 종료·지연이 두 프로젝트에 겹쳐 세지지 않게.
+    // 느슨한 참조(FK 없음): SQLite 는 있는 표에 FK 를 더하려면 과제 표를 통째로 다시 만들어야 해서(외래 키 검사를 끈 채) 운영 DB 에 위험하다.
+    // 프로젝트를 지울 때 서비스가 휴지통 과제까지 먼저 푼다
+    public int? GroupId { get; set; }
 
     public List<Stage> Stages { get; set; } = new();
     public List<WorkLink> Links { get; set; } = new();
@@ -197,6 +207,22 @@ public class Project
     public List<ProjectEquipment> Equipments { get; set; } = new();
     public List<ProjectContainer> Containers { get; set; } = new();
     public List<Activity> Activities { get; set; } = new();
+}
+
+// 프로젝트 — 여러 과제를 한 목표(완료일)로 묶어 일정을 함께 본다(예: 물류 자동화 = 시뮬레이션·용기·AGV·AMR 과제).
+// 코드의 Project 가 이미 '과제'이고 Program 은 시작 클래스 이름이라 ProjectGroup 으로 부른다. 화면 이름은 '프로젝트'
+public class ProjectGroup
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public int OwnerId { get; set; }
+    public AppUser? Owner { get; set; }
+    public DateOnly? TargetDate { get; set; }       // 완료 목표일 — 묶인 과제의 예상 종료와 비교해 여유를 센다
+    public ProjectState State { get; set; }         // 진행·보류·중단·완료 (과제처럼 자동 전환하지 않고 사람이 정한다)
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public int Version { get; set; }                // 동시 수정 감지용
 }
 
 public class ProjectEquipment
@@ -232,7 +258,7 @@ public class Stage
     public int SortOrder { get; set; }
     public DateOnly? TargetDate { get; set; }
     public DateOnly? CompletedDate { get; set; }
-    public DateOnly? BaselineDate { get; set; }     // 기준선 확정 당시의 목표일
+    public DateOnly? BaselineDate { get; set; }     // 계획 일정 확정 당시의 목표일
     // 앞 단계와 동시 진행(선후 관계 없음 — 규칙 23): 앞 단계 목표일을 기준으로 간격·초안·연쇄 이동을 계산하지 않고, 앞 단계와 같은 기준일에서 센다.
     // 첫 단계의 표시는 뜻이 없다(앞 단계가 없다)
     public bool Parallel { get; set; }
@@ -274,7 +300,7 @@ public class WorkItem
     public DateOnly PlanEnd { get; set; }
     public DateOnly? ActualStart { get; set; }
     public DateOnly? ActualEnd { get; set; }
-    public DateOnly? BaselineStart { get; set; }    // 기준선 확정 당시의 목표 일정
+    public DateOnly? BaselineStart { get; set; }    // 계획 일정 확정 당시의 목표 일정
     public DateOnly? BaselineEnd { get; set; }
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -414,9 +440,9 @@ public class ActivityMention
     public AppUser? User { get; set; }
 }
 
-// ── 휴지통·기준선 차수 이력 ───────────────────────────────────────────────
+// ── 휴지통·계획 일정 차수 이력 ───────────────────────────────────────────────
 
-// 기준선 한 차수. 확정할 때마다 새 차수를 더한다(덮어쓰지 않는다). Stage.BaselineDate·WorkItem.Baseline*·Project.BaselineAt 은
+// 계획 일정 한 차수. 확정할 때마다 새 차수를 더한다(덮어쓰지 않는다). Stage.BaselineDate·WorkItem.Baseline*·Project.BaselineAt 은
 // '최신 차수'의 사본으로 그대로 둔다 — 기존 화면·내보내기·리드타임이 그 열을 읽는다
 public class Baseline
 {
@@ -432,7 +458,7 @@ public class Baseline
 }
 
 // 차수에 고정한 단계 목표일(StageId, End) 또는 작업 목표 일정(WorkItemId, Start~End).
-// 단계·작업은 느슨한 참조(FK 없음)다 — 나중에 지워도 그때의 기준선 기록은 남는다
+// 단계·작업은 느슨한 참조(FK 없음)다 — 나중에 지워도 그때의 계획 일정 기록은 남는다
 public class BaselineItem
 {
     public int Id { get; set; }
@@ -458,7 +484,7 @@ public class DeletedProjectLog
     public string PurgedBy { get; set; } = "";      // 사람 이름, 또는 자동 정리('보관 기간 경과')
 }
 
-// 단계 템플릿 아래의 작업 템플릿. 과제 등록 때 단계마다 작업으로 만든다:
+// 단계 템플릿 아래의 기본 작업. 과제 등록 때 단계마다 작업으로 만든다:
 // 시작 = 단계 시작 기준일(첫 단계는 착수일, 이후는 앞 단계 목표일 다음 근무일)에서 OffsetWorkDays 근무일 뒤, 기간 DurationWorkDays 근무일.
 // 선행은 같은 단계 템플릿 안의 작업만 가리킨다(과제에서는 '끝나면 시작' 연결이 된다)
 public class TemplateWork
@@ -500,7 +526,29 @@ public class ProjectSnapshot
     public int? OrgUnitId { get; set; }             // 담당자의 그날 소속
 }
 
-// 지연(일정 변경) 사유 분류 — 기준 정보. 다른 기준 정보처럼 지우지 않고 사용 중지한다(옛 활동의 ReasonCode 가 가리킨다)
+// 과제 구분(도입·증설·교체 …) — 과제명 규칙의 {구분} 후보. 과제에는 저장하지 않는다(이름에만 들어간다)
+public class ProjectPurpose
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// 유형의 단계·작업 템플릿 묶음(예: 물류 자동화 · AGV 증설). 기본 단계(StageTemplate)와 따로, 상대 일정(근무일)으로 적은 글 한 벌을 둔다.
+// 형식·해석은 Domain/TemplateSetText. 등록할 때 착수일에서 날짜로 펼쳐 단계·작업 표에 채운다(등록 시점 복사 — 규칙 9)
+public class TemplateSet
+{
+    public int Id { get; set; }
+    public int CategoryId { get; set; }
+    public Category? Category { get; set; }
+    public string Name { get; set; } = "";
+    public string Body { get; set; } = "";
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// 지연(일정 변경) 사유 분류 — 기준 정보. 옛 활동의 ReasonCode 가 가리키면 지우지 않고 사용 중지한다(MasterService.DeleteAsync 가 막는다)
 public class DelayReason
 {
     public int Id { get; set; }

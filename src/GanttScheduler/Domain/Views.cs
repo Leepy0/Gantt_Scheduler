@@ -27,7 +27,7 @@ public record WorkView
     public bool DepViolation { get; init; }             // 선행 작업보다 먼저 시작하게 잡혀 있음
     public DateOnly? ClosedOn { get; init; }            // 실적 종료 없이 단계 완료로 함께 끝난 것으로 보는 날 (단계 완료일)
     // 화면·Excel·PDF 가 같은 값을 쓰도록 서버가 채운다 (Rules)
-    public int? SlipDays { get; init; }                 // 목표 종료의 기준선 대비 (밀리면 양수)
+    public int? SlipDays { get; init; }                 // 목표 종료의 계획 일정 대비 (밀리면 양수)
     public int LateDays { get; init; }                  // 지연 일수 (지연이 아니면 0)
     public ChipView Chip { get; init; } = ChipView.None; // 상태 칩 (Views.WorkChip)
     // 오늘 기준 예측 일정(Rules.ForwardPass) — 작업을 읽는 화면(상세)에서만 채운다
@@ -35,6 +35,7 @@ public record WorkView
     public DateOnly? ExpectedEnd { get; init; }
     public int ExpectedSlip { get; init; }              // 예상 종료가 목표 종료보다 늦은 근무일 (늦지 않으면 0)
     public bool StartLate { get; init; }                // 목표 시작일이 지났는데 아직 시작하지 않음
+    public int BeyondStage { get; init; }               // 목표 종료가 단계 목표일을 넘는 일수 (Rules.BeyondStageDays, 넘지 않으면 0)
 }
 
 public record CheckView(int Id, string Text, bool Done, string? DoneBy, DateTime? DoneAt);
@@ -49,15 +50,17 @@ public record StageView
     public DateOnly? TargetDate { get; init; }
     public DateOnly? CompletedDate { get; init; }
     public DateOnly? BaselineDate { get; init; }
-    public int? SlipDays { get; init; }                 // 기준선 대비 (밀리면 양수)
+    public int? SlipDays { get; init; }                 // 계획 일정 대비 (밀리면 양수)
     public string Status { get; init; } = "";
     public int Progress { get; init; }
     public int LateDays { get; init; }
     public DateOnly? PlanFrom { get; init; }
+    public DateOnly WorkMin { get; init; }          // 작업 목표 시작의 하한 = 단계 시작일(Rules.StageStart)
     public DateOnly? ActualFrom { get; init; }
     public DateOnly? ActualTo { get; init; }
     public DateOnly? Forecast { get; init; }
     public int ForecastOver { get; init; }
+    public int BeyondWorks { get; init; }               // 목표 종료가 단계 목표일을 넘는 작업 수 (간트 경고)
     public DateOnly? InboundHint { get; init; }
     public List<CheckView> Checks { get; init; } = new();
     public int CheckDone { get; init; }
@@ -143,7 +146,7 @@ public record ProjectView
     public int OceanLeadDays { get; init; }
     public DateTime? BaselineAt { get; init; }
     public DateOnly? BaselineEnd { get; init; }
-    public int? SlipDays { get; init; }                 // 목표 종료가 기준선보다 밀린 일수
+    public int? SlipDays { get; init; }                 // 목표 종료가 계획 일정보다 밀린 일수
     public int CriticalCount { get; init; }
     public List<StageView> Stages { get; init; } = new();
     public List<LinkView> Links { get; init; } = new();
@@ -160,16 +163,18 @@ public record ProjectView
     public string? CreatedBy { get; init; }
     public DateTime? CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
+    public int? GroupId { get; init; }                  // 묶인 프로젝트(과제 묶음)
+    public string? GroupName { get; init; }             // 그 이름 (상세에서만 — ProjectService.ViewAsync 가 채운다)
 
     public ChipView Chip { get; init; } = ChipView.None; // 상태 칩 (지연이면 '지연 D+n')
     public string StateLabel { get; init; } = "";       // 표 글자 (지연이면 '지연', 아니면 진행·보류·중단·완료)
     public bool CanDelete { get; init; }                // 지금 사용자가 과제를 지울 수 있는지 (상세 화면에서만 채운다)
-    public bool CanRebaseline { get; init; }            // 지금 사용자가 기준선을 다시 확정할 수 있는지 (담당자·관리자, 상세 화면에서만)
+    public bool CanRebaseline { get; init; }            // 지금 사용자가 계획 일정을 다시 확정할 수 있는지 (담당자·관리자, 상세 화면에서만)
     public int ReplanCount { get; init; }               // 예측과 목표가 다른 미착수 작업 수 (Rules.ReplanMoves — 상세의 '재계획')
     // 위반한 과제 간 단계 연결 수. 연결을 읽은 경로(상세 — ProjectService.ViewAsync)에서만 센다. 대시보드·목록은 연결을 읽지 않으므로
     // null(모름)이다 — 0(위반 없음)과 구별해, 그 경로의 위험 판정에 쓰려면 연결을 읽어 Views.Project 에 넘겨야 함을 드러낸다
     public int? LinkViolations { get; init; }
-    // 기준선 차수 이력(최신 순)과 지금 '기준선 대비'를 센 차수. CompareNo 가 null 이면 최신 차수 기준 (상세에서만 채운다)
+    // 계획 일정 차수 이력(최신 순)과 지금 '계획 일정 대비'를 센 차수. CompareNo 가 null 이면 최신 차수 기준 (상세에서만 채운다)
     public List<BaselineView>? Baselines { get; init; }
     public int? CompareNo { get; init; }
     // 조기 경보(Rules.RiskReasons) — 진행 과제만. Risks: 위험 이유(화면에 그대로 쓰는 문구), RiskDays: 예상 지연 일수(단계 예상 종료의 목표 초과 최댓값),
@@ -180,7 +185,7 @@ public record ProjectView
     public bool Stale { get; init; }
 }
 
-// 기준선 한 차수 (상세의 기준선 이력·비교 기준 고르기)
+// 계획 일정 한 차수 (상세의 계획 일정 이력·비교 기준 고르기)
 public record BaselineView(int No, DateTime At, string User, string? Reason);
 
 // 대시보드 간트 한 행: 대시보드·간트(gantt.js)가 실제로 쓰는 값만 싣는다. 진행 과제가 수백 건이면 ProjectView 전체(빈 목록·null 포함)는
@@ -292,6 +297,7 @@ public static class Views
             ExpectedEnd = expected?.End,
             ExpectedSlip = open && expected != null ? Math.Max(0, cal.Distance(w.PlanEnd, expected.End)) : 0,
             StartLate = startLate,
+            BeyondStage = stage == null ? 0 : Rules.BeyondStageDays(w, stage),
         };
     }
 
@@ -373,13 +379,14 @@ public static class Views
                 TargetDate = s.TargetDate, CompletedDate = s.CompletedDate,
                 BaselineDate = s.BaselineDate, SlipDays = Rules.SlipDays(s),
                 Status = Key(status), Progress = Rules.StageProgress(s), LateDays = lateDays,
-                PlanFrom = planFrom, ActualFrom = actualFrom, ActualTo = actualTo,
+                PlanFrom = planFrom, WorkMin = Rules.StageStart(p, s), ActualFrom = actualFrom, ActualTo = actualTo,
                 Forecast = Rules.Forecast(s, today, expected), ForecastOver = Rules.ForecastOverDays(s, today, expected),
                 InboundHint = s.Kind == StageKind.Inbound && s.CompletedDate == null ? inbound : null,
                 Checks = checks, CheckDone = checks.Count(c => c.Done), CheckTotal = checks.Count,
                 Works = works,
                 OpenWorks = withWorks && s.CompletedDate == null ? s.Works.Count(w => w.ActualEnd == null) : 0,
                 LaterWorks = withWorks ? Rules.CascadeWorks(p, s).Count() : 0,
+                BeyondWorks = withWorks ? s.Works.Count(w => Rules.BeyondStageDays(w, s) > 0) : 0,
                 DoneLate = Rules.IsDoneLate(s),
                 Chip = StageChip(status, lateDays),
                 DueChip = (status is StageStatus.Current or StageStatus.Planned) && s.TargetDate != null
@@ -463,6 +470,7 @@ public static class Views
             CreatedBy = detail ? p.CreatedBy?.Name : null,
             CreatedAt = detail ? p.CreatedAt : null,
             UpdatedAt = p.UpdatedAt,      // 목록·대시보드의 '최근 변경' 정렬에도 쓴다
+            GroupId = p.GroupId,
             Chip = ProjectChip(p.State, delayDays),
             StateLabel = StateLabel(p.State, delayDays),
             ReplanCount = withWorks && expected != null ? Rules.ReplanMoves(p, cal, today, expected).Count : 0,

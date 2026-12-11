@@ -136,7 +136,7 @@ public partial class ProjectService
     public async Task<bool> WatchAsync(int projectId, bool on)
     {
         if (!await _db.LiveProjects.AnyAsync(p => p.Id == projectId))
-            throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         var me = _me.Id;
         var row = await _db.ProjectWatches.FirstOrDefaultAsync(w => w.UserId == me && w.ProjectId == projectId);
         if (on && row == null) _db.ProjectWatches.Add(new ProjectWatch { UserId = me, ProjectId = projectId, CreatedAt = _clock.UtcNow });
@@ -186,10 +186,10 @@ public partial class ProjectService
     {
         var list = (ids ?? new()).Distinct().ToList();
         if (list.Count == 0) return list;
-        if (list.Count > MentionLimit) throw new RuleException($"알릴 사람은 {MentionLimit}명까지 고를 수 있습니다.", "mentions");
+        if (list.Count > MentionLimit) throw new RuleException($"알릴 사람은 {MentionLimit}명까지 고를 수 있음", "mentions");
         var active = (await _db.Users.AsNoTracking().Where(u => u.IsActive).Select(u => u.Id).ToListAsync()).ToHashSet();
         if (list.Any(id => !active.Contains(id) && kept?.Contains(id) != true))
-            throw new RuleException("알릴 사람을 다시 골라 주세요. 없는 사용자이거나 사용 중지된 사용자입니다.", "mentions");
+            throw new RuleException("알릴 사람을 다시 선택. 없는 사용자이거나 사용 중지된 사용자", "mentions");
         return list;
     }
 
@@ -254,16 +254,16 @@ public partial class ProjectService
     private async Task<(Project, Activity)> RequireOwnCommentAsync(int id, string verb)
     {
         var c = await _db.Activities.FirstOrDefaultAsync(a => a.Id == id)
-            ?? throw new RuleException("댓글을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
-        if (c.Type != ActivityType.Comment) throw new RuleException($"댓글만 {verb} 수 있습니다.");
-        if (c.UserId != _me.Id) throw new RuleException($"댓글은 남긴 사람만 {verb} 수 있습니다.");
-        if (c.DeletedAt != null) throw new RuleException("이미 지운 댓글입니다.");
+            ?? throw new RuleException("댓글을 찾을 수 없음. 화면 새로고침");
+        if (c.Type != ActivityType.Comment) throw new RuleException($"댓글만 {verb} 수 있음");
+        if (c.UserId != _me.Id) throw new RuleException($"댓글은 남긴 사람만 {verb} 수 있음");
+        if (c.DeletedAt != null) throw new RuleException("이미 지운 댓글");
         if (!Rules.CanEditComment(c.UserId, c.At, c.DeletedAt, _me.Id, _clock.UtcNow, _comments.EditHours))
             throw new RuleException(_comments.EditHours > 0
-                ? $"댓글은 남긴 뒤 {_comments.EditHours}시간 안에만 고치거나 지울 수 있습니다."
-                : "댓글을 고치거나 지울 수 없게 설정되어 있습니다.");
+                ? $"댓글은 남긴 뒤 {_comments.EditHours}시간 안에만 고치거나 지울 수 있음"
+                : "댓글을 고치거나 지울 수 없게 설정되어 있음");
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == c.ProjectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         return (p, c);
     }
 

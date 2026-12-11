@@ -291,7 +291,7 @@ public class ParallelPasteServiceTests : IClassFixture<TestDb>
         Assert.Equal("테스터", v.Stages[1].Works[0].Owner);
         Assert.Equal("김물류", v.Stages[0].Works.Single(w => w.Title == "현장 실사").Owner);
         var acts = await ActivitiesAsync(id);
-        Assert.Contains(acts, a => a.Type == ActivityType.Created && a.Text.Contains("CSV 붙여넣기"));
+        Assert.Contains(acts, a => a.Type == ActivityType.Created && a.Text.Contains("단계·작업 표"));
         Assert.Contains(acts, a => a.Text.Contains("[검수] 목표일 설정 2026-10-21 (작업 일정에 맞춤)"));
         Assert.Equal(3, acts.Count(a => a.Type == ActivityType.WorkAdded));
     }
@@ -354,7 +354,7 @@ public class ParallelPasteServiceTests : IClassFixture<TestDb>
 
         // 문제가 있으면 적용도 거절하고 아무것도 넣지 않는다
         var ex = await Assert.ThrowsAsync<RuleException>(() => s.Masters.PasteAsync(new MasterPasteInput("location", text, Apply: true)));
-        Assert.Contains("아무것도 추가하지 않았습니다", ex.Message);
+        Assert.Contains("아무것도 추가하지 않음", ex.Message);
         Assert.False(await s.Db.Locations.AnyAsync(l => l.Name == "CSV법인"));
 
         var good = text.Replace(",빈 법인,,,,\n", "");
@@ -367,7 +367,7 @@ public class ParallelPasteServiceTests : IClassFixture<TestDb>
         var floors = await s.Db.Locations.AsNoTracking().Where(l => l.Level == 4 && (l.Name == "1층" || l.Name == "2층")).ToListAsync();
         var line = await s.Db.Locations.AsNoTracking().SingleAsync(l => l.Level == 3 && l.Name == "1라인" && l.Parent!.Parent!.Id == corp.Id);
         Assert.Equal(2, floors.Count(f => f.ParentId == line.Id));
-        Assert.StartsWith("2건을 추가했습니다", s.Masters.Notice);
+        Assert.StartsWith("2건 추가 완료", s.Masters.Notice);
         Assert.Contains(await s.Db.MasterChanges.AsNoTracking().ToListAsync(), c => c.Kind == "location" && c.Text == "계층 CSV 붙여넣기: 2건 추가");
     }
 

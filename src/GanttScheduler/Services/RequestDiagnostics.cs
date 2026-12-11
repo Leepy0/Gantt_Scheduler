@@ -9,7 +9,7 @@ public static class ErrorNumber
     public const string Header = "X-Error-Id";
 
     public static string Message(string id) =>
-        $"서버에서 오류가 발생했습니다. 잠시 후 다시 시도하고, 계속되면 관리자에게 오류 번호를 알려 주세요. (오류 번호 {id})";
+        $"서버에서 오류가 발생. 잠시 후 다시 시도하고, 계속되면 관리자에게 오류 번호 알리기. (오류 번호 {id})";
 
     // 화면이 JSON 으로 묻는 요청 (시트·폴링). 이런 요청에는 오류 화면(HTML) 대신 JSON 을 돌려준다
     public static bool WantsJson(HttpRequest request) => request.Headers.Accept.ToString().Contains("application/json");
@@ -105,8 +105,8 @@ public sealed class JsonErrorMiddleware
             ctx.Response.StatusCode = status;
             ctx.Response.Headers.CacheControl = "no-store";
             var error = status >= 500 ? ErrorNumber.Message(id)
-                : status == StatusCodes.Status413PayloadTooLarge ? $"보낸 내용이 서버의 요청 크기 한도를 넘었습니다. (오류 번호 {id})"
-                : $"요청을 처리하지 못했습니다({status}). 화면을 새로 고친 뒤 다시 시도해 주세요. (오류 번호 {id})";
+                : status == StatusCodes.Status413PayloadTooLarge ? $"보낸 내용이 서버의 요청 크기 한도를 넘음. (오류 번호 {id})"
+                : $"요청을 처리하지 못함({status}). 화면을 새로 고친 뒤 다시 시도. (오류 번호 {id})";
             await ctx.Response.WriteAsJsonAsync(new { ok = false, error, errorId = id });
         }
     }

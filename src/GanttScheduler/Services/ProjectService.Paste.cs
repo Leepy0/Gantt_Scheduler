@@ -8,8 +8,10 @@ public record ProjectPasteInput(int CategoryId, DateOnly? StartDate, string? Tex
 
 // 해석한 단계 한 줄. Line: 처음 나온 줄 번호, FromTemplate: 유형의 기본 단계와 이름이 같아 종류·체크리스트를 이어받음,
 // AutoTarget: 목표일을 적지 않고 작업이 있어 작업 일정에 맞춤(규칙 1 의 예외), GapWorkDays: 앞 단계 목표일(동시 진행은 묶음 기준일)부터의 근무일
+// PlanFrom: 단계 시작 기준일(앞 단계 목표일 다음 근무일 — Rules.StageStarts, 등록 화면 간트 미리보기의 단계 막대 시작).
+// Past: 등록하면 '지난 단계 완료'로 목표일에 완료될 단계(Rules.PastStages)
 public record PasteStageView(int Line, string? Name, string Kind, bool Parallel, bool AutoTarget, DateOnly? TargetDate, int? GapWorkDays,
-                             bool FromTemplate, int Checks, int WorkCount, List<RowIssue> Issues)
+                             bool FromTemplate, int Checks, int WorkCount, List<RowIssue> Issues, DateOnly? PlanFrom = null, bool Past = false)
 {
     public bool Ok => Issues.Count == 0;
 }
@@ -98,7 +100,7 @@ public partial class ProjectService
     // 붙여넣기 미리보기: 단계·작업 줄마다 해석 결과와 문제를 돌려준다. 저장하지 않는다
     public async Task<ProjectPastePreview> PreviewProjectPasteAsync(ProjectPasteInput input)
     {
-        var category = await CategoryForCreateAsync(input.CategoryId) ?? throw new RuleException("과제 유형을 먼저 골라 주세요.", "categoryId");
+        var category = await CategoryForCreateAsync(input.CategoryId) ?? throw new RuleException("과제 유형을 먼저 선택", "categoryId");
         var start = input.StartDate ?? _clock.Today;
         Rules.ValidateStartDate(start, _clock.Today);
         var p = new Project { StartDate = start, CategoryId = category.Id, State = ProjectState.Active };
@@ -107,14 +109,16 @@ public partial class ProjectService
         var cal = await CalendarAsync();
         var stages = plans.Select(x => x.Stage!).ToList();
         var gaps = Rules.TargetGaps(start, stages.Select(s => s.TargetDate).ToList(), cal, Rules.ParallelFlags(stages));
+        var starts = Rules.StageStarts(start, stages.Select(s => s.TargetDate).ToList(), cal, Rules.ParallelFlags(stages));
+        var past = Rules.PastStages(p, _clock.Today).ToHashSet();
         var stageViews = plans.Select((x, i) => new PasteStageView(x.Line, x.Name, Views.Key(x.Stage!.Kind), x.Stage.Parallel, x.Stage.AutoTarget,
-            x.Stage.TargetDate, gaps[i], x.Template != null, x.Stage.Checks.Count, x.Works.Count, x.Issues)).ToList();
+            x.Stage.TargetDate, gaps[i], x.Template != null, x.Stage.Checks.Count, x.Works.Count, x.Issues, starts[i], past.Contains(x.Stage))).ToList();
         var workViews = workPlans.Select(w => new PasteWorkView(w.Input.Line, w.Stage.Name, w.Title, w.Owner, w.NewOwner, w.Start, w.End,
             w.Input.Predecessor?.Trim(), w.WorkDays, w.Issues, w.Input.PredecessorStage?.Trim())).ToList();
         var errors = stageViews.Count(s => !s.Ok) + workViews.Count(w => !w.Ok);
         var inherited = plans.Count(x => x.Template != null);
-        var note = $"유형 '{category.Name}' 의 기본 단계 대신 붙여 넣은 단계 {plans.Count}개로 등록합니다"
-            + (inherited > 0 ? $" (기본 단계와 이름이 같은 {inherited}개는 종류·체크리스트를 이어받습니다)" : "") + ".";
+        var note = $"유형 '{category.Name}' 의 기본 단계 대신 붙여 넣은 단계 {plans.Count}개로 등록함"
+            + (inherited > 0 ? $" (기본 단계와 이름이 같은 {inherited}개는 종류·체크리스트를 이어받음)" : "");
         return new ProjectPastePreview(stageViews, workViews, errors,
             workViews.Where(w => w.NewOwner).Select(w => w.Owner!).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList(), note);
     }
@@ -149,30 +153,44 @@ public partial class ProjectService
             }) + "\n";
         }
 
+        return TemplateText(templates, start, cal, exampleWorks: true, lead: null, Csv);
+    }
+
+    // 단계·작업 템플릿(기본 단계 또는 템플릿 묶음을 해석한 것)을 착수일에서 날짜로 펼친 붙여넣기 글. 목표일은 기본 기간 초안(Rules.DraftTargets),
+    // 작업은 단계 시작일에서 근무일로(Rules.PlaceTemplateWork). lead(법인 해상 운송일)가 있으면 기본 기간이 없는 입고 단계에 추천 입고일을 넣는다.
+    // exampleWorks: 기본 작업이 하나도 없으면 첫 단계에 작업 두 줄을 예로 넣는다(샘플 CSV — 선행 쓰는 법을 보이려고)
+    private static string TemplateText(List<StageTemplate> templates, DateOnly start, WorkCalendar cal, bool exampleWorks, int? lead, Func<string?[], string> row)
+    {
         var flags = templates.Select((t, i) => i > 0 && t.Parallel).ToList();
         var targets = Rules.DraftTargets(start, templates.Select(t => t.DefaultWorkDays).ToList(), cal, null, flags);
+        if (lead != null)
+        {
+            var draft = templates.Select((t, i) => new Stage { Name = t.Name, Kind = t.Kind, SortOrder = i + 1, TargetDate = targets[i], Parallel = flags[i] }).ToList();
+            var inbound = Rules.InboundRecommendation(draft, lead.Value);
+            for (var i = 0; i < templates.Count; i++)
+                if (templates[i].Kind == StageKind.Inbound && targets[i] == null && inbound != null) targets[i] = inbound;
+        }
         var starts = Rules.StageStarts(start, targets, cal, flags);
-        var lines = new List<string> { PasteColumns.Header };
+        var lines = new List<string> { row(PasteColumns.All) };
         var anyWorks = templates.Any(t => t.Works.Count > 0);
+        var names = templates.SelectMany(x => x.Works.Select(w => (w.Id, w.Title, Stage: x.Name))).ToDictionary(x => x.Id);
         for (var i = 0; i < templates.Count; i++)
         {
             var t = templates[i];
-            lines.Add(Csv(t.Name, null, null, null, Fmt(targets[i]) == "미정" ? null : Fmt(targets[i]), null, null, flags[i] ? "동시" : null));
+            lines.Add(row(new[] { t.Name, null, null, null, targets[i] == null ? null : Fmt(targets[i]), null, null, flags[i] ? "동시" : null }));
             var works = t.Works.OrderBy(w => w.SortOrder).ThenBy(w => w.Id).ToList();
-            // 템플릿 작업이 하나도 없는 유형은 첫 단계에 작업 두 줄을 예로 넣는다(선행 쓰는 법을 보이려고)
-            if (!anyWorks && i == 0)
+            if (exampleWorks && !anyWorks && i == 0)
             {
                 var w1End = cal.AddWorkingDays(starts[0], 2);
-                lines.Add(Csv(t.Name, "현장 실사", null, Fmt(starts[0]), Fmt(w1End), null, null, null));
-                lines.Add(Csv(t.Name, "사양 검토", null, Fmt(cal.EarliestStartAfter(w1End, 0)), Fmt(cal.AddWorkingDays(w1End, 3)), null, "현장 실사", null));
+                lines.Add(row(new[] { t.Name, "현장 실사", null, Fmt(starts[0]), Fmt(w1End), null, null, null }));
+                lines.Add(row(new[] { t.Name, "사양 검토", null, Fmt(cal.EarliestStartAfter(w1End, 0)), Fmt(cal.AddWorkingDays(w1End, 3)), null, "현장 실사", null }));
             }
-            var names = templates.SelectMany(x => x.Works.Select(w => (w.Id, w.Title, Stage: x.Name))).ToDictionary(x => x.Id);
             foreach (var w in works)
             {
                 var (ws, we) = Rules.PlaceTemplateWork(starts[i], w.OffsetWorkDays, w.DurationWorkDays, cal);
                 // 다른 단계 작업이 선행이면 선행 단계 칸에 그 단계를 적는다(같은 단계면 비운다)
                 var pred = w.PredecessorTemplateWorkId is int pid && names.TryGetValue(pid, out var pn) ? pn : default;
-                lines.Add(Csv(t.Name, w.Title, null, Fmt(ws), Fmt(we), pred.Title == null || pred.Stage == t.Name ? null : pred.Stage, pred.Title, null));
+                lines.Add(row(new[] { t.Name, w.Title, null, Fmt(ws), Fmt(we), pred.Title == null || pred.Stage == t.Name ? null : pred.Stage, pred.Title, null }));
             }
         }
         return string.Join("\n", lines) + "\n";
@@ -183,7 +201,7 @@ public partial class ProjectService
     private async Task<(List<PasteStagePlan> Stages, List<WorkRowPlan> Works)> BuildPastedStagesAsync(Project p, Category category, string? text, bool apply)
     {
         var lines = ParsePasteLines(text);
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용이 없습니다. 한 줄에 단계나 작업 하나씩입니다.", "pasteText");
+        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용이 없음. 한 줄에 단계나 작업 하나씩", "pasteText");
         var today = _clock.Today;
         var templates = category.StageTemplates.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToList();
         var plans = new List<PasteStagePlan>();
@@ -199,7 +217,7 @@ public partial class ProjectService
                 {
                     // 첫 줄부터 단계가 없다 — 어디에 넣을지 모른다. 단계 이름 자리에 문제로 남긴다
                     plans.Add(plan = new PasteStagePlan { Line = l.Line, Name = "" });
-                    plan.Issues.Add(new(PasteColumns.Stage, "단계명을 입력해 주세요. 작업 줄은 앞 줄의 단계에 들어갑니다."));
+                    plan.Issues.Add(new(PasteColumns.Stage, "단계명 입력. 작업 줄은 앞 줄의 단계에 들어감"));
                 }
                 else plan = last;
             }
@@ -209,7 +227,7 @@ public partial class ProjectService
                 if (plan == null)
                 {
                     plans.Add(plan = new PasteStagePlan { Line = l.Line, Name = name, Template = templates.FirstOrDefault(t => Same(t.Name, name)) });
-                    if (name.Length > Limits.StageName) plan.Issues.Add(new(PasteColumns.Stage, $"단계명은 {Limits.StageName}자 이내로 입력해 주세요."));
+                    if (name.Length > Limits.StageName) plan.Issues.Add(new(PasteColumns.Stage, $"단계명은 {Limits.StageName}자 이내로 입력"));
                 }
             }
             last = plan;
@@ -222,10 +240,10 @@ public partial class ProjectService
                 if (targetText != null)
                 {
                     if (plan.TargetText != null && plan.TargetText != targetText)
-                        plan.Issues.Add(new(WorkColumns.End, $"'{plan.Name}' 단계의 목표일이 두 번 적혀 있습니다 ({plan.TargetText}, {targetText})."));
+                        plan.Issues.Add(new(WorkColumns.End, $"'{plan.Name}' 단계의 목표일이 두 번 적혀 있음 ({plan.TargetText}, {targetText})"));
                     plan.TargetText = targetText;
                     if (!InputText.TryDate(targetText, today, out var d))
-                        plan.Issues.Add(new(WorkColumns.End, $"'{targetText}' 을(를) 날짜로 읽지 못했습니다. 2026-10-12, 2026.10.12, 10/12 처럼 적어 주세요."));
+                        plan.Issues.Add(new(WorkColumns.End, $"'{targetText}' 을(를) 날짜로 읽지 못함. 2026-10-12, 2026.10.12, 10/12 처럼 입력"));
                     else
                     {
                         plan.Target = d;
@@ -239,8 +257,8 @@ public partial class ProjectService
                 plan.Works.Add(new WorkRowInput(l.Title, l.Owner, l.Start, l.End, l.Predecessor, l.Line, l.PredecessorStage));
             }
         }
-        if (plans.Count > MaxPasteStages) throw new RuleException($"단계는 한 번에 {MaxPasteStages}개까지 넣을 수 있습니다(지금 {plans.Count}개).", "pasteText");
-        if (plans.Sum(x => x.Works.Count) > MaxPasteWorks) throw new RuleException($"작업은 한 번에 {MaxPasteWorks}줄까지 넣을 수 있습니다.", "pasteText");
+        if (plans.Count > MaxPasteStages) throw new RuleException($"단계는 한 번에 {MaxPasteStages}개까지 넣을 수 있음(지금 {plans.Count}개)", "pasteText");
+        if (plans.Sum(x => x.Works.Count) > MaxPasteWorks) throw new RuleException($"작업은 한 번에 {MaxPasteWorks}줄까지 넣을 수 있음", "pasteText");
 
         // 단계를 만든다(순서는 처음 나온 차례). 기본 단계와 이름이 같으면 종류·체크리스트를 이어받는다. 첫 단계의 동시 진행은 뜻이 없어 끈다
         for (var i = 0; i < plans.Count; i++)

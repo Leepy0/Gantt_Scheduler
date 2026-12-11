@@ -35,12 +35,12 @@
     // 담당 이관 후 사용 중지: 넘겨받을 사람과 범위(진행 과제 담당·미완료 작업 담당/부담당)를 고른다
     function openReassign(n, users, change) {
         var html = '<p class="form-note">' + icon('alert') + '<span><b>' + esc(n.name) + '</b> 님이 맡은 진행 과제 ' + (n.openProjects || 0) +
-            '건과 미완료 작업 ' + (n.openWorks || 0) + '건을 다른 사람에게 넘기고 사용 중지합니다. 완료·중단 과제의 담당 기록은 그대로 남습니다.</span></p>' +
-            field('toId', '넘겨받을 사람', '<select name="toId" required><option value="">골라 주세요</option>' + userOptions(users, n.id, true) + '</select>') +
+            '건과 미완료 작업 ' + (n.openWorks || 0) + '건을 다른 사람에게 넘기고 사용 중지함. 완료·중단 과제의 담당 기록은 그대로 남음</span></p>' +
+            field('toId', '넘겨받을 사람', '<select name="toId" required><option value="">선택</option>' + userOptions(users, n.id, true) + '</select>') +
             '<div class="field" data-field="scope"><span class="label">넘길 범위</span>' +
             '<label class="check"><input type="checkbox" name="projects"' + (n.openProjects ? ' checked' : ' disabled') + ' />진행 과제 담당 <span class="num muted">' + (n.openProjects || 0) + '건</span></label>' +
             '<label class="check"><input type="checkbox" name="works"' + (n.openWorks ? ' checked' : ' disabled') + ' />미완료 작업 담당·부담당 <span class="num muted">' + (n.openWorks || 0) + '건</span></label>' +
-            '<span class="hint">넘기지 않은 것은 사용 중지된 사람 이름으로 남습니다. 바뀐 과제마다 활동이 남고 넘겨받는 사람에게 알림이 갑니다.</span></div>' +
+            '<span class="hint">넘기지 않은 것은 사용 중지된 사람 이름으로 남음. 바뀐 과제마다 활동이 남고 넘겨받는 사람에게 알림이 감</span></div>' +
             reasonField();
         App.sheet({
             title: '담당 이관 후 사용 중지 · ' + n.name,
@@ -52,18 +52,18 @@
                     fromId: n.id, toId: f.toId.value ? +f.toId.value : null,
                     projects: f.projects.checked, works: f.works.checked, reason: f.reason.value
                 });
-                if (!r.notice) App.toast('사용 중지했습니다.');   // 서버 안내는 change() 가 띄운다
+                if (!r.notice) App.toast('사용 중지함');   // 서버 안내는 change() 가 띄운다
             }
         });
     }
 
     // 사용자 합치기: 이 사용자(from)의 모든 기록을 고른 사용자(into)로 옮기고 이 사용자를 지운다
     function openMerge(n, users, change) {
-        var html = '<p class="form-note">' + icon('alert') + '<span>이름 오타 등으로 같은 사람이 둘이 된 경우에 씁니다. <b>' + esc(n.name) +
-            '</b> 님의 담당·작업·활동·첨부·IP 연결·알림을 모두 고른 사람에게 옮기고 <b>' + esc(n.name) + '</b> 이름은 지웁니다. 되돌릴 수 없습니다.</span></p>' +
-            field('intoId', '합칠 사람 (남길 이름)', '<select name="intoId" required><option value="">골라 주세요</option>' + userOptions(users, n.id, !!n.active) + '</select>') +
-            '<span class="hint">관리자 권한은 둘 중 하나라도 관리자면 남깁니다. 메일·소속은 남길 사람에게 없을 때만 가져옵니다.' +
-                (n.active ? ' 사용 중지된 사용자는 목록에 없습니다 — 그 사람으로 합치려면 먼저 다시 사용으로 바꿔 주세요.' : '') + '</span>' +
+        var html = '<p class="form-note">' + icon('alert') + '<span>이름 오타 등으로 같은 사람이 둘이 된 경우에 씀. <b>' + esc(n.name) +
+            '</b> 님의 담당·작업·활동·첨부·IP 연결·알림을 모두 고른 사람에게 옮기고 <b>' + esc(n.name) + '</b> 이름은 삭제. 되돌릴 수 없음</span></p>' +
+            field('intoId', '합칠 사람 (남길 이름)', '<select name="intoId" required><option value="">선택</option>' + userOptions(users, n.id, !!n.active) + '</select>') +
+            '<span class="hint">관리자 권한은 둘 중 하나라도 관리자면 남김. 메일·소속은 남길 사람에게 없을 때만 가져옴' +
+                (n.active ? ' 사용 중지된 사용자는 목록에 없음 — 그 사람으로 합치려면 먼저 다시 사용으로 변경' : '') + '</span>' +
             reasonField();
         App.sheet({
             title: '다른 사용자로 합치기 · ' + n.name,
@@ -72,15 +72,15 @@
             onSubmit: async function (form) {
                 var f = form.elements;
                 if (!f.intoId.value) {
-                    var bad = new Error('합칠 사람을 골라 주세요.');
+                    var bad = new Error('합칠 사람 선택');
                     bad.field = 'intoId';
                     throw bad;
                 }
                 var into = users.filter(function (u) { return u.id === +f.intoId.value; })[0];
-                var ok = await App.confirm({ title: '사용자 합치기', message: n.name + ' 님을 ' + (into ? into.name : '') + ' 님으로 합칩니다. ' + n.name + ' 이름은 지워지고 되돌릴 수 없습니다.', verb: '합치기' });
+                var ok = await App.confirm({ title: '사용자 합치기', message: n.name + ' 님을 ' + (into ? into.name : '') + ' 님으로 합침. ' + n.name + ' 이름은 지워지고 되돌릴 수 없음', verb: '합치기' });
                 if (!ok) return false;
                 var r = await change('Merge', { fromId: n.id, intoId: +f.intoId.value, reason: f.reason.value });
-                if (!r.notice) App.toast('합쳤습니다.');
+                if (!r.notice) App.toast('합침');
             }
         });
     }
@@ -107,9 +107,9 @@
         }).join('');
         return '<form class="card filter-row" data-changes-filter>' +
             '<select name="kind" aria-label="종류"><option value="">종류 전체</option>' + kinds + '</select>' +
-            '<input type="date" name="from" value="' + esc(query.from) + '" aria-label="시작일" />' +
+            '<input type="date" name="from" data-range-start="period" value="' + esc(query.from) + '" aria-label="시작일" />' +
             '<span class="muted">~</span>' +
-            '<input type="date" name="to" value="' + esc(query.to) + '" aria-label="종료일" />' +
+            '<input type="date" name="to" data-range-end="period" value="' + esc(query.to) + '" aria-label="종료일" />' +
             '<select name="user" aria-label="사람"><option value="">사람 전체</option><option value="0"' + (query.user === '0' ? ' selected' : '') + '>서버(자동)</option>' + people + '</select>' +
             '<button type="submit" class="btn">' + icon('search') + '조회</button></form>';
     }
@@ -124,8 +124,8 @@
             var p = r.page;
             query.page = p.page;
             var html = '<div class="admin-changes" data-changes>' + changesFilterHtml() +
-                '<p class="hint">기준 정보(계층·유형·단계 템플릿·공휴일 등)·사용자·IP 연결·업데이트 설정의 변경 기록입니다. 일정 계산을 바꾸는 변경을 언제 누가 했는지 찾을 수 있습니다.</p>';
-            if (!p.items.length) html += '<div class="card"><p class="muted">조건에 맞는 변경 기록이 없습니다.</p></div>';
+                '<p class="hint">기준 정보(계층·유형·단계 템플릿·공휴일 등)·사용자·IP 연결·업데이트 설정의 변경 기록. 일정 계산을 바꾸는 변경을 언제 누가 했는지 찾을 수 있음</p>';
+            if (!p.items.length) html += '<div class="card"><p class="muted">조건에 맞는 변경 기록이 없음</p></div>';
             else html += '<div class="card flush"><ul class="history" data-changes-list>' + p.items.map(changeItem).join('') + '</ul></div>';
             if (p.pages > 1) {
                 html += '<nav class="pager" aria-label="쪽">' +
@@ -153,7 +153,7 @@
             var u = (await App.get(url('Usage'))).usage;
             var t = u.total;
             var html = '<div class="admin-usage" data-usage>' +
-                '<p class="hint">최근 ' + u.days + '일(' + esc(u.since) + ' 이후) 기준입니다. 사람을 살피기보다 조직별로 도구가 쓰이고 있는지 보는 화면입니다.</p>' +
+                '<p class="hint">최근 ' + u.days + '일(' + esc(u.since) + ' 이후) 기준. 사람을 살피기보다 조직별로 도구가 쓰이고 있는지 보는 화면</p>' +
                 '<div class="kpis wide">' +
                 '<div class="kpi"><span class="kpi-label">최근 접속자</span><span class="kpi-value num">' + t.activeUsers + '<span class="kpi-sub"> / ' + t.users + '명</span></span><span class="kpi-sub">사용 중인 사용자의 ' + t.activePercent + '%</span></div>' +
                 '<div class="kpi"><span class="kpi-label">갱신 건수</span><span class="kpi-value num">' + t.updates + '</span><span class="kpi-sub">활동 기록(댓글·일정·진척 등)</span></div>' +
@@ -167,7 +167,7 @@
                         td('갱신 없음', o.openProjects ? o.quietProjects + ' <span class="muted">(' + o.quietPercent + '%)</span>' : '-', 'r') + '</tr>';
                 }).join('') + '</tbody></table></div></section>';
             if (isAdmin && u.people) {
-                html += '<section class="card"><div class="card-head"><h2>사람별 마지막 접속</h2><span class="muted">관리자만 봅니다</span></div>' +
+                html += '<section class="card"><div class="card-head"><h2>사람별 마지막 접속</h2><span class="muted">관리자만 봄</span></div>' +
                     '<div class="table-scroll"><table class="simple-table stack-table" data-usage-people>' +
                     '<thead><tr><th>이름</th><th>소속</th><th>마지막 접속</th><th class="r">갱신</th><th class="r">진행 과제</th><th class="r">미완료 작업</th></tr></thead><tbody>' +
                     u.people.map(function (p) {

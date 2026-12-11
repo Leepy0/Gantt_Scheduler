@@ -1,0 +1,6 @@
+@model string
+@* 간트 칸 단위(일·주) 고르기. 모델 = 처음 단위(day·week). 고른 단위는 embed.js 가 이 브라우저에 기억하고, 주소의 ?unit= 이 처음 값을 정한다.
+   막대 위치는 서버가 정한 날짜 칸 번호 그대로 — 단위는 하루 칸 너비(--eg-day)만 바꾼다 *@
+<span class="eg-unit" role="group" aria-label="간트 칸 단위" data-eg-unit data-default="@Model">
+    <button type="button" data-unit="day">일</button><button type="button" data-unit="week">주</button>
+</span>

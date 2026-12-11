@@ -42,9 +42,9 @@
         </div>
     }
     <div class="filter-row">
-        <input type="date" name="from" value="@d.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
+        <input type="date" name="from" data-range-start="period" value="@d.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
         <span class="muted">~</span>
-        <input type="date" name="to" value="@d.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
+        <input type="date" name="to" data-range-end="period" value="@d.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
         <select name="user" aria-label="사용자">
             <option value="">사용자 전체</option>
             @foreach (var u in d.Users)
@@ -78,7 +78,7 @@
         <a class="btn small" id="history-excel" asp-page="/Insights/History" asp-page-handler="Excel" asp-all-route-data="Route(1)"><svg class="ic"><use href="#i-download" /></svg>Excel</a></header>
     @if (d.Rows.Count == 0)
     {
-        <p class="empty">조건에 맞는 이력이 없습니다. 기간을 넓혀 보세요.</p>
+        <p class="empty">조건에 맞는 이력이 없음. 기간을 넓혀 보기</p>
     }
     else
     {

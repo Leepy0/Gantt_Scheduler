@@ -37,7 +37,7 @@ public static class ClosedDates
             p.ClosedOn = closed;
             filled++;
         }
-        // 동기 저장 — 시작 단계에는 요청 범위의 저장 훅(활동 알림)이 없고, 활동도 만들지 않는다(기준선 차수 이전과 같다)
+        // 동기 저장 — 시작 단계에는 요청 범위의 저장 훅(활동 알림)이 없고, 활동도 만들지 않는다(계획 일정 차수 이전과 같다)
         if (filled > 0) db.SaveChanges();
         return filled;
     }

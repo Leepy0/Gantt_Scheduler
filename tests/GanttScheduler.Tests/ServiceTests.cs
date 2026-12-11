@@ -72,6 +72,8 @@ public class ServiceTests : IClassFixture<TestDb>
             await s.Projects.SaveStageAsync(new StageInput(id, stages[2].Id, "발주", Day(11, 11), null, null, false));
         }
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 바꿀 때는 사유 필수
         using (var s = _db.NewScope())
         {
@@ -159,6 +161,8 @@ public class ServiceTests : IClassFixture<TestDb>
         Assert.Equal(9, p.Progress);                       // 70 / 8 단계 = 8.75 → 9
         Assert.Equal(D(3), p.Stages[0].Forecast);
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 목표 일정 변경은 사유 필수
         using (var s = _db.NewScope())
         {
@@ -313,6 +317,15 @@ public class ServiceTests : IClassFixture<TestDb>
         await s.Masters.MoveAsync(new MasterRef("location", 1, india.Id, -1));
         var corps = (await s.Masters.ListAsync("location")).Where(n => n.Level == 1).Select(n => n.Name).ToList();
         Assert.Equal("인도", corps[^2]);
+
+        // 끌어 놓기: 맨 앞 항목의 자리로 — 나머지는 한 칸씩 뒤로
+        var first = (await s.Masters.ListAsync("location")).First(n => n.Level == 1);
+        await s.Masters.MoveAsync(new MasterRef("location", 1, india.Id, -1, ToId: first.Id));
+        var dragged = (await s.Masters.ListAsync("location")).Where(n => n.Level == 1).Select(n => n.Name).ToList();
+        Assert.Equal(new[] { "인도" }.Concat(corps.Where(n => n != "인도")), dragged);
+        // 맨 뒤 항목의 자리로
+        await s.Masters.MoveAsync(new MasterRef("location", 1, india.Id, 1, ToId: (await s.Masters.ListAsync("location")).Last(n => n.Level == 1).Id));
+        Assert.Equal("인도", (await s.Masters.ListAsync("location")).Last(n => n.Level == 1).Name);
 
         await s.Masters.ToggleAsync(new MasterRef("location", 1, india.Id, 0, Active: false));
         Assert.False((await s.Masters.ListAsync("location")).Single(n => n.Id == india.Id && n.Level == 1).Active);

@@ -22,7 +22,7 @@ public partial class HttpTests
         var client = await RegisteredClientAsync();
         var html = await client.GetStringAsync("/Projects/Edit");
         Assert.Contains("id=\"paste-text\"", html);
-        Assert.Contains("샘플 CSV 복사", html);
+        Assert.Contains("id=\"tree-body\"", html);       // 단계·작업 표(register.js) — 등록할 때 표를 붙여넣기 글로 보낸다
         var token = TokenOf(html);
         int catId, corpId;
         using (var s = _factory.Db.NewScope())
@@ -113,7 +113,7 @@ public partial class HttpTests
             var ab = await applied.Content.ReadFromJsonAsync<JsonElement>();
             Assert.True(ab.GetProperty("result").GetProperty("applied").GetBoolean());
             Assert.Contains(ab.GetProperty("nodes").EnumerateArray(), n => n.GetProperty("name").GetString() == "HTTP파트" && n.GetProperty("level").GetInt32() == 2);
-            Assert.StartsWith("1건을 추가했습니다", ab.GetProperty("notice").GetString());
+            Assert.StartsWith("1건 추가 완료", ab.GetProperty("notice").GetString());
 
             var unknown = await client.GetAsync("/Admin?handler=PasteSample&kind=usage");
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);

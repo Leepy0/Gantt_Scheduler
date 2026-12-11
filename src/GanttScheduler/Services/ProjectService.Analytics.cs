@@ -25,7 +25,7 @@ public partial class ProjectService
     private async Task<IDisposable> UseReasonCodeAsync(int? code)
     {
         if (code != null && !await _db.DelayReasons.AnyAsync(r => r.Id == code.Value && r.IsActive))
-            throw new RuleException("사유 분류를 다시 골라 주세요. 사용 중지되었거나 없는 분류입니다.", "reasonCode");
+            throw new RuleException("사유 분류를 다시 선택. 사용 중지되었거나 없는 분류", "reasonCode");
         var previous = _reasonCode;
         _reasonCode = code;
         return new Restore(() => _reasonCode = previous);

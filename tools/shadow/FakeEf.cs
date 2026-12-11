@@ -40,6 +40,18 @@ namespace Microsoft.EntityFrameworkCore
         public DbContextOptionsBuilder UseSqlServer(string? connectionString, Action<SqlServerOptions>? configure = null) => this;
     }
 
+    public sealed class FakeExecutionStrategy
+    {
+        public Task<T> ExecuteAsync<T>(Func<Task<T>> operation) => operation();
+    }
+
+    public sealed class FakeTransaction : IAsyncDisposable
+    {
+        public Task CommitAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task RollbackAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     public class DatabaseFacade
     {
         public Task MigrateAsync() => Task.CompletedTask;
@@ -57,9 +69,12 @@ namespace Microsoft.EntityFrameworkCore
         public static Task<IEnumerable<string>> GetPendingMigrationsAsync(this DatabaseFacade db, CancellationToken ct = default) => Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
         public static Task<IEnumerable<string>> GetAppliedMigrationsAsync(this DatabaseFacade db, CancellationToken ct = default) => Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
         // 저수준 연결은 섀도에 없다 (JSON 백업은 실제 SQLite 에서만 돈다)
-        public static System.Data.Common.DbConnection GetDbConnection(this DatabaseFacade db) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없습니다.");
-        public static Task OpenConnectionAsync(this DatabaseFacade db, CancellationToken ct = default) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없습니다.");
+        public static System.Data.Common.DbConnection GetDbConnection(this DatabaseFacade db) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없음");
+        public static Task OpenConnectionAsync(this DatabaseFacade db, CancellationToken ct = default) => throw new NotSupportedException("섀도 빌드에는 DB 연결이 없음");
         public static Task CloseConnectionAsync(this DatabaseFacade db) => Task.CompletedTask;
+        // 트랜잭션: 메모리 저장소는 되돌릴 수 없다 — 섀도 빌드에서는 표 편집 저장이 중간에 거절되면 앞 줄이 남는다(실제 EF 만 되돌린다)
+        public static FakeExecutionStrategy CreateExecutionStrategy(this DatabaseFacade db) => new();
+        public static Task<FakeTransaction> BeginTransactionAsync(this DatabaseFacade db, CancellationToken ct = default) => Task.FromResult(new FakeTransaction());
         public static void SetCommandTimeout(this DatabaseFacade db, TimeSpan? timeout) { }
 
         // 백업(BackupService)이 쓰는 SQL. 메모리 DB 라 실제 사본은 없고, VACUUM INTO 는 그 자리에 표시 파일만 만든다 —

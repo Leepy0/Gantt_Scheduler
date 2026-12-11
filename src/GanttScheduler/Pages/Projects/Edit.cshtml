@@ -15,7 +15,7 @@
     <div class="edit-setup"><partial name="_SetupNeeded" model="Model.IsAdmin" /></div>
 }
 
-<form method="post" class="card form edit-form" id="edit-form" novalidate>
+<form method="post" class="card form edit-form@(Model.IsNew ? " register-form" : "")" id="edit-form" novalidate>
     <input type="hidden" asp-for="Id" />
     <input type="hidden" asp-for="Form.LocationId" id="location-id" />
     <input type="hidden" asp-for="Form.Version" />
@@ -26,11 +26,14 @@
         <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
     }
 
-    <label class="field" data-field="title">
-        <span class="label">과제명</span>
-        <input asp-for="Form.Title" maxlength="@Limits.ProjectTitle" required autocomplete="off" />
-        <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("title") ?? "")" />
-    </label>
+    @if (!Model.IsNew)
+    {
+        <label class="field" data-field="title">
+            <span class="label">과제명</span>
+            <input asp-for="Form.Title" maxlength="@Limits.ProjectTitle" required autocomplete="off" />
+            <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("title") ?? "")" />
+        </label>
+    }
 
     <div class="field" data-field="categoryId">
         <span class="label">유형</span>
@@ -62,9 +65,24 @@
             <select data-level="3" aria-label="라인"></select>
             <select data-level="4" aria-label="층"></select>
         </div>
-        <span class="hint">법인은 필수, 나머지는 아는 데까지 선택합니다.</span>
+        <span class="hint">법인은 필수, 나머지는 아는 데까지 선택함</span>
         <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("locationId") ?? "")" />
     </div>
+
+    @if (Model.IsNew)
+    {
+        @* 구분: 과제명 규칙의 {구분}. 과제에 저장하지 않고 이름에만 들어간다. 후보는 관리 > 과제 구분, 목록에 없으면 직접 적는다 *@
+        <div class="field" data-field="purpose">
+            <span class="label">구분 <span class="opt">과제명에 들어감</span></span>
+            <div class="choice-row purpose-row" id="purpose-chips" role="group" aria-label="구분">
+                @foreach (var name in Model.Purposes)
+                {
+                    <button type="button" class="btn purpose-chip" data-purpose="@name" aria-pressed="@(string.Equals(Model.Form.Purpose, name, StringComparison.OrdinalIgnoreCase) ? "true" : "false")">@name</button>
+                }
+                <input asp-for="Form.Purpose" id="purpose" class="purpose-input" maxlength="@Limits.PurposeName" placeholder="직접 입력" autocomplete="off" aria-label="구분 직접 입력" />
+            </div>
+        </div>
+    }
 
     <div class="field-row">
         <label class="field" data-field="owner">
@@ -92,6 +110,17 @@
         <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("items") ?? "")" />
     </div>
 
+    @if (Model.IsNew)
+    {
+        @* 과제명: 위의 기본 정보와 유형의 과제명 규칙으로 register.js 가 채운다(서버가 만든다). 사람이 고치면 그 뒤로는 덮어쓰지 않는다 *@
+        <div class="field" data-field="title">
+            <label class="label" for="Form_Title">과제명</label>
+            <input asp-for="Form.Title" maxlength="@Limits.ProjectTitle" required autocomplete="off" class="title-input" />
+            <input type="hidden" asp-for="Form.TitleAuto" id="title-auto" />
+            <div class="title-hint" id="title-hint" aria-live="polite"></div>
+        </div>
+    }
+
     <label class="field" data-field="description">
         <span class="label">설명 <span class="opt">선택</span></span>
         <textarea asp-for="Form.Description" rows="4" maxlength="@Limits.Description"></textarea>
@@ -100,37 +129,41 @@
 
     @if (Model.IsNew)
     {
-        @* 단계 목표일 초안: 유형·착수일(·법인)을 고르면 stage-draft.js 가 서버에서 초안을 받아 그린다. 수정 화면에는 없다(상세의 단계 일정 편집) *@
-        <div class="field" id="draft-field" data-field="stageTargets">
-            <span class="label">단계 목표일 <span class="opt">선택</span></span>
-            <div id="draft"></div>
-            <div id="draft-fields" hidden></div>
-            <span class="hint">기본 기간(근무일) 초안. 고친 날짜 뒤 단계는 다시 계산. 비우면 미정.</span>
-        </div>
-        @* 유형 템플릿 작업: 고른 유형에 작업 템플릿이 있을 때만 edit.js 가 보인다(개수 표시) *@
-        <div class="field" id="template-works-field" data-field="templateWorks" hidden>
-            <label class="check"><input type="checkbox" asp-for="Form.TemplateWorks" id="template-works" /><span id="template-works-label">템플릿 작업 함께 만들기</span></label>
-            <span class="hint">유형의 기본 작업을 단계 시작일부터 근무일로 만듭니다. 담당은 과제 담당.</span>
-        </div>
-        @* 단계·작업 CSV 붙여넣기: 글이 있으면 기본 단계·템플릿 작업 대신 붙여 넣은 단계·작업으로 등록한다. 해석·검증은 서버(project-paste.js 가 미리보기를 받는다) *@
-        <div class="field" id="paste-field" data-field="pasteText">
-            <span class="label">단계·작업 붙여넣기 <span class="opt">선택</span> <partial name="_HelpQ" model="@("paste")" /></span>
-            <textarea asp-for="Form.PasteText" id="paste-text" rows="6" spellcheck="false"
-                      placeholder="단계,작업명,담당,목표 시작,목표 종료,선행 단계,선행 작업,동시&#10;설계,,,,2026-10-30,,,&#10;설계,현장 실사,김물류,2026-10-12,2026-10-14,,,&#10;설계,사양 검토,김물류,2026-10-15,2026-10-21,,현장 실사,&#10;제작,,,,,,,&#10;제작,시제품 제작,,2026-10-22,2026-11-05,설계,사양 검토,&#10;교육,,,,2026-11-05,,,동시"></textarea>
-            <div class="inline-btns">
-                <button type="button" class="btn small" id="paste-check"><svg class="ic"><use href="#i-search" /></svg>확인</button>
-                <button type="button" class="btn small" id="paste-sample"><svg class="ic"><use href="#i-copy" /></svg>샘플 CSV 복사</button>
-                <a class="btn small" id="paste-download" href="#" download><svg class="ic"><use href="#i-download" /></svg>샘플 CSV 파일</a>
-                <button type="button" class="btn small ghost" id="paste-clear" hidden><svg class="ic"><use href="#i-x" /></svg>비우기</button>
+        @* 단계·작업 표: 출발점(유형 템플릿·템플릿 묶음·비슷한 과제·표 붙여넣기)으로 채우고 표에서 고친다. register.js 가 그리고,
+           등록할 때는 표를 붙여넣기 글(Form.PasteText)로 보낸다 — 해석·검증·저장은 서버의 붙여넣기 등록과 같다 *@
+        <div class="field tree-field" id="tree-field" data-field="pasteText">
+            <span class="label">단계·작업 <partial name="_HelpQ" model="@("paste")" /></span>
+            <div class="tree-src" role="group" aria-label="채우는 방법">
+                <select id="tree-template" aria-label="템플릿"><option value="">유형을 먼저 선택</option></select>
+                <button type="button" class="btn small" id="tree-fill"><svg class="ic"><use href="#i-tasks" /></svg>템플릿으로 채우기</button>
+                <button type="button" class="btn small" id="tree-similar"><svg class="ic"><use href="#i-copy" /></svg>비슷한 과제에서</button>
+                <button type="button" class="btn small" id="tree-paste"><svg class="ic"><use href="#i-upload" /></svg>표 붙여넣기</button>
+                <button type="button" class="btn small ghost" id="tree-clear"><svg class="ic"><use href="#i-x" /></svg>비우기</button>
             </div>
-            <div id="paste-preview" class="paste-preview"></div>
-            <span class="hint">Excel·CSV 내용을 붙여 넣습니다 (쉼표나 TAB, 한 줄에 하나): 단계 · 작업명 · 담당 · 목표 시작 · 목표 종료 · 선행 단계 · 선행 작업 · 동시.
-                작업명이 비면 단계 줄(목표 종료 = 단계 목표일, 동시에 글자 = 앞 단계와 동시), 있으면 그 단계의 작업입니다. 선행 단계를 비우면 같은 단계의 작업입니다.
-                목표일을 비운 단계는 작업 일정에 맞춥니다. 담당을 비우면 과제 담당입니다.</span>
+            <div id="tree-status" class="tree-status" aria-live="polite"></div>
+            <div class="table-scroll"><table class="tree-table" id="tree">
+                <thead><tr><th class="tree-name">단계 / 작업</th><th>담당</th><th>시작</th><th>목표 종료</th><th class="num">근무일</th><th>선행 · 동시</th><th class="tree-act"><span class="sr-only">편집</span></th></tr></thead>
+                <tbody id="tree-body"></tbody>
+            </table></div>
+            <div class="inline-btns"><button type="button" class="btn small" id="tree-add-stage"><svg class="ic"><use href="#i-plus" /></svg>단계 추가</button>
+                <label class="check tree-past-opt"><input type="checkbox" asp-for="Form.CompletePast" id="complete-past" />목표일이 지난 단계는 목표일로 완료 처리</label></div>
+            @* 간트 미리보기: 표와 같은 일정(서버 미리보기 값)을 막대로 보인다. 막대를 끌면 표의 날짜가 바뀐다(register.js) *@
+            <div class="tree-gantt" id="tree-gantt-box" hidden>
+                <div class="tree-gantt-head"><span class="label">간트 미리보기</span><span class="hint">작업 막대 끌기: 시작·종료 이동 · 단계 막대 오른쪽 끝 끌기: 목표일</span></div>
+                <div id="tree-gantt" class="gantt-host"></div>
+            </div>
+            <textarea asp-for="Form.PasteText" id="paste-text" hidden></textarea>
+            <span class="hint">Enter 아래에 새 줄 · Alt+→ 작업으로 · Alt+← 단계로 · 손잡이 끌기·Alt+↑↓ 순서 이동. 단계 목표일을 비우면 작업 일정에 맞추고, 작업이 없으면 미정. 작업 담당을 비우면 과제 담당</span>
         </div>
     }
 
     <div class="form-actions">
+        @if (Model.CanDelete)
+        {
+            @* 삭제 시트(사유·버전 확인)는 상세 화면에 한 벌만 둔다 — #delete 로 상세를 열면 바로 그 시트가 뜬다 *@
+            <a class="btn danger" id="edit-delete" href="@(Url.Page("/Projects/Detail", new { id = Model.Id }) + "#delete")"><svg class="ic"><use href="#i-trash" /></svg>삭제</a>
+            <span class="spacer"></span>
+        }
         <a class="btn" href="@(Model.IsNew ? Url.Page("/Projects/Index") : Url.Page("/Projects/Detail", new { id = Model.Id }))">취소</a>
         <button type="submit" class="btn primary">@(Model.IsNew ? "등록" : "저장")</button>
     </div>
@@ -148,7 +181,7 @@
     <script src="~/js/edit.js" asp-append-version="true"></script>
     @if (Model.IsNew)
     {
-        <script src="~/js/stage-draft.js" asp-append-version="true"></script>
-        <script src="~/js/project-paste.js" asp-append-version="true"></script>
+        <script src="~/js/gantt.js" asp-append-version="true"></script>
+        <script src="~/js/register.js" asp-append-version="true"></script>
     }
 }

@@ -28,7 +28,7 @@ public sealed class JsonDatabaseService
     public async Task<byte[]> ExportAsync(CancellationToken ct)
     {
         if (DbSetup.UseSqlServer(_config))
-            throw new RuleException("테이블별 JSON 내보내기는 SQLite 운영 DB에서만 지원합니다.");
+            throw new RuleException("테이블별 JSON 내보내기는 SQLite 운영 DB에서만 지원함");
 
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
@@ -74,31 +74,31 @@ public sealed class JsonDatabaseService
     public async Task RestoreAsync(Stream archiveStream, CancellationToken ct)
     {
         if (DbSetup.UseSqlServer(_config))
-            throw new RuleException("테이블별 JSON 복원은 SQLite 운영 DB에서만 지원합니다.");
+            throw new RuleException("테이블별 JSON 복원은 SQLite 운영 DB에서만 지원함");
 
         using var archiveData = new MemoryStream();
         await CopyBoundedAsync(archiveStream, archiveData, MaxArchiveBytes, ct);
         archiveData.Position = 0;
         using var zip = new ZipArchive(archiveData, ZipArchiveMode.Read, true);
         if (zip.Entries.Count is < 1 or > 500)
-            throw new RuleException("JSON 백업 파일의 항목 수가 올바르지 않습니다.");
-        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new RuleException("manifest.json 이 없는 JSON 백업입니다.");
+            throw new RuleException("JSON 백업 파일의 항목 수가 올바르지 않음");
+        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new RuleException("manifest.json 이 없는 JSON 백업");
         if (manifestEntry.Length > 4 * 1024 * 1024)
-            throw new RuleException("JSON 백업의 manifest 파일이 너무 큽니다.");
+            throw new RuleException("JSON 백업의 manifest 파일이 너무 큼");
         JsonManifest manifest;
         await using (var stream = manifestEntry.Open())
             manifest = await JsonSerializer.DeserializeAsync<JsonManifest>(stream, JsonOptions, ct)
-                ?? throw new RuleException("JSON 백업 정보를 읽을 수 없습니다.");
+                ?? throw new RuleException("JSON 백업 정보를 읽을 수 없음");
         if (manifest.FormatVersion != FormatVersion || !string.Equals(manifest.Provider, "SQLite", StringComparison.Ordinal))
-            throw new RuleException("지원하지 않는 JSON 백업 형식입니다.");
+            throw new RuleException("지원하지 않는 JSON 백업 형식");
         if (manifest.Tables.Count > 250 || manifest.Tables.Select(t => t.Name).Distinct(StringComparer.Ordinal).Count() != manifest.Tables.Count)
-            throw new RuleException("JSON 백업의 테이블 목록이 올바르지 않습니다.");
+            throw new RuleException("JSON 백업의 테이블 목록이 올바르지 않음");
         long expanded = manifestEntry.Length;
         foreach (var table in manifest.Tables)
         {
-            var entry = zip.GetEntry(table.File) ?? throw new RuleException($"JSON 백업에 테이블 파일이 없습니다: {table.Name}");
+            var entry = zip.GetEntry(table.File) ?? throw new RuleException($"JSON 백업에 테이블 파일이 없음: {table.Name}");
             expanded = checked(expanded + entry.Length);
-            if (expanded > MaxArchiveBytes) throw new RuleException("압축을 푼 JSON 백업이 허용 크기를 초과합니다.");
+            if (expanded > MaxArchiveBytes) throw new RuleException("압축을 푼 JSON 백업이 허용 크기를 초과");
         }
 
         using var scope = _scopes.CreateScope();
@@ -116,7 +116,7 @@ public sealed class JsonDatabaseService
             var currentNames = current.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             var backupNames = manifest.Tables.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             if (!currentNames.SequenceEqual(backupNames, StringComparer.Ordinal))
-                throw new RuleException("JSON 백업의 테이블 구성이 현재 DB와 다릅니다. 같은 앱 버전에서 만든 백업인지 확인하세요.");
+                throw new RuleException("JSON 백업의 테이블 구성이 현재 DB와 다름. 같은 앱 버전에서 만든 백업인지 확인");
 
             foreach (var table in manifest.Tables)
             {
@@ -124,26 +124,26 @@ public sealed class JsonDatabaseService
                 var schema = current.Single(t => t.Name == table.Name);
                 if (!schema.Columns.Select(c => c.Name).SequenceEqual(table.Columns, StringComparer.Ordinal)
                     || !schema.Columns.Select(c => c.Type).SequenceEqual(table.Types, StringComparer.OrdinalIgnoreCase))
-                    throw new RuleException($"테이블 구조가 달라 복원할 수 없습니다: {table.Name}");
+                    throw new RuleException($"테이블 구조가 달라 복원할 수 없음: {table.Name}");
 
                 await ExecuteAsync(connection, transaction, $"DELETE FROM {Quote(table.Name)};", ct);
                 var entry = zip.GetEntry(table.File)!;
                 await using var stream = entry.Open();
                 using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
                 if (document.RootElement.ValueKind != JsonValueKind.Array)
-                    throw new RuleException($"테이블 JSON 형식이 올바르지 않습니다: {table.Name}");
+                    throw new RuleException($"테이블 JSON 형식이 올바르지 않음: {table.Name}");
                 long count = 0;
                 foreach (var row in document.RootElement.EnumerateArray())
                 {
-                    if (row.ValueKind != JsonValueKind.Object) throw new RuleException($"행 형식이 올바르지 않습니다: {table.Name}");
+                    if (row.ValueKind != JsonValueKind.Object) throw new RuleException($"행 형식이 올바르지 않음: {table.Name}");
                     var values = row.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
                     if (values.Count != schema.Columns.Count || schema.Columns.Any(c => !values.ContainsKey(c.Name)))
-                        throw new RuleException($"열 구성이 올바르지 않습니다: {table.Name}");
+                        throw new RuleException($"열 구성이 올바르지 않음: {table.Name}");
                     await InsertRowAsync(connection, transaction, schema, values, ct);
                     count++;
                 }
                 if (count != table.Rows)
-                    throw new RuleException($"행 개수가 백업 정보와 다릅니다: {table.Name}");
+                    throw new RuleException($"행 개수가 백업 정보와 다름: {table.Name}");
             }
 
             // 외래 키가 깨진 JSON을 복원하지 않는다. FK가 꺼져 있는 동안에도 명시적으로 전체 검사를 수행한다.
@@ -153,7 +153,7 @@ public sealed class JsonDatabaseService
                 check.CommandText = "PRAGMA foreign_key_check;";
                 await using var reader = await check.ExecuteReaderAsync(ct);
                 if (await reader.ReadAsync(ct))
-                    throw new RuleException("복원 데이터의 관계(FK)가 올바르지 않아 복원을 취소했습니다.");
+                    throw new RuleException("복원 데이터의 관계(FK)가 올바르지 않아 복원을 취소함");
             }
             await transaction.CommitAsync(ct);
         }
@@ -253,7 +253,7 @@ public sealed class JsonDatabaseService
         JsonValueKind.False => 0L,
         JsonValueKind.Object when value.TryGetProperty("$blob", out var blob) && blob.ValueKind == JsonValueKind.String
             => Convert.FromBase64String(blob.GetString()!),
-        _ => throw new RuleException("JSON 백업에 지원하지 않는 값 형식이 있습니다.")
+        _ => throw new RuleException("JSON 백업에 지원하지 않는 값 형식이 있음")
     };
 
     private static async Task ExecuteAsync(DbConnection connection, DbTransaction? transaction, string sql, CancellationToken ct)
@@ -272,7 +272,7 @@ public sealed class JsonDatabaseService
         while ((read = await source.ReadAsync(buffer, ct)) > 0)
         {
             total += read;
-            if (total > limit) throw new RuleException("JSON 백업 파일이 허용 크기(512MB)를 초과합니다.");
+            if (total > limit) throw new RuleException("JSON 백업 파일이 허용 크기(512MB)를 초과");
             await target.WriteAsync(buffer.AsMemory(0, read), ct);
         }
     }

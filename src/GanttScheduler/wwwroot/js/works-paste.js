@@ -24,11 +24,11 @@
     function previewHtml(pv) {
         var okCount = pv.rows.length - pv.errorCount;
         var head = pv.errorCount
-            ? '<p class="form-error" data-paste-summary>' + icon('alert') + '<span>' + pv.rows.length + '줄 중 ' + pv.errorCount + '줄 문제. 고친 뒤 다시 확인하세요.</span></p>'
-            : '<p class="form-note" data-paste-summary>' + icon('check') + '<span>' + okCount + '개 작업을 \'' + esc(pv.stageName) + '\' 단계에 추가합니다.</span></p>';
+            ? '<p class="form-error" data-paste-summary>' + icon('alert') + '<span>' + pv.rows.length + '줄 중 ' + pv.errorCount + '줄 문제. 고친 뒤 다시 확인</span></p>'
+            : '<p class="form-note" data-paste-summary>' + icon('check') + '<span>' + okCount + '개 작업을 \'' + esc(pv.stageName) + '\' 단계에 추가함</span></p>';
         if (pv.newOwners.length) {
             head += '<p class="form-note" data-paste-new-owners>' + icon('user') + '<span>목록에 없는 담당 ' + pv.newOwners.length + '명(' + esc(pv.newOwners.join(', ')) +
-                ') 새 사용자로 등록됩니다. 오타인지 확인하세요.</span></p>';
+                ') 새 사용자로 등록됨. 오타인지 확인</span></p>';
         }
         return head + '<div class="table-scroll"><table class="simple-table rows-table" data-paste-table><thead><tr>' +
             '<th class="num">줄</th><th>작업명</th><th>담당</th><th>목표 시작</th><th>목표 종료</th><th>근무일</th><th>선행</th></tr></thead><tbody>' +
@@ -92,6 +92,8 @@
                     setSubmit();
                     timer = setTimeout(check, 500);
                 });
+                // 새 작업 팝업의 작업명 칸에 여러 줄을 붙여 넣고 넘어온 경우: 그 글로 바로 확인한다
+                if (ctx.text) { form.elements.text.value = ctx.text; setSubmit(); check(); }
                 if (!App.isMobile()) form.elements.text.focus();
             },
             onClose: function () { clearTimeout(timer); },
@@ -103,7 +105,7 @@
                     return false;
                 }
                 if (preview.errorCount) {
-                    var bad = new Error('문제 있는 줄 ' + preview.errorCount + '개 문제. 고친 뒤 다시 확인하세요.');
+                    var bad = new Error('문제 있는 줄 ' + preview.errorCount + '개 문제. 고친 뒤 다시 확인');
                     bad.field = 'text';
                     throw bad;
                 }
@@ -111,7 +113,7 @@
                     return { title: r.title, owner: r.owner, planStart: r.planStart, planEnd: r.planEnd, predecessor: r.predecessor, line: r.line };
                 });
                 await ctx.api('AddWorks', { stageId: stage.id, rows: rows, stageVersion: preview.stageVersion });
-                App.toast('작업 ' + rows.length + '개를 추가했습니다.');
+                App.toast('작업 ' + rows.length + '개 추가 완료');
             }
         });
     }

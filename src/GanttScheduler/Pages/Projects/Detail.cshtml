@@ -10,9 +10,15 @@
         @* 목록에서 들어왔으면 detail.js 가 브라우저 뒤로 가기로 바꿔 목록의 필터를 지킨다 *@
         <a class="btn icon" id="back-link" asp-page="/Projects/Index" aria-label="과제 목록"><svg class="ic"><use href="#i-left" /></svg></a>
         <h1 id="p-title">@Model.Project.Title</h1>
+        @if (Model.Project.GroupId is int gid)
+        {
+            <a class="chip accent" id="p-group" asp-page="/Groups/Detail" asp-route-id="@gid" title="이 과제가 묶인 프로젝트 — 함께 묶인 과제의 일정을 봄"><svg class="ic"><use href="#i-gantt" /></svg>@Model.Project.GroupName</a>
+        }
         @* 관심 과제: 담당이 아니어도 내 할 일의 새 소식과 알림을 받는다 (collab.js 가 누름을 처리한다) *@
         <button type="button" class="btn icon watch" id="watch-btn" data-watch="@Model.Project.Id" aria-pressed="@(Model.Watched ? "true" : "false")"
                 aria-label="@(Model.Watched ? "관심 과제에서 빼기" : "관심 과제로 두기")" title="@(Model.Watched ? "관심 과제에서 빼기" : "관심 과제로 두기")"><svg class="ic"><use href="#i-star" /></svg></button>
+        @* 주간 업무 사이트 등에 넣을 임베드 주소: 고르는 창에서 화면을 미리 보고 주소·iframe 태그를 복사한다(embed-share.js) *@
+        <button type="button" class="btn small" id="embed-btn" data-embed-project="@Model.Project.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
     </div>
 
     @* 다른 사용자가 이 과제를 바꿨거나 삭제했을 때의 안내 (자동으로 새로 고치지 않는다) *@
@@ -35,6 +41,7 @@
             <div class="seg small" id="view-mode" role="group" aria-label="보기 방식">
                 <button type="button" data-view="gantt"><svg class="ic"><use href="#i-gantt" /></svg>간트</button>
                 <button type="button" data-view="list"><svg class="ic"><use href="#i-list" /></svg>목록</button>
+                <button type="button" data-view="table" title="단계·작업을 한 표에서 고치고 한 번에 저장"><svg class="ic"><use href="#i-edit" /></svg>표 편집</button>
             </div>
             <div class="seg small" id="zoom" role="group" aria-label="간트 배율">
                 <button type="button" data-zoom="day">일</button>
@@ -42,7 +49,7 @@
                 <button type="button" data-zoom="month">월</button>
             </div>
             <button type="button" class="btn small" id="go-today">오늘</button>
-            <button type="button" class="btn small toggle" id="show-baseline" aria-pressed="false"><svg class="ic"><use href="#i-pin" /></svg>기준선</button>
+            <button type="button" class="btn small toggle" id="show-baseline" aria-pressed="false"><svg class="ic"><use href="#i-pin" /></svg>계획 일정</button>
             <button type="button" class="btn small toggle" id="show-links" aria-pressed="false"><svg class="ic"><use href="#i-link" /></svg>의존선</button>
             <span class="spacer"></span>
             @* 오늘 기준 예측과 목표가 다른 미착수 작업이 있을 때만 보인다 (서버가 센 ProjectView.ReplanCount) *@
@@ -65,13 +72,13 @@
                 <span><i class="lg late"></i>지연</span>
                 <span><i class="lg ghost"></i>시작 전</span>
                 <span><i class="lg ghost fc"></i>예상 지연</span>
-                <span><i class="lg fc"></i>예상 종료</span>
-                <span><i class="lg base"></i>기준선</span>
-                <span><i class="lg crit"></i>임계</span>
-                <span class="hide-sm">막대를 끌어 변경</span>
+                <span><i class="lg base"></i>계획 일정</span>
+                <span><i class="lg beyond"></i>단계 넘는 작업</span>
+                <span class="hide-sm">막대 끌기: 일정 변경 · 목표 막대 누르기: 일정 · 실적 막대 누르기: 진행</span>
             </div>
         </div>
         <div id="schedule-list" class="stage-list" hidden></div>
+        <div id="schedule-table" hidden></div>
     </section>
 
     <section class="tab-panel" id="tab-info" hidden></section>
@@ -142,6 +149,8 @@
     <script src="~/js/plan-preview.js" asp-append-version="true"></script>
     <script src="~/js/quick.js" asp-append-version="true"></script>
     <script src="~/js/works-paste.js" asp-append-version="true"></script>
+    <script src="~/js/table-edit.js" asp-append-version="true"></script>
     <script src="~/js/location-picker.js" asp-append-version="true"></script>
     <script src="~/js/detail.js" asp-append-version="true"></script>
+    <script src="~/js/embed-share.js" asp-append-version="true"></script>
 }

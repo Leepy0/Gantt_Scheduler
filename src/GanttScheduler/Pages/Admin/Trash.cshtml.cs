@@ -42,7 +42,7 @@ public class TrashModel : PageModel
     private async Task<IActionResult> Run(Func<Task> action)
     {
         if (!_me.IsAdmin)
-            return new JsonResult(new { ok = false, error = "관리자만 휴지통을 다룰 수 있습니다." }) { StatusCode = StatusCodes.Status403Forbidden };
+            return new JsonResult(new { ok = false, error = "관리자만 휴지통을 다룰 수 있음" }) { StatusCode = StatusCodes.Status403Forbidden };
         try
         {
             await action();
@@ -50,7 +50,7 @@ public class TrashModel : PageModel
         }
         catch (ConflictException)
         {
-            return new JsonResult(new { ok = false, conflict = true, error = "그 사이 이 과제가 복원되었거나 바뀌었습니다. 목록을 새로고침해 주세요." }) { StatusCode = StatusCodes.Status409Conflict };
+            return new JsonResult(new { ok = false, conflict = true, error = "그 사이 이 과제가 복원되었거나 바뀜. 목록 새로고침" }) { StatusCode = StatusCodes.Status409Conflict };
         }
         catch (RuleException ex)
         {
@@ -58,7 +58,7 @@ public class TrashModel : PageModel
         }
         catch (DbUpdateConcurrencyException)
         {
-            return new JsonResult(new { ok = false, conflict = true, error = "다른 사용자가 먼저 바꿨습니다. 화면을 새로고침해 주세요." }) { StatusCode = StatusCodes.Status409Conflict };
+            return new JsonResult(new { ok = false, conflict = true, error = "다른 사용자가 먼저 바꿈. 화면 새로고침" }) { StatusCode = StatusCodes.Status409Conflict };
         }
     }
 }

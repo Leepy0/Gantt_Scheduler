@@ -62,10 +62,10 @@ public class ImportModel : PageModel
 
     private ImportBook Read(IFormFile? file)
     {
-        if (file == null || file.Length == 0) throw new RuleException("가져올 Excel 파일을 선택해 주세요.", "file");
-        if (file.Length > ProjectImporter.MaxBytes) throw new RuleException($"파일이 너무 큽니다. {MaxMB}MB 까지 올릴 수 있습니다.", "file");
+        if (file == null || file.Length == 0) throw new RuleException("가져올 Excel 파일 선택", "file");
+        if (file.Length > ProjectImporter.MaxBytes) throw new RuleException($"파일이 너무 큼. {MaxMB}MB 까지 올릴 수 있음", "file");
         if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
-            throw new RuleException("Excel 통합 문서(.xlsx)만 올릴 수 있습니다. 이 화면에서 내려받은 양식에 적어 저장해 주세요.", "file");
+            throw new RuleException("Excel 통합 문서(.xlsx)만 올릴 수 있음. 이 화면에서 내려받은 양식에 적어 저장", "file");
         using var stream = file.OpenReadStream();
         return _importer.Read(stream);
     }

@@ -11,16 +11,16 @@
         @if (Model.Mode == WelcomeMode.Confirm)
         {
             <h1>@Model.CurrentName 님이 맞습니까?</h1>
-            <p class="muted">@(Model.ReconfirmDays)일 넘게 접속하지 않아 확인합니다. 이 기기(@Model.Ip)</p>
+            <p class="muted">@(Model.ReconfirmDays)일 넘게 접속하지 않아 확인함. 이 기기(@Model.Ip)</p>
             @if (Model.AdminMustRelink)
             {
-                @* IP 를 넘겨받은 사람이 '맞습니다' 한 번으로 관리자 권한을 얻지 않도록, 관리자 계정은 다시 연결을 받아야 한다 *@
+                @* IP 를 넘겨받은 사람이 '맞음' 한 번으로 관리자 권한을 얻지 않도록, 관리자 계정은 다시 연결을 받아야 한다 *@
                 <div class="form-note" id="admin-relink" role="status">
                     <svg class="ic"><use href="#i-alert" /></svg>
-                    <div><strong>관리자 계정은 이 화면에서 다시 확인할 수 없습니다.</strong>
+                    <div><strong>관리자 계정은 이 화면에서 다시 확인할 수 없음</strong>
                         본인이라면 다른 관리자에게 관리 &gt; 사용자에서 이 IP(@Model.Ip)를 다시 연결해 달라고 하거나,
-                        서버에서 <code>GanttScheduler.exe admin @(Model.CurrentName.Contains(' ') ? $"\"{Model.CurrentName}\"" : Model.CurrentName) --ip @Model.Ip</code> 를 실행하세요.
-                        본인이 아니면 아래에서 내 이름을 입력하세요.</div>
+                        서버에서 <code>GanttScheduler.exe admin @(Model.CurrentName.Contains(' ') ? $"\"{Model.CurrentName}\"" : Model.CurrentName) --ip @Model.Ip</code> 실행
+                        본인이 아니면 아래에서 내 이름 입력</div>
                 </div>
                 @if (Model.Error != null)
                 {
@@ -36,8 +36,8 @@
                     {
                         <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
                     }
-                    <button type="submit" class="btn primary block" id="confirm-yes">맞습니다</button>
-                    <a class="btn block" id="confirm-no" asp-page="/Welcome" asp-route-switch="1" asp-route-returnUrl="@Model.ReturnUrl">아닙니다 — 내 이름 입력</a>
+                    <button type="submit" class="btn primary block" id="confirm-yes">맞음</button>
+                    <a class="btn block" id="confirm-no" asp-page="/Welcome" asp-route-switch="1" asp-route-returnUrl="@Model.ReturnUrl">아님 — 내 이름 입력</a>
                 </form>
             }
         }
@@ -46,12 +46,12 @@
             if (Model.Mode == WelcomeMode.Switch)
             {
                 <h1>사용자 바꾸기</h1>
-                <p class="muted">이 기기(@Model.Ip)는 <strong>@Model.CurrentName</strong> 님. 다른 사람이면 이름을 입력하세요.</p>
+                <p class="muted">이 기기(@Model.Ip)는 <strong>@Model.CurrentName</strong> 님. 다른 사람이면 이름 입력</p>
             }
             else
             {
-                <h1>이름을 등록해 주세요</h1>
-                <p class="muted">이 기기(@Model.Ip) 처음 접속. 이름이 작성자·담당자로 표시됩니다.</p>
+                <h1>이름 등록</h1>
+                <p class="muted">이 기기(@Model.Ip) 처음 접속. 이름이 작성자·담당자로 표시됨</p>
             }
             <form method="post" class="form">
                 <input type="hidden" asp-for="ReturnUrl" />
@@ -63,7 +63,7 @@
                 <label class="field">
                     <span class="label">이름</span>
                     <input asp-for="Name" maxlength="50" autocomplete="name" required autofocus aria-describedby="name-note" />
-                    <span class="hint" id="name-note">기존 이름이면 그 사람에 연결됩니다 (동명이인·오타 주의).</span>
+                    <span class="hint" id="name-note">기존 이름이면 그 사람에 연결됨 (동명이인·오타 주의)</span>
                 </label>
                 @if (Model.LeaveAdminWarning != null)
                 {
@@ -71,7 +71,7 @@
                     <div class="form-warn" id="leave-admin" role="note">
                         <svg class="ic"><use href="#i-alert" /></svg>
                         <div>@Model.LeaveAdminWarning
-                            <label class="check"><input type="checkbox" name="LeaveAdmin" value="true" checked="@(Model.LeaveAdmin)" />확인했습니다. 다른 이름으로 바꿉니다</label></div>
+                            <label class="check"><input type="checkbox" name="LeaveAdmin" value="true" checked="@(Model.LeaveAdmin)" />확인함. 다른 이름으로 바꿈</label></div>
                     </div>
                 }
                 <div class="field" id="org-field" hidden>

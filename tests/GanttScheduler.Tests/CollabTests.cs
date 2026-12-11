@@ -207,11 +207,11 @@ public class CollabTests : IClassFixture<TestDb>
             Assert.Contains(id, await s.Projects.WatchedIdsAsync());
         }
         using (var s = _db.NewScope("김물류"))
-            await s.Projects.CommentAsync(new CommentInput(id, null, null, "현장 확인했습니다"));
+            await s.Projects.CommentAsync(new CommentInput(id, null, null, "현장 확인함"));
 
         var n = Assert.Single(await NotesAsync("관심자", id));
         Assert.Equal(NotifyKinds.Watch, n.Kind);
-        Assert.Equal("댓글: 현장 확인했습니다", n.Text);
+        Assert.Equal("댓글: 현장 확인함", n.Text);
         // 과제 담당도 받는다
         Assert.Equal(NotifyKinds.Project, Assert.Single(await NotesAsync("테스터", id)).Kind);
 
@@ -432,17 +432,17 @@ public class CollabTests : IClassFixture<TestDb>
         var (id, _) = await NewProjectAsync("알림 글 수정");
         var target = await UserIdAsync("글수정멘션");
         using (var s = _db.NewScope("김물류"))
-            await s.Projects.CommentAsync(new CommentInput(id, null, null, "비밀번호는 abc 입니다", new() { target }));
-        var commentId = await CommentIdAsync(id, "비밀번호는 abc 입니다");
-        Assert.Equal("댓글: 비밀번호는 abc 입니다", Assert.Single(await NotesAsync("글수정멘션", id)).Text);
-        Assert.Equal("댓글: 비밀번호는 abc 입니다", Assert.Single(await NotesAsync("테스터", id)).Text);
+            await s.Projects.CommentAsync(new CommentInput(id, null, null, "비밀번호는 abc", new() { target }));
+        var commentId = await CommentIdAsync(id, "비밀번호는 abc");
+        Assert.Equal("댓글: 비밀번호는 abc", Assert.Single(await NotesAsync("글수정멘션", id)).Text);
+        Assert.Equal("댓글: 비밀번호는 abc", Assert.Single(await NotesAsync("테스터", id)).Text);
 
         using (var s = _db.NewScope("김물류"))
-            await s.Projects.EditCommentAsync(new CommentEditInput(commentId, "비밀번호는 따로 전달합니다", new() { target }));
+            await s.Projects.EditCommentAsync(new CommentEditInput(commentId, "비밀번호는 따로 전달함", new() { target }));
 
         // 멘션 알림과 과제 담당 알림 모두 고친 글로 (메일 요약은 이 글을 싣는다)
-        Assert.Equal("댓글: 비밀번호는 따로 전달합니다", Assert.Single(await NotesAsync("글수정멘션", id)).Text);
-        Assert.Equal("댓글: 비밀번호는 따로 전달합니다", Assert.Single(await NotesAsync("테스터", id)).Text);
+        Assert.Equal("댓글: 비밀번호는 따로 전달함", Assert.Single(await NotesAsync("글수정멘션", id)).Text);
+        Assert.Equal("댓글: 비밀번호는 따로 전달함", Assert.Single(await NotesAsync("테스터", id)).Text);
         using (var s = _db.NewScope())
             Assert.DoesNotContain(await s.Db.Notifications.Where(n => n.ProjectId == id).Select(n => n.Text).ToListAsync(), t => t.Contains("abc"));
     }

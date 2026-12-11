@@ -269,6 +269,10 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("TitleRule")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("Categories");
@@ -469,6 +473,10 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Property<int?>("ParentId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
@@ -642,6 +650,9 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("LocationId")
                         .HasColumnType("INTEGER");
 
@@ -685,6 +696,8 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("DeletedAt");
 
                     b.HasIndex("DeletedById");
+
+                    b.HasIndex("GroupId");
 
                     b.HasIndex("LocationId");
 
@@ -747,6 +760,71 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("ProjectId");
 
                     b.ToTable("ProjectEquipments");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("ProjectGroups");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectPurpose", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ProjectPurposes");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.ProjectSnapshot", b =>
@@ -993,6 +1071,38 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.HasIndex("StageTemplateId");
 
                     b.ToTable("TemplateCheckItems");
+                });
+
+            modelBuilder.Entity("GanttScheduler.Domain.TemplateSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("TemplateSets");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.TemplateWork", b =>
@@ -1436,6 +1546,17 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("GanttScheduler.Domain.ProjectGroup", b =>
+                {
+                    b.HasOne("GanttScheduler.Domain.AppUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("GanttScheduler.Domain.ProjectSnapshot", b =>
                 {
                     b.HasOne("GanttScheduler.Domain.Project", "Project")
@@ -1537,6 +1658,17 @@ namespace GanttScheduler.Data.Migrations.Sqlite
                     b.Navigation("StageTemplate");
                 });
 
+            modelBuilder.Entity("GanttScheduler.Domain.TemplateSet", b =>
+                {
+                    b.HasOne("GanttScheduler.Domain.Category", "Category")
+                        .WithMany("TemplateSets")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("GanttScheduler.Domain.TemplateWork", b =>
                 {
                     b.HasOne("GanttScheduler.Domain.TemplateWork", "PredecessorTemplateWork")
@@ -1636,6 +1768,8 @@ namespace GanttScheduler.Data.Migrations.Sqlite
             modelBuilder.Entity("GanttScheduler.Domain.Category", b =>
                 {
                     b.Navigation("StageTemplates");
+
+                    b.Navigation("TemplateSets");
                 });
 
             modelBuilder.Entity("GanttScheduler.Domain.Project", b =>

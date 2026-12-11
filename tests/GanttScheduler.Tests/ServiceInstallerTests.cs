@@ -37,7 +37,7 @@ public class ServiceInstallerTests
     [InlineData(new[] { "install", "-port", "8080" }, "--port")]
     [InlineData(new[] { "install", "/port", "8080" }, "--port")]
     [InlineData(new[] { "install", "port", "8080" }, "--port")]
-    [InlineData(new[] { "install", "--port" }, "값을 적어")]
+    [InlineData(new[] { "install", "--port" }, "값 입력")]
     [InlineData(new[] { "install", "--port", "80a" }, "1~65535")]
     [InlineData(new[] { "install", "--port", "70000" }, "1~65535")]
     [InlineData(new[] { "install", "--prot", "8080" }, "알 수 없는")]

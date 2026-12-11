@@ -44,6 +44,8 @@ public partial class HttpTests
         Assert.Equal(4, saved[1].GetProperty("gapWorkDays").GetInt32());
         Assert.Equal(JsonValueKind.Null, saved[2].GetProperty("gapWorkDays").ValueKind);
 
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _factory.Db.NewScope()) await b.Projects.SetBaselineAsync(id);
         // 이미 정한 목표일을 사유 없이 바꾸면 400 과 사유 칸
         var noReason = await client.SendAsync(Json(token, "SaveSchedule", new
         {
@@ -75,7 +77,7 @@ public partial class HttpTests
             projectId = id, rows = new[] { new { stageId = Sid(2), targetDate = "2026-10-09", completedDate = (string?)null } },
         }));
         rows = (await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows");
-        Assert.Equal("목표일이 휴일(한글날)입니다.", rows[2].GetProperty("targetNote").GetString());
+        Assert.Equal("목표일이 휴일(한글날)", rows[2].GetProperty("targetNote").GetString());
         var last = Sid(2);
         using var s = _factory.Db.NewScope();
         Assert.Null((await s.Db.Stages.FirstAsync(x => x.Id == last)).TargetDate);
@@ -182,8 +184,8 @@ public partial class HttpTests
         Assert.True(meta.GetProperty("form").GetProperty("stageTargets")[0].GetProperty("kept").GetBoolean());
 
         // 수정 화면에는 초안 표가 없다 (상세의 단계 일정 편집을 쓴다)
-        Assert.DoesNotContain("id=\"draft\"", await client.GetStringAsync("/Projects/Edit?id=1"));
-        Assert.Contains("stage-draft.js", html);
+        Assert.DoesNotContain("id=\"tree-body\"", await client.GetStringAsync("/Projects/Edit?id=1"));
+        Assert.Contains("register.js", html);
     }
 
     [Fact]

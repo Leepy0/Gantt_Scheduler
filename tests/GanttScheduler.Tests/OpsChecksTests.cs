@@ -305,7 +305,7 @@ public sealed class OpsChecksTests : IDisposable
         Directory.CreateDirectory(data);
         File.WriteAllText(Path.Combine(data, "state.json"), System.Text.Json.JsonSerializer.Serialize(new UpdateState
         {
-            StartFailure = new StartFailure("0.3.1", "0.3.0", "새 버전이 시작되지 않아 되돌렸습니다.", null, true, DateTime.UtcNow),
+            StartFailure = new StartFailure("0.3.1", "0.3.0", "새 버전이 시작되지 않아 되돌림", null, true, DateTime.UtcNow),
             Latest = new ReleaseInfo("0.3.2", "x.zip", null, 0, null, null, null, "S1", null),
         }));
         var alerts = await Make().Alerts.ForAdminAsync(k.Db);
@@ -323,7 +323,7 @@ public sealed class OpsChecksTests : IDisposable
         Directory.CreateDirectory(data);
         File.WriteAllText(Path.Combine(data, "state.json"), System.Text.Json.JsonSerializer.Serialize(new UpdateState
         {
-            History = { new UpdateLog(now.AddDays(-1), "apply", "0.3.0", "0.3.1", "평영", false, "파일이 잠겨 있습니다.") },
+            History = { new UpdateLog(now.AddDays(-1), "apply", "0.3.0", "0.3.1", "평영", false, "파일이 잠겨 있음") },
             CheckFailedSince = now.AddDays(-4),
             CheckedAt = now.AddHours(-2),
             CheckError = "연결 시간 초과",
@@ -401,8 +401,8 @@ public sealed class OpsChecksTests : IDisposable
         var at = DateTime.UtcNow.AddHours(-1);
         File.WriteAllText(Path.Combine(data, "state.json"), System.Text.Json.JsonSerializer.Serialize(new UpdateState
         {
-            History = { new UpdateLog(at, "apply", "0.3.0", "0.3.1", "자동", false, "새 버전이 시작되지 않아 되돌렸습니다.") },
-            StartFailure = new StartFailure("0.3.1", "0.3.0", "새 버전이 시작되지 않아 되돌렸습니다.", null, true, at),
+            History = { new UpdateLog(at, "apply", "0.3.0", "0.3.1", "자동", false, "새 버전이 시작되지 않아 되돌림") },
+            StartFailure = new StartFailure("0.3.1", "0.3.0", "새 버전이 시작되지 않아 되돌림", null, true, at),
         }));
         var k = Make();
         Assert.Equal("v0.3.1 시작 실패", Assert.Single(await k.Alerts.ForAdminAsync(k.Db), a => a.Key == "update-failed").Text);
@@ -414,7 +414,7 @@ public sealed class OpsChecksTests : IDisposable
 
         // 닫은 뒤에 생긴 새 실패는 알린다
         var state = System.Text.Json.JsonSerializer.Deserialize<UpdateState>(File.ReadAllText(Path.Combine(data, "state.json")))!;
-        state.History.Add(new UpdateLog(DateTime.UtcNow.AddMinutes(1), "apply", "0.3.0", "0.3.2", "평영", false, "파일이 잠겨 있습니다."));
+        state.History.Add(new UpdateLog(DateTime.UtcNow.AddMinutes(1), "apply", "0.3.0", "0.3.2", "평영", false, "파일이 잠겨 있음"));
         File.WriteAllText(Path.Combine(data, "state.json"), System.Text.Json.JsonSerializer.Serialize(state));
         Assert.Equal("업데이트 실패", Assert.Single(await Make().Alerts.ForAdminAsync(k.Db), a => a.Key == "update-failed").Text);
     }

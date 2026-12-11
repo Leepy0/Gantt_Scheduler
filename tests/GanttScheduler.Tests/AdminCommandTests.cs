@@ -113,7 +113,7 @@ public class AdminCommandTests
             var args = new[] { "admin", "복구관리자", "--ip", "10.78.0.1", "--contentRoot", root, "--environment", "Test" };
 
             Assert.Equal(0, await AdminCommand.RunAsync(args));
-            Assert.Contains("관리자로 지정했습니다", output.ToString());
+            Assert.Contains("관리자로 지정함", output.ToString());
             using (var ctx = db.Open())
             {
                 var user = await ctx.Users.Include(u => u.Addresses).SingleAsync(u => u.Name == "복구관리자");

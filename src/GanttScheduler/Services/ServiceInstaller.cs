@@ -54,7 +54,7 @@ public static class ServiceInstaller
             string? value = null;
             var eq = raw.IndexOf('=');
             if (raw.StartsWith("--", StringComparison.Ordinal) && eq > 2) { key = raw[..eq]; value = raw[(eq + 1)..]; }
-            string Value() => value ?? (i + 1 < args.Length ? Normalize(args[++i]) : throw new ArgumentException($"{key} 다음에 값을 적어 주세요. {Usage}"));
+            string Value() => value ?? (i + 1 < args.Length ? Normalize(args[++i]) : throw new ArgumentException($"{key} 다음에 값 입력. {Usage}"));
             switch (key.ToLowerInvariant())
             {
                 case "--pause":
@@ -69,7 +69,7 @@ public static class ServiceInstaller
                 case "--port" when install:
                     var text = Value();
                     if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port is < 1 or > 65535)
-                        throw new ArgumentException($"--port 에는 1~65535 사이의 숫자를 지정해 주세요: '{text}'" + Environment.NewLine + Usage);
+                        throw new ArgumentException($"--port 에는 1~65535 사이의 숫자 지정: '{text}'" + Environment.NewLine + Usage);
                     break;
                 case "--remoteip" when install:
                     remote = RemoteIp(Value());
@@ -92,11 +92,11 @@ public static class ServiceInstaller
 
     private static string UnknownHint(string arg)
     {
-        if (arg.All(char.IsAsciiDigit)) return $"'{arg}' 을(를) 알 수 없습니다. 포트는 --port {arg} 처럼 앞에 --port 를 붙여 적어 주세요.";
+        if (arg.All(char.IsAsciiDigit)) return $"'{arg}' 을(를) 알 수 없음. 포트는 --port {arg} 처럼 앞에 --port 를 붙여 입력";
         var bare = arg.TrimStart('-', '/');
         if (bare.Length > 0 && !arg.StartsWith("--", StringComparison.Ordinal) && new[] { "port", "name", "remoteip", "system", "pause" }.Contains(bare.ToLowerInvariant()))
-            return $"'{arg}' 을(를) 알 수 없습니다. --{bare.ToLowerInvariant()} 처럼 하이픈 두 개로 적어 주세요.";
-        return $"'{arg}' 을(를) 알 수 없는 인자입니다.";
+            return $"'{arg}' 을(를) 알 수 없음. --{bare.ToLowerInvariant()} 처럼 하이픈 두 개로 입력";
+        return $"'{arg}' 을(를) 알 수 없는 인자";
     }
 
     // 서비스로 시작될 때 SCM 이 넘기는 인자(--service <이름>)에서 서비스 이름을 읽는다. 없으면 서비스가 아니다
@@ -121,7 +121,7 @@ public static class ServiceInstaller
         var old = $"(A;;RPLC;;;{sid})";
         var at = sddl.IndexOf(old, StringComparison.OrdinalIgnoreCase);
         if (at >= 0) return sddl[..at] + ace + sddl[(at + old.Length)..];
-        if (!sddl.StartsWith("D:", StringComparison.Ordinal)) throw new FormatException("서비스 보안 설명자 형식을 알 수 없습니다: " + sddl);
+        if (!sddl.StartsWith("D:", StringComparison.Ordinal)) throw new FormatException("서비스 보안 설명자 형식을 알 수 없음: " + sddl);
         var sacl = sddl.IndexOf("S:(", StringComparison.Ordinal);   // 감사 설정(SACL)이 있으면 그 앞에 넣는다
         return sacl < 0 ? sddl + ace : sddl[..sacl] + ace + sddl[sacl..];
     }
@@ -136,7 +136,7 @@ public static class ServiceInstaller
         {
             if (part.Equals("LocalSubnet", StringComparison.OrdinalIgnoreCase)) list.Add("LocalSubnet");
             else if (AccessOptions.TryParseNetwork(part, out var net)) list.Add(part.Contains('/') ? net.ToString() : net.BaseAddress.ToString());
-            else throw new ArgumentException($"--remoteip 의 '{part}' 을(를) 해석할 수 없습니다. 10.0.0.0/8,192.168.1.0/24 처럼 쉼표로 구분한 CIDR 이나 주소로 적어 주세요.");
+            else throw new ArgumentException($"--remoteip 의 '{part}' 을(를) 해석할 수 없음. 10.0.0.0/8,192.168.1.0/24 처럼 쉼표로 구분한 CIDR 이나 주소로 입력");
         }
         return list.Count == 0 ? null : string.Join(",", list);
     }
@@ -149,10 +149,10 @@ public static class ServiceInstaller
         var cidrs = parts.Where(x => !x.Equals("LocalSubnet", StringComparison.OrdinalIgnoreCase)).ToList();
         const string where = "appsettings.Production.json 의 Access:AllowedNetworks";
         if (cidrs.Count == parts.Length)
-            return $"앱에서도 같은 대역만 받으려면 {where} 에 같은 값을 적습니다.";
-        return $"앱에서도 같은 대역만 받으려면 {where} 에 서버가 속한 대역을 10.1.0.0/16 처럼 CIDR 로 적습니다" +
+            return $"앱에서도 같은 대역만 받으려면 {where} 에 같은 값을 기록";
+        return $"앱에서도 같은 대역만 받으려면 {where} 에 서버가 속한 대역을 10.1.0.0/16 처럼 CIDR 로 기록" +
                (cidrs.Count > 0 ? $"(나머지 {string.Join(",", cidrs)} 와 함께)" : "") +
-               ". LocalSubnet 은 방화벽 전용이라 앱 설정에 적으면 서버가 시작하지 않습니다.";
+               ". LocalSubnet 은 방화벽 전용이라 앱 설정에 적으면 서버가 시작하지 않음";
     }
 
     // 방화벽 인바운드 규칙 추가 명령(netsh 인자). remoteIp 가 없으면 모든 주소에서 받는다
@@ -185,7 +185,7 @@ public static class ServiceInstaller
             try
             {
                 Console.WriteLine();
-                Console.WriteLine("예기치 않은 오류로 끝납니다: " + e.ExceptionObject);
+                Console.WriteLine("예기치 않은 오류로 끝남: " + e.ExceptionObject);
                 log?.Flush();
                 if (pause) WaitEnter();
             }
@@ -198,7 +198,7 @@ public static class ServiceInstaller
         {
             if (!OperatingSystem.IsWindows())
             {
-                Console.WriteLine("Windows 에서만 서비스로 등록할 수 있습니다.");
+                Console.WriteLine("Windows 에서만 서비스로 등록할 수 있음");
                 return 1;
             }
             // 인자는 권한 확인 창을 띄우기 전에 읽는다 — 잘못 적었으면 이 창에서 바로 알린다
@@ -228,7 +228,7 @@ public static class ServiceInstaller
         try { while (Console.KeyAvailable) Console.ReadKey(intercept: true); }
         catch (Exception) { /* 입력이 콘솔이 아니면 비울 것이 없다 */ }
         Console.WriteLine();
-        Console.WriteLine("Enter 를 누르면 닫습니다.");
+        Console.WriteLine("Enter 를 누르면 닫음");
         Console.ReadLine();
     }
 
@@ -261,7 +261,7 @@ public static class ServiceInstaller
     [SupportedOSPlatform("windows")]
     private static (int Code, bool ShownElsewhere) Elevate(string[] args, string? logPath)
     {
-        Console.WriteLine("관리자 권한이 필요합니다. 권한 확인 창에서 '예'를 눌러 주세요. 결과는 새로 열리는 관리자 창에 나옵니다.");
+        Console.WriteLine("관리자 권한이 필요. 권한 확인 창에서 '예' 누르기. 결과는 새로 열리는 관리자 창에 나옴");
         var exe = Environment.ProcessPath!;
         // 권한 상승한 프로세스는 작업 폴더가 System32 로 바뀔 수 있어 프로그램 폴더로 정해 준다
         var psi = new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WorkingDirectory = AppContext.BaseDirectory };
@@ -270,20 +270,20 @@ public static class ServiceInstaller
         Process p;
         try
         {
-            p = Process.Start(psi) ?? throw new InvalidOperationException("관리자 창을 열지 못했습니다.");
+            p = Process.Start(psi) ?? throw new InvalidOperationException("관리자 창을 열지 못함");
         }
         catch (Win32Exception ex)
         {
             Console.WriteLine();
             if (ex.NativeErrorCode == 1223)   // ERROR_CANCELLED: 권한 확인 창에서 '아니요'
-                Console.WriteLine("권한 확인이 취소되어 아무것도 바꾸지 않았습니다.");
+                Console.WriteLine("권한 확인이 취소되어 아무것도 바꾸지 않음");
             else
             {
-                Console.WriteLine($"관리자 권한으로 다시 실행하지 못했습니다: {ex.Message} (코드 {ex.NativeErrorCode})");
+                Console.WriteLine($"관리자 권한으로 다시 실행하지 못함: {ex.Message} (코드 {ex.NativeErrorCode})");
                 if (IsNetworkPath(exe))
-                    Console.WriteLine("  - 프로그램이 네트워크 드라이브에 있습니다. 관리자 권한으로는 연결된 드라이브가 보이지 않을 수 있으니 서버의 로컬 디스크(예: D:\\GanttScheduler)에 풀어 주세요.");
+                    Console.WriteLine("  - 프로그램이 네트워크 드라이브에 있음. 관리자 권한으로는 연결된 드라이브가 보이지 않을 수 있으니 서버의 로컬 디스크(예: D:\\GanttScheduler)에 풀기");
             }
-            Console.WriteLine("  - 시작 메뉴에서 '명령 프롬프트'를 마우스 오른쪽 단추 > '관리자 권한으로 실행'으로 연 뒤, 이 폴더로 이동해 같은 명령을 다시 실행해 보세요.");
+            Console.WriteLine("  - 시작 메뉴에서 '명령 프롬프트'를 마우스 오른쪽 단추 > '관리자 권한으로 실행'으로 연 뒤, 이 폴더로 이동해 같은 명령을 다시 실행해 보기");
             return (1, false);
         }
         using (p)
@@ -292,7 +292,7 @@ public static class ServiceInstaller
             if (p.ExitCode == 0) return (0, true);
             // 실패했으면 관리자 창이 이유를 보여 주고 기다렸다. 그 창이 그보다 먼저 닫혔을 수도 있으니(예기치 않은 종료) 기록 끝부분을 여기에도 보인다
             Console.WriteLine();
-            Console.WriteLine($"관리자 창의 작업이 실패했습니다 (코드 {p.ExitCode}).");
+            Console.WriteLine($"관리자 창의 작업이 실패 (코드 {p.ExitCode})");
             var tail = logPath == null ? null : InstallLog.Tail(logPath, 15);
             if (tail != null)
             {
@@ -317,7 +317,7 @@ public static class ServiceInstaller
 
     private static string CheckName(string name) =>
         Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_.-]{0,60}$") ? name
-            : throw new ArgumentException("서비스 이름은 영문자로 시작하는 영문·숫자여야 합니다: " + name);
+            : throw new ArgumentException("서비스 이름은 영문자로 시작하는 영문·숫자여야 함: " + name);
 
     private static int Install(Options o)
     {
@@ -325,14 +325,14 @@ public static class ServiceInstaller
         var account = system ? "LocalSystem" : $"NT SERVICE\\{name}";
         var dir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var exe = Path.Combine(dir, "GanttScheduler.exe");
-        if (!File.Exists(exe)) throw new FileNotFoundException("배포 패키지(zip)를 푼 폴더의 GanttScheduler.exe 로 실행해 주세요.");
+        if (!File.Exists(exe)) throw new FileNotFoundException("배포 패키지(zip)를 푼 폴더의 GanttScheduler.exe 로 실행");
 
         Console.WriteLine($"{DisplayName} 서비스 등록");
-        Console.WriteLine($"  폴더   {dir}");
-        Console.WriteLine($"  이름   {name}");
-        Console.WriteLine($"  포트   {port}");
-        Console.WriteLine($"  계정   {account}");
-        Console.WriteLine($"  허용   {remote ?? "모든 주소 (--remoteip 로 제한)"}");
+        Console.WriteLine($" 폴더   {dir}");
+        Console.WriteLine($" 이름   {name}");
+        Console.WriteLine($" 포트   {port}");
+        Console.WriteLine($" 계정   {account}");
+        Console.WriteLine($" 허용   {remote ?? "모든 주소 (--remoteip 로 제한)"}");
         Console.WriteLine();
 
         var exists = Sc("query", name).Code == 0;
@@ -343,7 +343,7 @@ public static class ServiceInstaller
 
         // 다른 프로그램(IIS 등)이 포트를 쓰고 있으면 서비스가 뜨자마자 죽으므로 먼저 확인한다
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port))
-            throw new InvalidOperationException($"포트 {port} 을 다른 프로그램이 쓰고 있습니다. 다른 포트로 등록해 주세요 (예: install --port 8080).");
+            throw new InvalidOperationException($"포트 {port} 을 다른 프로그램이 쓰고 있음. 다른 포트로 등록 (예: install --port 8080)");
 
         var bin = BinPath(exe, name, port);
         Step(exists ? "서비스 설정 변경" : "서비스 등록", () =>
@@ -374,9 +374,9 @@ public static class ServiceInstaller
             {
                 Must(Exec("icacls.exe", dir, "/grant", $"{account}:(OI)(CI)M", "/Q"));
                 var sid = Regex.Match(Must(Sc("showsid", name)), @"S-1-5-80(-\d+)+").Value;
-                if (sid.Length == 0) throw new InvalidOperationException("서비스 계정의 SID 를 알 수 없습니다.");
+                if (sid.Length == 0) throw new InvalidOperationException("서비스 계정의 SID 를 알 수 없음");
                 var sddl = Must(Sc("sdshow", name)).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("D:", StringComparison.Ordinal))
-                    ?? throw new InvalidOperationException("서비스 보안 설명자를 읽지 못했습니다.");
+                    ?? throw new InvalidOperationException("서비스 보안 설명자를 읽지 못함");
                 Must(Sc("sdset", name, AddStartRight(sddl, sid)));
             });
         }
@@ -395,7 +395,7 @@ public static class ServiceInstaller
         {
             Must(Sc("start", name));
             started = WaitHealthy(name, port, TimeSpan.FromSeconds(120));
-            if (!started) throw new InvalidOperationException("서비스가 시작되지 않았습니다.");
+            if (!started) throw new InvalidOperationException("서비스가 시작되지 않음");
         }, required: false);
 
         Console.WriteLine();
@@ -408,14 +408,14 @@ public static class ServiceInstaller
                 Console.WriteLine(string.Join(Environment.NewLine, File.ReadLines(errorFile).Take(12)));
                 Console.WriteLine();
             }
-            Console.WriteLine("서비스는 등록됐지만 시작하지 못했습니다.");
-            Console.WriteLine("  - appsettings.Production.json 의 DB 연결 문자열을 확인하세요.");
-            Console.WriteLine($"  - Windows 인증(Trusted_Connection)을 쓰면 SQL Server 에 '{(system ? "NT AUTHORITY\\SYSTEM" : account)}' 로그인이 있어야 합니다.");
-            Console.WriteLine("  - 고친 뒤 이 명령을 다시 실행하면 됩니다.");
+            Console.WriteLine("서비스는 등록됐지만 시작하지 못함");
+            Console.WriteLine("  - appsettings.Production.json 의 DB 연결 문자열 확인");
+            Console.WriteLine($"  - Windows 인증(Trusted_Connection)을 쓰면 SQL Server 에 '{(system ? "NT AUTHORITY\\SYSTEM" : account)}' 로그인이 있어야 함");
+            Console.WriteLine("  - 고친 뒤 이 명령을 다시 실행하면 됨");
             return 1;
         }
         Console.WriteLine("완료. 이 서버의 브라우저에서 확인: http://localhost" + (port == 80 ? "" : ":" + port) + "/");
-        Console.WriteLine("다른 PC 에서는 http://<서버 이름 또는 IP>" + (port == 80 ? "" : ":" + port) + "/ 로 접속합니다.");
+        Console.WriteLine("다른 PC 에서는 http://<서버 이름 또는 IP>" + (port == 80 ? "" : ":" + port) + "/ 로 접속함");
         if (remote != null) Console.WriteLine(AllowedNetworksHint(remote));
         return 0;
     }
@@ -425,14 +425,14 @@ public static class ServiceInstaller
         var name = o.Name;
         if (Sc("query", name).Code != 0)
         {
-            Console.WriteLine($"'{name}' 서비스가 등록되어 있지 않습니다.");
+            Console.WriteLine($"'{name}' 서비스가 등록되어 있지 않음");
             return 0;
         }
         Step("서비스 중지", () => Stop(name));
         Step("서비스 제거", () => Must(Sc("delete", name)));
         Step("방화벽 규칙 제거", () => Exec("netsh.exe", "advfirewall", "firewall", "delete", "rule", $"name={name}"), required: false);
         Console.WriteLine();
-        Console.WriteLine("완료. 프로그램 폴더와 데이터(App_Data)는 그대로 두었습니다.");
+        Console.WriteLine("완료. 프로그램 폴더와 데이터(App_Data)는 그대로 둠");
         return 0;
     }
 
@@ -453,7 +453,7 @@ public static class ServiceInstaller
         var dots = new Progress();
         while (StateOf(Sc("query", name).Output) is { } state && state != "STOPPED")
         {
-            if (DateTime.UtcNow > until) throw new TimeoutException("서비스가 멈추지 않습니다. 작업 관리자에서 GanttScheduler.exe 를 끝낸 뒤 다시 실행해 주세요.");
+            if (DateTime.UtcNow > until) throw new TimeoutException("서비스가 멈추지 않음. 작업 관리자에서 GanttScheduler.exe 를 끝낸 뒤 다시 실행");
             Thread.Sleep(500);
             dots.Tick();
         }
@@ -517,7 +517,7 @@ public static class ServiceInstaller
     private static (int Code, string Output) Sc(params string[] args) => Exec("sc.exe", args);
 
     private static string Must((int Code, string Output) result) =>
-        result.Code == 0 ? result.Output : throw new InvalidOperationException(result.Output.Trim().Length > 0 ? result.Output.Trim() : $"명령이 실패했습니다 (코드 {result.Code}).");
+        result.Code == 0 ? result.Output : throw new InvalidOperationException(result.Output.Trim().Length > 0 ? result.Output.Trim() : $"명령이 실패 (코드 {result.Code})");
 
     private static (int Code, string Output) Exec(string file, params string[] args)
     {
@@ -532,7 +532,7 @@ public static class ServiceInstaller
         }
         catch (Exception) { /* 기본 인코딩으로 읽는다 */ }
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException(file + " 을 실행하지 못했습니다.");
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException(file + " 을 실행하지 못함");
         var error = p.StandardError.ReadToEndAsync();
         var output = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
@@ -550,7 +550,7 @@ public static class ServiceInstaller
             var until = DateTime.UtcNow + timeout;
             while (StateOf(Sc("query", name).Output) is { } state && state != "STOPPED")
             {
-                if (DateTime.UtcNow > until) return "서비스가 멈추지 않습니다 (" + state + ")";
+                if (DateTime.UtcNow > until) return "서비스가 멈추지 않음 (" + state + ")";
                 Thread.Sleep(500);
             }
             return null;

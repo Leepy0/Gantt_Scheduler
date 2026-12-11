@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GanttScheduler.Services;
 
-// 기준선 차수 이력 (규칙 12). 확정할 때마다 Baseline 한 차수를 더하고, Stage.BaselineDate 등 기존 열은 '최신 차수'의 사본으로 둔다.
+// 계획 일정 차수 이력 (규칙 12). 확정할 때마다 Baseline 한 차수를 더하고, Stage.BaselineDate 등 기존 열은 '최신 차수'의 사본으로 둔다.
 // 상세 화면은 비교 기준(차수)을 골라 그 차수 대비 +n일을 볼 수 있다(서버가 기준값만 바꿔 같은 규칙으로 센다)
 public partial class ProjectService
 {
-    // 과제의 기준선 차수 (최신 순)
+    // 과제의 계획 일정 차수 (최신 순)
     public async Task<List<BaselineView>> BaselinesAsync(int projectId) =>
         (await _db.Baselines.AsNoTracking().Where(b => b.ProjectId == projectId)
             .Select(b => new { b.No, b.At, User = b.User!.Name, b.Reason }).ToListAsync())
@@ -37,9 +37,9 @@ public partial class ProjectService
     }
 }
 
-// 기존 데이터 이전: 차수 이력이 생기기 전에 확정한 과제(BaselineAt 은 있는데 차수가 없음)에 지금의 기준선 열로 1차를 만든다.
+// 기존 데이터 이전: 차수 이력이 생기기 전에 확정한 과제(BaselineAt 은 있는데 차수가 없음)에 지금의 계획 일정 열로 1차를 만든다.
 // 서버 시작 단계(StartupWork → DbInitializer)에서 돌고, 이미 차수가 있는 과제는 건너뛰므로 여러 번 돌아도 같다(멱등).
-// 확정한 사람·사유는 마지막 '기준선 확정' 활동에서 가져오고, 없으면 과제 담당자로 둔다
+// 확정한 사람·사유는 마지막 '계획 일정 확정' 활동에서 가져오고, 없으면 과제 담당자로 둔다
 public static class BaselineHistory
 {
     public static async Task<int> EnsureFirstRoundsAsync(AppDb db)

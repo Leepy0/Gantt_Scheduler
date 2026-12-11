@@ -76,7 +76,7 @@ public class EarlyWarningRulesTests
     }
 
     [Fact]
-    public void 기준선_대비_밀림은_RiskSlipDays_이상부터_이유다()
+    public void 계획일정_대비_밀림은_RiskSlipDays_이상부터_이유다()
     {
         Project Slip(int days) => NewProject(new Stage { TargetDate = D(30 + days), BaselineDate = D(30) });
         Assert.DoesNotContain(Rules.RiskReasons(Slip(Rules.RiskSlipDays - 1), Today), x => x.Kind == "slip");

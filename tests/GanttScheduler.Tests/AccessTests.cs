@@ -146,7 +146,7 @@ public class AccessTests : IClassFixture<TestDb>
             (await s.Db.UserAddresses.SingleAsync(a => a.Ip == "10.67.1.1")).LastSeenAt = old;
             await s.Db.SaveChangesAsync();
         }
-        // DHCP 로 넘겨받은 사람이 '맞습니다' 한 번으로 관리자가 되지 않게
+        // DHCP 로 넘겨받은 사람이 '맞음' 한 번으로 관리자가 되지 않게
         using (var s = db.NewScope())
         {
             var ex = await Assert.ThrowsAsync<RuleException>(() => s.Users.ConfirmAsync("10.67.1.1"));
@@ -231,7 +231,7 @@ public class AccessTests : IClassFixture<TestDb>
         foreach (var call in calls)
         {
             var ex = await Assert.ThrowsAsync<RuleException>(call);
-            Assert.Equal("관리자만 변경할 수 있습니다.", ex.Message);
+            Assert.Equal("관리자만 변경할 수 있음", ex.Message);
         }
         Assert.False((await s.Db.Users.SingleAsync(u => u.Name == "일반사용자")).IsAdmin);
     }
@@ -248,15 +248,19 @@ public class AccessTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public async Task 과제_삭제는_담당자_등록자_관리자만_할_수_있다()
+    public async Task 과제_삭제는_관리자만_할_수_있다()
     {
         var id = await NewProjectAsync("테스트 삭제 권한", owner: "삭제담당");
         using (var s = _db.NewScope("지나가는사람"))
             await Assert.ThrowsAsync<RuleException>(() => s.Projects.DeleteAsync(id));
         Assert.NotNull(await ViewAsync(id));
 
-        // 담당자는 지울 수 있다
+        // 담당자도 지울 수 없다 — 진행하지 않을 과제는 중단으로 바꾼다
         using (var s = _db.NewScope("삭제담당"))
+            await Assert.ThrowsAsync<RuleException>(() => s.Projects.DeleteAsync(id));
+        Assert.NotNull(await ViewAsync(id));
+
+        using (var s = _db.NewScope("관리자", admin: true))
             await s.Projects.DeleteAsync(id);
         using (var s = _db.NewScope())
             Assert.Null(await s.Projects.ViewAsync(id));
@@ -366,6 +370,8 @@ public class AccessTests : IClassFixture<TestDb>
     public async Task 저장에_실패하면_새_담당자_이름이_남지_않는다()
     {
         var id = await NewProjectAsync("테스트 유령 담당자");
+        // 사유는 계획 일정을 확정한 뒤에만 받는다(Rules.NeedsChangeReason)
+        using (var b = _db.NewScope()) await b.Projects.SetBaselineAsync(id);
         var view = await ViewAsync(id);
         var stage = view.Stages[0];
         using (var s = _db.NewScope())

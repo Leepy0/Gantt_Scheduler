@@ -97,6 +97,17 @@ public class RulesTests
     }
 
     [Fact]
+    public void 단계_넘는_작업은_목표_종료가_단계_목표일보다_늦은_만큼()
+    {
+        var stage = new Stage { TargetDate = D(2) };
+        Assert.Equal(4, Rules.BeyondStageDays(Work(-4, 6), stage));
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 2), stage));
+        // 목표일이 없거나 끝난 단계는 경고하지 않는다
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 6), new Stage()));
+        Assert.Equal(0, Rules.BeyondStageDays(Work(-4, 6), new Stage { TargetDate = D(2), CompletedDate = D(1) }));
+    }
+
+    [Fact]
     public void 작업_상태는_실적_일자로_판정()
     {
         var planned = Work(1, 5);
@@ -161,6 +172,13 @@ public class RulesTests
 
         Assert.Equal(Day(12), cal.EarliestStartAfter(Day(8), 0));
         Assert.Equal(Day(14), cal.EarliestStartAfter(Day(8), 2));
+
+        // 날짜 선택 달력의 기간 요약·근무일 맞춤
+        Assert.Equal(Day(8), cal.PrevWorkingDay(Day(11)));         // 일 → 금(9일)도 휴일이라 목
+        Assert.Equal(Day(12), cal.PrevWorkingDay(Day(12)));
+        Assert.Equal(1, cal.WeekdayHolidays(Day(5), Day(11)));     // 평일 공휴일 1(한글날)
+        Assert.Equal(0, cal.WeekdayHolidays(Day(10), Day(11)));
+        Assert.Equal(0, cal.WeekdayHolidays(Day(11), Day(5)));     // 거꾸로면 0
     }
 
     [Fact]

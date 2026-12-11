@@ -15,18 +15,21 @@ public static class DbInitializer
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
 
         // 두 DB 모두 마이그레이션으로 구조를 올린다 (SQL Server: Data/Migrations, SQLite: Data/Migrations/Sqlite — SqliteAppDb 가 고른다).
-        // SQLite 는 마이그레이션을 도입(0.6.0)하기 전에 EnsureCreated 로 만든 DB 가 있을 수 있어 먼저 기준선을 잡는다
+        // SQLite 는 마이그레이션을 도입(0.6.0)하기 전에 EnsureCreated 로 만든 DB 가 있을 수 있어 먼저 적용 이력을 맞춘다
         if (!db.Database.IsSqlServer()) await BaselineLegacySqliteAsync(db, cfg, env, clock, log);
         await db.Database.MigrateAsync();
 
         await Seeder.SeedMastersAsync(db);
         if (cfg.GetValue<bool>("Seed:Demo")) await Seeder.SeedDemoAsync(db, clock);
-        // 기준선 차수 이력이 생기기 전에 확정한 과제에 1차를 만든다(멱등 — 이미 차수가 있으면 건너뛴다)
+        // 제품군을 모든 법인 공통으로 바꾸기 전(0.10.2)에 법인마다 따로 넣은 제품군: 빠진 법인에 같은 이름을 채운다(멱등 — 지우거나 합치지 않는다)
+        var groups = await GanttScheduler.Services.MasterService.SyncCommonGroupsAsync(db);
+        if (groups > 0) log.LogInformation("제품군 법인 공통: 법인별로 빠진 제품군 {Count}개를 채움", groups);
+        // 계획 일정 차수 이력이 생기기 전에 확정한 과제에 1차를 만든다(멱등 — 이미 차수가 있으면 건너뛴다)
         var migrated = await GanttScheduler.Services.BaselineHistory.EnsureFirstRoundsAsync(db);
-        if (migrated > 0) log.LogInformation("기준선 차수 이력: 과제 {Count}건의 기존 기준선을 1차로 옮겼습니다.", migrated);
+        if (migrated > 0) log.LogInformation("계획 일정 차수 이력: 과제 {Count}건의 기존 계획 일정을 1차로 옮김", migrated);
         // 종료일 열이 생기기 전에 끝난(완료·중단) 과제의 종료일을 한 번 채운다(멱등 — 값이 있으면 건너뛴다)
         var closed = await GanttScheduler.Services.ClosedDates.FillAsync(db, clock.Today);
-        if (closed > 0) log.LogInformation("과제 종료일: 완료·중단 과제 {Count}건의 종료일을 채웠습니다.", closed);
+        if (closed > 0) log.LogInformation("과제 종료일: 완료·중단 과제 {Count}건의 종료일을 채움", closed);
     }
 
     // 마이그레이션 도입 전 SQLite DB(마이그레이션 이력 표가 없는데 내용이 있는 파일) 처리.
@@ -49,11 +52,11 @@ public static class DbInitializer
                 await db.Database.ExecuteSqlRawAsync(
                     "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);");
                 await db.Database.ExecuteSqlRawAsync("INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, {1});", new object[] { first, product });
-                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씁니다 (기준선 {Migration}).", first);
+                log.LogInformation("마이그레이션 도입 전에 만든 SQLite DB 를 그대로 이어 씀 (적용 표시 {Migration})", first);
             }
             else if (env.IsDevelopment())
             {
-                log.LogWarning("모델이 바뀌어 SQLite DB 를 새로 만듭니다 (기존 미리보기 데이터는 지워집니다).");
+                log.LogWarning("모델이 바뀌어 SQLite DB 를 새로 만듦 (기존 미리보기 데이터는 삭제됨)");
                 await db.Database.EnsureDeletedAsync();
             }
             else
@@ -62,7 +65,7 @@ public static class DbInitializer
                 await db.Database.CloseConnectionAsync();
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 var backup = SetAside(path, clock.UtcNow);
-                log.LogWarning("마이그레이션 도입 전의 SQLite DB 구조를 알 수 없어 새로 만듭니다. 기존 DB 는 {Backup} 로 옮겨 두었습니다.", backup);
+                log.LogWarning("마이그레이션 도입 전의 SQLite DB 구조를 알 수 없어 새로 만듦. 기존 DB 는 {Backup} 로 옮겨 둠", backup);
             }
         }
         // 구조 표시 파일은 더 쓰지 않는다 (구조는 마이그레이션 이력으로 본다)
@@ -138,6 +141,10 @@ public static class Seeder
             Works(container, "검토", ("현장 실사", 0, 3, null), ("용기 사양 검토", 3, 5, "현장 실사"));
             Works(container, "제작", ("시제품 제작", 0, 10, null), ("시제품 검증", 10, 5, "시제품 제작"));
 
+            // 과제명 규칙 — 등록 화면이 고른 기본 정보로 이름을 채운다(비운 유형은 ProjectTitle.DefaultRule)
+            automation.TitleRule = "{법인} {제품군} {라인} {기기} {차수} {구분}";
+            container.TitleRule = "{법인} {제품군} {용기} {구분}";
+
             db.Categories.AddRange(automation, general, container, simulation);
         }
 
@@ -161,6 +168,14 @@ public static class Seeder
             var order = 0;
             foreach (var name in new[] { "파렛트", "대차", "플라스틱 박스", "철제 랙" })
                 db.ContainerTypes.Add(new ContainerType { Name = name, SortOrder = ++order });
+        }
+
+        // 과제 구분 — 과제명 규칙의 {구분} 후보
+        if (!await db.ProjectPurposes.AnyAsync())
+        {
+            var order = 0;
+            foreach (var name in new[] { "도입", "증설", "교체", "개선", "검토", "표준화" })
+                db.ProjectPurposes.Add(new ProjectPurpose { Name = name, SortOrder = ++order });
         }
 
         // 지연 사유 분류 — 일정 변경 사유 시트의 '분류' 선택과 변경 분석의 원인 파레토(S10)
@@ -285,6 +300,7 @@ public static class Seeder
         }
 
         var hq = Corp("한국", "대한민국", 0, 1);
+        hq.ShortName = "본사";     // 과제명 규칙의 {법인}은 약칭을 쓴다
         var regionA = Corp("동남아", "동남아", 12, 2);
         var regionB = Corp("미주", "미주", 35, 3);
         var regionC = Corp("유럽", "유럽", 45, 4);
@@ -311,6 +327,22 @@ public static class Seeder
 
         // 컬렉션 두 겹(템플릿 → 체크 항목)은 나눠 읽는 방식을 정해 둔다 (정하지 않으면 EF 가 시작할 때마다 경고한다)
         var cats = await db.Categories.Include(c => c.StageTemplates).ThenInclude(t => t.CheckItems).AsSplitQuery().ToListAsync();
+
+        // 템플릿 묶음 견본 — 기본 단계 대신 고를 수 있는 다른 구성(증설은 검토·품의를 줄이고 설치·안정화 위주)
+        if (cats.FirstOrDefault(c => c.Name == "물류 자동화") is { } autoCat && !await db.TemplateSets.AnyAsync())
+        {
+            db.TemplateSets.Add(new TemplateSet
+            {
+                CategoryId = autoCat.Id, Name = "AGV 증설", SortOrder = 1,
+                Body = string.Join("\n",
+                    TemplateSetText.Header,
+                    "검토,,,5,,", "검토,현장 실사,0,2,,", "검토,추가 대수 산정,2,3,현장 실사,",
+                    "발주,,,5,,", "제작,,,20,,", "제작,제작,0,15,,", "제작,FAT,15,5,제작,",
+                    "입고,,,,,", "설치,,,5,,", "설치,기계 설치,0,3,,", "설치,시운전,3,2,기계 설치,",
+                    "안정화,,,10,,") + "\n",
+            });
+            await db.SaveChangesAsync();
+        }
         var cal = new WorkCalendar((await db.Holidays.ToListAsync()).Select(h => h.Date));
         var equip = await db.EquipmentTypes.Include(e => e.Parent).ToListAsync();
         var cont = await db.ContainerTypes.ToListAsync();
@@ -373,7 +405,7 @@ public static class Seeder
             return w;
         }
 
-        // 기준선: 단계별 최초 목표일 오프셋을 순서대로 지정. 작업 기준선은 단계가 밀린 만큼 앞당겨 잡는다
+        // 계획 일정: 단계별 최초 목표일 오프셋을 순서대로 지정. 작업 계획 일정은 단계가 밀린 만큼 앞당겨 잡는다
         void Baseline(Project p, params int?[] offsets)
         {
             p.BaselineAt = p.CreatedAt.AddDays(1);
@@ -476,6 +508,24 @@ public static class Seeder
         Make("미주 A제품 AGV 도입 검토", "물류 자동화", regionB, regionBA, kim, -2, ProjectState.Active,
             (14, null));
 
+        await db.SaveChangesAsync();
+
+        // 10) 프로젝트(과제 묶음) 견본 — 본사 물류 자동화 = 동선 Simulation + AGV 도입 + 용기 회수 개선.
+        // Simulation 의 마지막 단계가 끝나야 AGV 의 안정화 단계를 시작하는 과제 간 연결을 하나 둔다(프로젝트 간트의 화살표)
+        var group = new ProjectGroup
+        {
+            Name = "본사 물류 자동화", OwnerId = kim.Id, TargetDate = cal.NextWorkingDay(D(70)), State = ProjectState.Active,
+            Description = "A제품 물류 자동화 — 동선 검토 결과로 AGV 운영 로직을 정하고 용기 회수 방식을 맞춘다",
+            CreatedAt = now, UpdatedAt = now,
+        };
+        db.ProjectGroups.Add(group);
+        await db.SaveChangesAsync();
+        foreach (var gp in new[] { p1, p4 }) gp.GroupId = group.Id;
+        if (await db.Projects.FirstOrDefaultAsync(x => x.Title == "본사 A제품 용기 회수 프로세스 개선") is { } p8) p8.GroupId = group.Id;
+        var simLast = p4.Stages.OrderBy(x => x.SortOrder).Last();
+        var agvLater = p1.Stages.OrderBy(x => x.SortOrder).Skip(7).FirstOrDefault();
+        if (agvLater != null)
+            db.StageLinks.Add(new StageLink { PredecessorStageId = simLast.Id, SuccessorStageId = agvLater.Id, LagDays = 0, CreatedAt = now });
         await db.SaveChangesAsync();
     }
 }
