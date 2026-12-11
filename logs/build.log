@@ -1,0 +1,11 @@
+  Determining projects to restore...
+  Restored /home/runner/work/Gantt_Scheduler/Gantt_Scheduler/tests/GanttScheduler.Tests/GanttScheduler.Tests.csproj (in 6.76 sec).
+  Restored /home/runner/work/Gantt_Scheduler/Gantt_Scheduler/src/GanttScheduler/GanttScheduler.csproj (in 6.81 sec).
+  GanttScheduler -> /home/runner/work/Gantt_Scheduler/Gantt_Scheduler/src/GanttScheduler/bin/Release/net10.0/GanttScheduler.dll
+  GanttScheduler.Tests -> /home/runner/work/Gantt_Scheduler/Gantt_Scheduler/tests/GanttScheduler.Tests/bin/Release/net10.0/GanttScheduler.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:22.09
