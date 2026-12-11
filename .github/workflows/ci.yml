@@ -189,6 +189,10 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         run: |
           set -o pipefail
+          # 점검 도중 한국 시각 자정을 넘기면 앱의 '오늘'이 바뀌어 일정 단계가 실패한다 (12/8 23:59 실행 사례)
+          # 점검은 3분 남짓 걸리므로 자정 6분 전부터는 자정이 지날 때까지 기다렸다가 시작한다
+          left=$(( 86400 - ( $(date -u +%s) + 9 * 3600 ) % 86400 ))
+          if [ "$left" -lt 360 ]; then echo "한국 시각 자정까지 ${left}초 — 자정이 지난 뒤 시작합니다."; sleep $(( left + 15 )); fi
           cd e2e && npm install --no-audit --no-fund --silent && cd ..
           # 앱을 프로젝트 폴더에서 띄운다 (wwwroot·설정 파일 기준 경로)
           (cd src/GanttScheduler && ASPNETCORE_ENVIRONMENT=Development Database__SqlitePath=$RUNNER_TEMP/e2e.db \
