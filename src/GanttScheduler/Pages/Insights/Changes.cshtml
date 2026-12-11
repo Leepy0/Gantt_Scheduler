@@ -28,7 +28,7 @@
 </div>
 <partial name="_AnalyticsFilter" model="form" />
 
-<p class="muted analysis-note">일정 변경은 결정 단위로 셉니다 — 연쇄 이동·선행 연동처럼 한 번에 함께 옮겨진 변경은 1건입니다. 밀린 일수는 그 결정이 목표일(작업은 목표 종료일)을 늦춘 가장 큰 달력 일수이고, 처음 정하거나 지운 값(미정)은 세지 않습니다.</p>
+<p class="muted analysis-note">일정 변경은 결정 단위로 셈 — 연쇄 이동·선행 연동처럼 한 번에 함께 옮겨진 변경은 1건. 밀린 일수는 그 결정이 목표일(작업은 목표 종료일)을 늦춘 가장 큰 달력 일수이고, 처음 정하거나 지운 값(미정)은 세지 않음</p>
 
 <section class="kpis wide" aria-label="변경 요약">
     <div class="kpi" data-kpi="decisions"><span class="kpi-label">일정 변경 결정</span><span class="kpi-value">@d.Total</span><span class="kpi-sub">@(d.MonthsCount)개월</span></div>
@@ -61,7 +61,7 @@
         <header class="card-head"><h2>원인 파레토</h2><span class="spacer"></span><span class="muted">사유별 건수 · 누적 비율</span></header>
         @if (d.Pareto.Count == 0)
         {
-            <p class="empty">분류를 고른 일정 변경이 아직 없습니다. 일정 변경 사유를 적을 때 '사유 분류'를 고르면 여기에 모입니다.</p>
+            <p class="empty">분류를 고른 일정 변경이 아직 없음. 일정 변경 사유를 적을 때 '사유 분류'를 고르면 여기에 모여 보임</p>
         }
         else
         {
@@ -84,7 +84,7 @@
         }
         @if (d.Unclassified > 0)
         {
-            <p class="legend"><span>분류 없음 @(d.Unclassified)건은 비율에서 뺐습니다.</span></p>
+            <p class="legend"><span>분류 없음 @(d.Unclassified)건은 비율에서 뺌</span></p>
         }
     </section>
 </div>
@@ -93,7 +93,7 @@
     <header class="card-head"><h2>재계획 상위 과제</h2><span class="spacer"></span><span class="muted">결정 수 많은 순 · 상위 10</span></header>
     @if (d.Top.Count == 0)
     {
-        <p class="empty">이 기간에 일정 변경이 없습니다.</p>
+        <p class="empty">이 기간에 일정 변경이 없음</p>
     }
     else
     {
@@ -122,7 +122,7 @@
         <header class="card-head"><h2>@title</h2></header>
         @if (rows.Count == 0)
         {
-            <p class="empty">이 기간에 일정 변경이 없습니다.</p>
+            <p class="empty">이 기간에 일정 변경이 없음</p>
         }
         else
         {

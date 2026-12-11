@@ -411,7 +411,7 @@ public partial class UpdateTests : IDisposable
             Pending = new PendingSwap("apply", "0.3.0", "0.3.1", "S1", "평영", DateTime.UtcNow),
         });
         File.WriteAllText(Path.Combine(DataDir, "result.json"),
-            JsonSerializer.Serialize(new UpdateApplier.Result(false, "apply", "0.3.0", "0.3.1", "서버가 종료되지 않아 파일을 바꿀 수 없습니다.", DateTime.UtcNow)));
+            JsonSerializer.Serialize(new UpdateApplier.Result(false, "apply", "0.3.0", "0.3.1", "서버가 종료되지 않아 파일을 바꿀 수 없음", DateTime.UtcNow)));
 
         var svc = Service();
         svc.Startup();

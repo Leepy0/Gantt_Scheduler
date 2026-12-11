@@ -7,9 +7,9 @@ namespace GanttScheduler.Services;
 // ── 리드타임 통계 ────────────────────────────────────────────────────────
 // 단계 소요일 = 앞 단계 완료일(첫 단계는 착수일 — 지금까지 가장 늦은 완료일)부터 이 단계 완료일까지 (Reporting.LeadSamples).
 // Count·AvgDays·Min·Max·AvgWorkDays 는 소요일 표본(0일 표본 제외를 고르면 뺀 뒤), ZeroCount 는 근무일 0 이하 표본 수(같은 날·순서를 거슬러 몰아 완료).
-// 목표 대비(완료일 − 목표일, 달력일 — 기준선 대비 일수와 같은 단위)는 소요일과 관계없이 완료한 단계 모두로 센다:
+// 목표 대비(완료일 − 목표일, 달력일 — 계획 일정 대비 일수와 같은 단위)는 소요일과 관계없이 완료한 단계 모두로 센다:
 //  AvgOver/LateCount/OverCount: 지금 목표일 대비(여러 번 미룬 단계일수록 지킨 것처럼 보인다), AvgOverFirst/FirstCount: 처음 정한 목표일 대비,
-//  AvgOverBaseline/BaselineCount: 기준선 대비(기준선이 있는 단계만)
+//  AvgOverBaseline/BaselineCount: 계획 일정 대비(계획 일정이 있는 단계만)
 // Active·ActiveOver: 지금 이 단계에 있는 진행 과제 수와 그중 체류 근무일이 평균 소요일(AvgWorkDays)을 넘은 수(단계 병목 — Rules.StageDwell)
 public record LeadRow(string Stage, int Count, double AvgDays, int MinDays, int MaxDays, double? AvgOver, int LateCount,
     double AvgWorkDays = 0, int ZeroCount = 0, double? AvgOverFirst = null, int FirstCount = 0, double? AvgOverBaseline = null, int BaselineCount = 0,
@@ -37,7 +37,7 @@ public record WeeklyLate(string Kind, string Title, string? Owner, DateOnly Due,
     public ChipView Chip => Views.DueChip(-LateDays, late: true);
 }
 
-// Changes: 일정 변경 결정(목표일·작업 일정). States: 상태 변경·기준선 확정(자동 완료 포함). Overdue: 밀린 항목
+// Changes: 일정 변경 결정(목표일·작업 일정). States: 상태 변경·계획 일정 확정(자동 완료 포함). Overdue: 밀린 항목
 public record WeeklyProject(
     int Id, string Title, string Category, string Corporation, string Owner, string StateLabel,
     int Progress, int DelayDays, string? CurrentStage, DateOnly? CurrentTarget,
@@ -57,7 +57,7 @@ public record WeeklyProject(
 }
 
 // ChangeCount: 일정 변경 결정 수(BatchId 묶음은 1건), ChangeTargets: 그 결정이 바꾼 대상(행) 수.
-// StateCount: 사람이 바꾼 상태·기준선 확정 수, Completed: 모든 단계를 끝내 자동으로 완료된 과제 수.
+// StateCount: 사람이 바꾼 상태·계획 일정 확정 수, Completed: 모든 단계를 끝내 자동으로 완료된 과제 수.
 // AsOf: 지연·밀린 항목을 센 기준일 = min(그 주 마지막 날, 오늘). 진행률·현재 단계는 지금 값이다
 // 아래는 보고 확장(S10): NextTo — '다음 기간 계획'의 끝(기간 길이만큼, 한 달 전체면 다음 달 말일), Missed — 기간 안에 끝났어야 하는데 실적이 없는 단계·작업,
 // DelaySummary — 지연·위험 과제 요약(서비스가 최근 사유를 채운다), NewDelayed·Resolved·ActiveDelta·DelayedDelta — 직전 기간 끝의 스냅샷과
@@ -282,7 +282,7 @@ public class InsightService
         if (f.ProjectId == null && from < to.AddYears(-HistoryMaxYears))
         {
             from = to.AddYears(-HistoryMaxYears);
-            notice = $"여러 과제의 이력은 한 번에 {HistoryMaxYears}년까지 볼 수 있어 시작일을 {from:yyyy-MM-dd} 로 맞췄습니다. 더 오래된 이력은 기간을 나눠 보거나 과제를 골라 보세요.";
+            notice = $"여러 과제의 이력은 한 번에 {HistoryMaxYears}년까지 볼 수 있어 시작일을 {from:yyyy-MM-dd} 로 맞춤. 더 오래된 이력은 기간을 나눠 보거나 과제를 골라 보기";
         }
         var start = KoreaClock.StartOfDayUtc(from);
         var end = KoreaClock.StartOfDayUtc(to.AddDays(1));

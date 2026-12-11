@@ -1,4 +1,5 @@
-# push 마다: 빌드 → 테스트(SQLite) → SQL Server 마이그레이션·테스트 → 화면 점검(데스크톱·모바일 캡처)
+# push 마다: 테스트(SQLite) · SQL Server 마이그레이션·테스트 · 화면 점검(데스크톱·모바일 캡처)을 동시에 돌린다
+# (한 작업에서 차례로 돌면 8분 — 정식 배포가 CI 를 기다리므로 가장 긴 화면 점검 길이로 줄였다). 셋 다 각자 빌드한다
 # 결과(로그·캡처)는 preview 브랜치에 올린다. 휴대폰에서도 GitHub 로 바로 볼 수 있다.
 # main 으로 가는 PR(Dependabot 패키지 올리기 등)에도 같은 검사를 돌려 PR 화면에 결과를 남긴다. PR 결과는 preview 에 올리지 않는다
 # (preview 는 main 의 최신 상태를 보여 주는 곳이고, Dependabot PR 의 토큰은 쓰기 권한이 없다)
@@ -23,9 +24,74 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  build:
+  sqlite:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      build: ${{ steps.build.outcome }}
+      test: ${{ steps.test.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          # 패키지 캐시 (잠금 파일이 바뀔 때만 새로 받는다)
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: 준비
+        run: |
+          mkdir -p out/logs out/screens out/exports
+          # PDF 내보내기(테스트·화면 점검)와 화면 캡처에 쓸 한글 글꼴
+          sudo apt-get install -y -qq --no-install-recommends fonts-nanum > /dev/null && fc-cache -f
+
+      - name: 빌드
+        id: build
+        run: |
+          set -o pipefail
+          # 잠금 파일(packages.lock.json)과 다른 패키지가 들어오면 실패한다 (버전은 Directory.Packages.props 에 고정)
+          dotnet restore GanttScheduler.slnx --locked-mode 2>&1 | tee out/logs/build.log
+          dotnet build GanttScheduler.slnx -c Release --no-restore 2>&1 | tee -a out/logs/build.log
+
+
+      - name: 테스트 (SQLite)
+        id: test
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          dotnet test GanttScheduler.slnx -c Release --no-build --logger "console;verbosity=normal" 2>&1 | tee out/logs/test-sqlite.log
+
+
+      - name: 테스트 실행 파일 게시 (Windows x64)
+        if: success() && github.event_name != 'pull_request'
+        run: |
+          dotnet publish src/GanttScheduler/GanttScheduler.csproj -c Release -r win-x64 --self-contained true --no-restore -p:BuildChannel=dev -o "$RUNNER_TEMP/GanttScheduler-win-x64"
+          sudo apt-get update -qq && sudo apt-get install -y -qq zip
+          cd "$RUNNER_TEMP"
+          zip -qr GanttScheduler-win-x64-test.zip GanttScheduler-win-x64
+
+      - name: 테스트 실행 파일 업로드
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GanttScheduler-win-x64-test
+          path: ${{ runner.temp }}/GanttScheduler-win-x64-test.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: 로그 보관 (preview 용)
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: out-sqlite
+          path: out
+          retention-days: 3
+
+  sqlserver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      sqlserver: ${{ steps.sqlserver.outcome }}
     services:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
@@ -47,7 +113,7 @@ jobs:
       - name: 준비
         run: |
           mkdir -p out/logs out/screens out/exports
-          # PDF 내보내기와 화면 캡처에 쓸 한글 글꼴
+          # PDF 내보내기(테스트·화면 점검)와 화면 캡처에 쓸 한글 글꼴
           sudo apt-get install -y -qq --no-install-recommends fonts-nanum > /dev/null && fc-cache -f
 
       - name: 빌드
@@ -58,12 +124,6 @@ jobs:
           dotnet restore GanttScheduler.slnx --locked-mode 2>&1 | tee out/logs/build.log
           dotnet build GanttScheduler.slnx -c Release --no-restore 2>&1 | tee -a out/logs/build.log
 
-      - name: 테스트 (SQLite)
-        id: test
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          set -o pipefail
-          dotnet test GanttScheduler.slnx -c Release --no-build --logger "console;verbosity=normal" 2>&1 | tee out/logs/test-sqlite.log
 
       - name: 테스트 (SQL Server, 마이그레이션 적용)
         id: sqlserver
@@ -82,11 +142,57 @@ jobs:
             --filter "FullyQualifiedName!~GanttScheduler.Tests.RulesTests.&FullyQualifiedName!~GanttScheduler.Tests.ScheduleRulesTests.&FullyQualifiedName!~GanttScheduler.Tests.ServiceInstallerTests.&FullyQualifiedName!~GanttScheduler.Tests.UpdateTests.&FullyQualifiedName!~GanttScheduler.Tests.OpsTests.&FullyQualifiedName!~GanttScheduler.Tests.FileLogTests." \
             2>&1 | tee out/logs/test-sqlserver.log
 
+
+      - name: 로그 보관 (preview 용)
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: out-sqlserver
+          # 빌드 로그는 sqlite 작업 것 하나만 (같은 이름끼리 겹치지 않게)
+          path: |
+            out
+            !out/logs/build.log
+          retention-days: 3
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      e2e: ${{ steps.e2e.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          # 패키지 캐시 (잠금 파일이 바뀔 때만 새로 받는다)
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: 준비
+        run: |
+          mkdir -p out/logs out/screens out/exports
+          # PDF 내보내기(테스트·화면 점검)와 화면 캡처에 쓸 한글 글꼴
+          sudo apt-get install -y -qq --no-install-recommends fonts-nanum > /dev/null && fc-cache -f
+
+      - name: 빌드
+        id: build
+        run: |
+          set -o pipefail
+          # 잠금 파일(packages.lock.json)과 다른 패키지가 들어오면 실패한다 (버전은 Directory.Packages.props 에 고정)
+          dotnet restore GanttScheduler.slnx --locked-mode 2>&1 | tee out/logs/build.log
+          dotnet build GanttScheduler.slnx -c Release --no-restore 2>&1 | tee -a out/logs/build.log
+
+
       - name: 화면 점검 (데스크톱·모바일)
         id: e2e
         if: always() && steps.build.outcome == 'success'
         run: |
           set -o pipefail
+          # 점검 도중 한국 시각 자정을 넘기면 앱의 '오늘'이 바뀌어 일정 단계가 실패한다 (12/8 23:59 실행 사례)
+          # 점검은 3분 남짓 걸리므로 자정 6분 전부터는 자정이 지날 때까지 기다렸다가 시작한다
+          left=$(( 86400 - ( $(date -u +%s) + 9 * 3600 ) % 86400 ))
+          if [ "$left" -lt 360 ]; then echo "한국 시각 자정까지 ${left}초 — 자정이 지난 뒤 시작합니다."; sleep $(( left + 15 )); fi
           cd e2e && npm install --no-audit --no-fund --silent && cd ..
           # 앱을 프로젝트 폴더에서 띄운다 (wwwroot·설정 파일 기준 경로)
           (cd src/GanttScheduler && ASPNETCORE_ENVIRONMENT=Development Database__SqlitePath=$RUNNER_TEMP/e2e.db \
@@ -96,30 +202,42 @@ jobs:
           # APP_LOG: 앱 로그의 경고·오류 줄을 화면 점검 보고서(report.md)에 요약해 넣는다
           PW_CHANNEL=chrome OUT_DIR=$PWD/out APP_LOG=$PWD/out/logs/app.log node e2e/run.cjs 2>&1 | tee out/logs/e2e.log
 
-      - name: 테스트 실행 파일 게시 (Windows x64)
-        if: success() && github.event_name != 'pull_request'
-        run: |
-          dotnet publish src/GanttScheduler/GanttScheduler.csproj -c Release -r win-x64 --self-contained true --no-restore -p:BuildChannel=dev -o "$RUNNER_TEMP/GanttScheduler-win-x64"
-          sudo apt-get update -qq && sudo apt-get install -y -qq zip
-          cd "$RUNNER_TEMP"
-          zip -qr GanttScheduler-win-x64-test.zip GanttScheduler-win-x64
 
-      - name: 테스트 실행 파일 업로드
-        if: success() && github.event_name != 'pull_request'
+      - name: 로그 보관 (preview 용)
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: GanttScheduler-win-x64-test
-          path: ${{ runner.temp }}/GanttScheduler-win-x64-test.zip
-          if-no-files-found: error
-          retention-days: 30
+          name: out-e2e
+          # 빌드 로그는 sqlite 작업 것 하나만 (같은 이름끼리 겹치지 않게)
+          path: |
+            out
+            !out/logs/build.log
+          retention-days: 3
+
+  # 세 작업의 로그·캡처를 모아 preview 브랜치에 올린다 (main push 만)
+  preview:
+    needs: [sqlite, sqlserver, e2e]
+    if: always() && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 로그·캡처 모으기
+        uses: actions/download-artifact@v4
+        with:
+          pattern: out-*
+          path: out
+          merge-multiple: true
+
       - name: 결과를 preview 브랜치에 올리기
-        if: always() && github.event_name != 'pull_request'
         env:
-          BUILD: ${{ steps.build.outcome }}
-          TEST: ${{ steps.test.outcome }}
-          SQLSERVER: ${{ steps.sqlserver.outcome }}
-          E2E: ${{ steps.e2e.outcome }}
+          BUILD: ${{ needs.sqlite.outputs.build }}
+          TEST: ${{ needs.sqlite.outputs.test }}
+          SQLSERVER: ${{ needs.sqlserver.outputs.sqlserver }}
+          E2E: ${{ needs.e2e.outputs.e2e }}
         run: |
+          mkdir -p out
           label() { case "$1" in success) echo "통과";; failure) echo "**실패**";; *) echo "건너뜀";; esac; }
           cd out
           {

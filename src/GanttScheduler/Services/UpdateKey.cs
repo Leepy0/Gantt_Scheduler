@@ -28,7 +28,7 @@ public sealed class UpdateKey
             key.ImportFromPem(m.Value);
             _keys.Add(key);
         }
-        if (_keys.Count == 0) throw new ArgumentException("공개키(PEM)가 없습니다.", nameof(pem));
+        if (_keys.Count == 0) throw new ArgumentException("공개키(PEM)가 없음", nameof(pem));
         Id = string.Join(", ", _keys.Select(k => Convert.ToHexString(SHA256.HashData(k.ExportSubjectPublicKeyInfo()))[..16].ToLowerInvariant()));
     }
 

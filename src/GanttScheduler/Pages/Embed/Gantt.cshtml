@@ -1,0 +1,127 @@
+@page
+@model GanttScheduler.Pages.Embed.GanttModel
+@{
+    Layout = null;
+    var d = Model.Data;
+    var days = new[] { "일", "월", "화", "수", "목", "금", "토" };
+    string Tone(Rules.Tone t) => "t-" + t.ToString().ToLowerInvariant();
+}
+<!DOCTYPE html>
+@* 임베드(간트 + 이번 주 변경): 다른 사이트의 iframe 에 넣는 화면이라 _Layout 을 쓰지 않는다.
+   막대 위치는 서버가 날짜 칸 번호로 정하고(EmbedService) 화면은 칸 너비(--eg-day)만 곱한다 — JS 로 일정을 다시 계산하지 않는다 *@
+<html lang="ko" data-build="@Model.BuildId">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@(d?.Title ?? "과제 없음") · 간트 · 과제 스케줄러</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="embed-body">
+    <div class="embed" id="embed" data-stamp="@d?.Stamp" data-stamp-url="@Url.Page("/Embed/Gantt", "Stamp")">
+        @if (d == null)
+        {
+            <p class="embed-empty">과제를 찾을 수 없음. 주소의 과제 번호(?project=번호) 확인</p>
+        }
+        else
+        {
+            var detail = Url.Page("/Projects/Detail", new { id = d.ProjectId });
+            var todayIndex = d.Days.FindIndex(x => x.Today);
+            <header class="embed-head">
+                <a class="embed-title" href="@detail" target="_blank" rel="noopener" title="과제 화면을 새 탭에서 열기">@d.Title</a>
+                <span class="spacer"></span>
+                @* 기본(brief): 진행 단계와 앞뒤 한 단계만(자리 칩은 두지 않음 — 사용자 요청, 판단은 data-eg-role). 단계별 접기로 작업 숨김(기본 모두 접힘 — 펼친 단계는 embed.js 가 기억) *@
+                <span class="eg-unit" role="group" aria-label="보기" data-eg-mode data-default="@Model.DefaultView">
+                    <button type="button" data-mode="brief">기본</button><button type="button" data-mode="full">상세</button>
+                </span>
+                <button type="button" class="eg-fold-all" data-eg-sfold-all>모두 펼치기</button>
+                <partial name="_EmbedUnit" model="@(Model.DefaultUnit)" />
+                @* 반영 시각은 "n분 전"으로(사용자 요청). 처음은 방금, embed.js 가 받은 때(이 브라우저 시계)부터 센다 — 서버·PC 시계 차이에 흔들리지 않게 *@
+                <span class="embed-asof num" data-asof title="반영 @d.AsOf (한국 시간)">반영 방금</span>
+            </header>
+            @if (d.Rows.Count == 0)
+            {
+                <p class="embed-empty">등록된 단계·작업이 없음</p>
+            }
+            else
+            {
+                <div class="eg eg-task" style="--eg-n: @d.Days.Count" data-embed-gantt data-today="@todayIndex" data-sfold-key="@d.ProjectId">
+                    <div class="eg-names">
+                        <div class="eg-corner">작업</div>
+                        @foreach (var r in d.Rows)
+                        {
+                            @if (r.IsStage)
+                            {
+                                <div class="eg-name is-stage @(r.HasWorks ? "has-works" : "")" data-eg-st="@r.StageId" data-eg-role="@(r.Role ?? "")">@if (r.HasWorks)
+                                {<button type="button" class="eg-fold" data-eg-sfold="@r.StageId" aria-expanded="false" aria-label="@r.Name 작업 접기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></button>}
+                                else
+                                {<span class="eg-fold-gap" aria-hidden="true"></span>}<a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
+                            }
+                            else
+                            {
+                                <div class="eg-name" data-eg-sw="@r.StageId"><a href="@detail" target="_blank" rel="noopener" title="@r.Tip">@r.Name</a><partial name="_EmbedDates" model="(r.Target, r.Done)" /></div>
+                            }
+                        }
+                    </div>
+                    <div class="eg-scroll" data-eg-scroll>
+                        <div class="eg-time">
+                            <partial name="_EmbedTimeHead" model="d.Days" />
+                            <div class="eg-body">
+                                <div class="eg-days" aria-hidden="true">
+                                    @foreach (var day in d.Days)
+                                    {
+                                        <i class="@(day.Off ? "off" : "") @(day.Monday ? "mon" : "") @(day.Today ? "today" : "")" title="@day.Date.ToString("MM/dd") (@days[(int)day.Date.DayOfWeek])"></i>
+                                    }
+                                </div>
+                                @foreach (var r in d.Rows)
+                                {
+                                    <div class="eg-row @(r.IsStage ? "is-stage" : "") @(r.HasWorks ? "has-works" : "")" data-eg-st="@(r.IsStage ? (int?)r.StageId : null)" data-eg-role="@(r.IsStage ? r.Role ?? "" : null)" data-eg-sw="@(r.IsStage ? null : (int?)r.StageId)">
+                                        @for (var i = 0; i < r.Parts.Count; i++)
+                                        {
+                                            var p = r.Parts[i];
+                                            var edge = (i == 0 ? " first" : "") + (i == r.Parts.Count - 1 ? " last" : "");
+                                            <a class="eg-bar @Tone(p.Tone)@edge" href="@detail" target="_blank" rel="noopener" title="@r.Tip"
+                                               style="left: calc(@p.Left * var(--eg-day)); width: calc(@p.Width * var(--eg-day))"></a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <partial name="_EmbedLegend" model="true" />
+            }
+
+            @* 이번 주 변경은 길어지면 넣은 사이트의 화면을 밀어내므로 기본은 접어 두고 건수만 보인다.
+               펼친 상태는 embed.js 가 이 브라우저에 기억하고, 접고 펼 때마다 iframe 높이를 다시 알린다 *@
+            var changeCount = d.Changes.Sum(g => g.Lines.Count) + d.MoreChanges;
+            <details class="eg-changes" data-eg-changes>
+                <summary><h2 id="eg-changes-h">이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
+                @if (d.Changes.Count == 0)
+                {
+                    <p class="muted">이번 주에 바뀐 일정·진행이 없음</p>
+                }
+                else
+                {
+                    @foreach (var g in d.Changes)
+                    {
+                        <h3 class="num">@g.Date.ToString("MM/dd") (@days[(int)g.Date.DayOfWeek])</h3>
+                        <ul>
+                            @foreach (var line in g.Lines)
+                            {
+                                <li>@line.Text@if (line.Reason != null)
+                                {<span class="eg-reason"> — 사유: @line.Reason</span>}</li>
+                            }
+                        </ul>
+                    }
+                    @if (d.MoreChanges > 0)
+                    {
+                        <p class="muted">이보다 앞선 변경 @(d.MoreChanges)건은 <a href="@detail" target="_blank" rel="noopener">과제 화면</a>의 활동에서 볼 수 있음</p>
+                    }
+                }
+            </details>
+        }
+    </div>
+    <script src="~/js/embed.js" asp-append-version="true"></script>
+</body>
+</html>

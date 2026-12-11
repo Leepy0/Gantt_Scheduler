@@ -37,18 +37,18 @@
         if (!changed) return '';
         // 서버가 적용 전에 백업하도록 되어 있으면(Backup:BeforeSchemaUpdate) 그렇게 알린다 — 실패하면 적용하지 않는다
         var auto = backup && backup.beforeSchemaUpdate;
-        return '<div class="form-note">' + icon('alert') + '<div><p>DB 구조가 바뀌는 업데이트입니다. 적용한 뒤에는 프로그램만 되돌릴 수 없습니다. ' +
-            (auto ? '적용을 누르면 먼저 DB 를 백업하고, 백업에 실패하면 적용하지 않습니다.' : '먼저 DB 를 백업해 주세요.') + ' 자동으로는 적용되지 않습니다.</p>' +
-            (st.sqliteData ? '<p class="fix">SQLite DB 는 적용한 새 버전이 처음 시작할 때 구조를 올립니다(마이그레이션). 되돌리려면 적용 전 백업(.db)을 복원해야 합니다.</p>' : '') + '</div></div>';
+        return '<div class="form-note">' + icon('alert') + '<div><p>DB 구조가 바뀌는 업데이트. 적용한 뒤에는 프로그램만 되돌릴 수 없음. ' +
+            (auto ? '적용을 누르면 먼저 DB 를 백업하고, 백업에 실패하면 적용하지 않음' : '먼저 DB 백업') + ' 자동으로는 적용되지 않음</p>' +
+            (st.sqliteData ? '<p class="fix">SQLite DB 는 적용한 새 버전이 처음 시작할 때 구조를 올림(마이그레이션). 되돌리려면 적용 전 백업(.db)을 복원해야 함</p>' : '') + '</div></div>';
     }
 
     function autoText(version) {
         var s = st.settings;
-        if (!s.autoApply) return '자동 적용이 꺼져 있습니다. 직접 눌러 적용합니다.';
-        if (version && st.startFailure && version === st.startFailure.version) return '시작되지 않아 되돌렸던 버전이라 자동으로는 다시 적용하지 않습니다. 직접 눌러 적용합니다.';
-        if (version && version === st.skipAuto) return '되돌렸던 버전이라 자동으로는 다시 적용하지 않습니다. 직접 눌러 적용합니다.';
+        if (!s.autoApply) return '자동 적용이 꺼져 있음. 직접 눌러 적용함';
+        if (version && st.startFailure && version === st.startFailure.version) return '시작되지 않아 되돌렸던 버전이라 자동으로는 다시 적용하지 않음. 직접 눌러 적용함';
+        if (version && version === st.skipAuto) return '되돌렸던 버전이라 자동으로는 다시 적용하지 않음. 직접 눌러 적용함';
         var when = s.windowFrom === s.windowTo ? '시간대 제한 없이' : hours(s.windowFrom) + '~' + hours(s.windowTo) + '(한국 시간) 사이에';
-        return when + ' ' + s.idleMinutes + '분 동안 아무도 쓰지 않으면 자동으로 적용합니다.';
+        return when + ' ' + s.idleMinutes + '분 동안 아무도 쓰지 않으면 자동으로 적용함';
     }
 
     // ── 카드: 현재 버전 ──────────────────────────────────────────────
@@ -65,7 +65,7 @@
             '<dt>받아 오는 곳</dt><dd>' + esc(st.source) + '</dd>' +
             '<dt>서명 검증</dt><dd>' + (st.signatureCheck
                 ? '<span class="chip ok">' + icon('check') + '켜짐</span> <span class="muted num">공개키 ' + esc(st.keyId || '') + '</span>'
-                : '<span class="chip">서명 검증 꺼짐</span> <span class="muted">이 빌드에는 공개키가 없어 배포 파일의 출처는 확인하지 않고 SHA-256 으로 손상만 확인합니다.</span>') + '</dd>' +
+                : '<span class="chip">서명 검증 꺼짐</span> <span class="muted">이 빌드에는 공개키가 없어 배포 파일의 출처는 확인하지 않고 SHA-256 으로 손상만 확인함</span>') + '</dd>' +
             '<dt>마지막 확인</dt><dd class="num">' + (st.checkedAt ? esc(App.time(st.checkedAt)) : '아직 확인하지 않음') + '</dd></dl>';
         if (st.checkError) h += fixBlock('form-note', st.checkError, st.checkFix);
         if (!st.canApply && st.blockReason) h += fixBlock('form-note', st.blockReason, st.blockFix);
@@ -77,8 +77,8 @@
         var h = '<section class="card"><div class="card-head"><h2>새 버전</h2></div>';
         if (waiting) {
             h += '<div class="update-state"><span class="spinner"></span><div><p class="update-title">' + esc(waiting.text) + '</p>' +
-                '<p class="muted">서버가 다시 시작되면 이 화면이 자동으로 바뀝니다. 보통 1분 안에 끝납니다. 새 버전이 시작되지 않으면 몇 분 안에 이전 버전으로 자동으로 되돌립니다.</p></div></div>';
-            if (waiting.slow) h += fixBlock('form-note', '아직 서버가 돌아오지 않았습니다.', '서버의 App_Data/updates/apply.log 를 확인하거나 서버를 직접 다시 시작해 주세요.');
+                '<p class="muted">서버가 다시 시작되면 이 화면이 자동으로 바뀜. 보통 1분 안에 끝남. 새 버전이 시작되지 않으면 몇 분 안에 이전 버전으로 자동으로 되돌림</p></div></div>';
+            if (waiting.slow) h += fixBlock('form-note', '아직 서버가 돌아오지 않음', '서버의 App_Data/updates/apply.log 를 확인하거나 서버를 직접 다시 시작');
             return h + '</section>';
         }
         if (failure) h += fixBlock('form-error', failure.message, failure.fix);
@@ -87,7 +87,7 @@
 
         if (st.phase === 'backing-up') {
             h += '<div class="update-state" id="backing-up"><span class="spinner"></span><div class="grow"><p class="update-title">적용 전 DB 백업 중</p>' +
-                '<p class="muted">백업이 끝나면 이어서 새 버전으로 바꿉니다. 실패하면 적용하지 않고 이유를 보여 줍니다.</p></div></div>';
+                '<p class="muted">백업이 끝나면 이어서 새 버전으로 바꿈. 실패하면 적용하지 않고 이유를 보여 줌</p></div></div>';
         } else if (st.phase === 'downloading' || uploading != null) {
             var pct = uploading != null ? uploading : st.progress;
             h += '<div class="update-state"><span class="spinner"></span><div class="grow"><p class="update-title">' +
@@ -99,21 +99,21 @@
                 '<p class="muted num">' + esc(App.time(s.at)) + ' · ' + (s.origin === 'upload' ? '파일로 올림' : '서버가 받음') + ' · ' + esc(s.by) +
                 ' · SHA-256 ' + esc(s.sha256.slice(0, 12)) + '…</p></div></div>';
             h += schemaWarn(s.schemaChange) + notes(s.notes);
-            h += '<p class="hint">' + esc(s.schemaChange ? '적용하면 서버가 잠깐(보통 1분 이내) 멈춥니다. 열려 있는 화면은 자동으로 다시 연결됩니다.'
-                : autoText(s.version) + ' 적용하면 서버가 잠깐(보통 1분 이내) 멈춥니다.') + '</p>';
+            h += '<p class="hint">' + esc(s.schemaChange ? '적용하면 서버가 잠깐(보통 1분 이내) 멈춤. 열려 있는 화면은 자동으로 다시 연결됨'
+                : autoText(s.version) + ' 적용하면 서버가 잠깐(보통 1분 이내) 멈춤') + '</p>';
             if (admin) {
                 h += '<div class="form-actions"><button type="button" class="btn ghost" data-act="discard">받은 파일 지우기</button>' +
                     '<button type="button" class="btn primary" data-act="apply"' + (st.canApply ? '' : ' disabled') + '>' + icon('bolt') + '지금 적용</button></div>';
             }
         } else if (st.latest) {
             var l = st.latest;
-            h += '<div class="update-state">' + icon('flag') + '<div><p class="update-title">v' + esc(l.version) + ' 을 받을 수 있습니다</p>' +
+            h += '<div class="update-state">' + icon('flag') + '<div><p class="update-title">v' + esc(l.version) + ' 을 받을 수 있음</p>' +
                 '<p class="muted num">' + [l.published ? App.time(l.published) + ' 배포' : '', size(l.size)].filter(Boolean).map(esc).join(' · ') + '</p></div></div>';
             h += schemaWarn(l.schemaChange) + notes(l.notes);
-            if (l.version === st.skipAuto) h += '<p class="hint">되돌렸던 버전이라 자동으로는 다시 받지 않습니다.</p>';
+            if (l.version === st.skipAuto) h += '<p class="hint">되돌렸던 버전이라 자동으로는 다시 받지 않음</p>';
             if (admin) h += '<div class="form-actions"><button type="button" class="btn primary" data-act="download">' + icon('download') + '받기</button></div>';
         } else {
-            h += '<div class="empty">' + icon('check') + (st.checkedAt && !st.checkError ? '최신 버전을 쓰고 있습니다.' : '확인된 새 버전이 없습니다.') + '</div>';
+            h += '<div class="empty">' + icon('check') + (st.checkedAt && !st.checkError ? '최신 버전을 쓰고 있음' : '확인된 새 버전이 없음') + '</div>';
         }
         return h + '</section>';
     }
@@ -126,8 +126,8 @@
             '<p class="muted num">' + esc(App.time(f.at)) + '</p>' +
             (f.detail ? '<pre class="notes">' + esc(f.detail) + '</pre>' : '') +
             '<p class="fix">' + esc(f.rolledBack
-                ? 'v' + f.version + ' 은 자동으로 다시 받거나 적용하지 않습니다. 원인을 확인한 뒤 다시 시도하거나, 고친 새 버전을 기다려 주세요.'
-                : '서버의 App_Data/startup-error.log 와 App_Data/updates/apply.log 에 자세한 내용이 있습니다.') + '</p>';
+                ? 'v' + f.version + ' 은 자동으로 다시 받거나 적용하지 않음. 원인을 확인한 뒤 다시 시도하거나, 고친 새 버전 대기'
+                : '서버의 App_Data/startup-error.log 와 App_Data/updates/apply.log 에 자세한 내용이 있음') + '</p>';
         if (admin) {
             h += '<div class="form-actions">' +
                 '<button type="button" class="btn ghost small" data-act="dismiss-failure">안내 닫기</button>' +
@@ -143,9 +143,9 @@
     function uploadCard() {
         if (!admin) return '';
         var h = '<section class="card"><div class="card-head"><h2>파일로 업데이트</h2></div>' +
-            '<p class="muted">서버가 인터넷에 나갈 수 없을 때 씁니다. 릴리스의 <b>GanttScheduler-win-x64.zip</b> 을 받아 그대로 올리면, 서버가 내용을 확인한 뒤 적용 준비 상태로 둡니다.' +
-            (st.signatureCheck ? ' 이 서버는 서명을 확인하므로 <b>GanttScheduler.json</b> 과 <b>GanttScheduler.json.sig</b> 도 함께 골라 세 파일을 올립니다.'
-                : ' <b>GanttScheduler.json</b> 을 함께 고르면 zip 이 릴리스와 같은 파일인지도 확인합니다.') +
+            '<p class="muted">서버가 인터넷에 나갈 수 없을 때 씀. 릴리스의 <b>GanttScheduler-win-x64.zip</b> 을 받아 그대로 올리면, 서버가 내용을 확인한 뒤 적용 준비 상태로 둠' +
+            (st.signatureCheck ? ' 이 서버는 서명을 확인하므로 <b>GanttScheduler.json</b> 과 <b>GanttScheduler.json.sig</b> 도 함께 골라 세 파일을 올림'
+                : ' <b>GanttScheduler.json</b> 을 함께 고르면 zip 이 릴리스와 같은 파일인지도 확인함') +
             (st.browserPage ? ' <a href="' + esc(st.browserPage) + '" target="_blank" rel="noopener">릴리스 페이지 열기</a>' : '') + '</p>' +
             '<form class="upload-row" id="upload-form"><input type="file" name="file" accept=".zip,.json,.sig" multiple aria-label="배포 파일(zip)과 배포 정보·서명 파일" required />' +
             '<button type="submit" class="btn"' + (st.phase !== 'idle' || uploading != null ? ' disabled' : '') + '>' + icon('upload') + '올리기</button></form>';
@@ -166,11 +166,11 @@
             '<label class="check"><input type="checkbox" name="autoApply"' + (s.autoApply ? ' checked' : '') + dis + ' />아무도 쓰지 않을 때 자동으로 받아서 적용</label>' +
             '<div class="field-row"><div class="field" data-field="windowFrom"><span class="label">적용 시간대 (한국 시간)</span>' +
             '<div class="range-row">' + hourSelect('windowFrom', s.windowFrom, 23) + '<span class="muted">~</span>' + hourSelect('windowTo', s.windowTo, 24) + '</div>' +
-            '<span class="hint">시작과 끝이 같으면 시간대를 가리지 않습니다.</span></div>' +
+            '<span class="hint">시작과 끝이 같으면 시간대를 가리지 않음</span></div>' +
             '<div class="field" data-field="idleMinutes"><label class="label" for="idle-min">사용이 없어야 하는 시간 (분)</label>' +
             '<input type="number" id="idle-min" name="idleMinutes" min="5" max="720" value="' + s.idleMinutes + '"' + dis + ' />' +
-            '<span class="hint">해외 법인이 쓰는 시간일 수 있어, 이만큼 요청이 없을 때만 적용합니다.</span></div></div>' +
-            '<p class="hint">DB 구조가 바뀌는 업데이트는 자동으로 적용하지 않고 관리자가 직접 누릅니다.</p>' +
+            '<span class="hint">해외 법인이 쓰는 시간일 수 있어, 이만큼 요청이 없을 때만 적용함</span></div></div>' +
+            '<p class="hint">DB 구조가 바뀌는 업데이트는 자동으로 적용하지 않고 관리자가 직접 누름</p>' +
             (admin ? '<div class="form-actions"><button type="submit" class="btn">설정 저장</button></div>' : '') +
             '</form></section>';
     }
@@ -180,7 +180,7 @@
         var p = st.previous;
         if (!p) return '';
         var h = '<section class="card danger-zone"><div class="grow"><h2>이전 버전으로 되돌리기</h2>' +
-            '<p class="muted">v' + esc(p.version) + ' <span class="num">(' + esc(App.time(p.at)) + ' 까지 사용)</span> 파일을 보관하고 있습니다. 업데이트 뒤 문제가 있을 때 씁니다.</p>' +
+            '<p class="muted">v' + esc(p.version) + ' <span class="num">(' + esc(App.time(p.at)) + ' 까지 사용)</span> 파일을 보관하고 있음. 업데이트 뒤 문제가 있을 때 씀</p>' +
             (!p.canRollback && p.blockReason ? '<p class="hint">' + esc(p.blockReason) + '</p>' : '') + '</div>';
         if (admin) h += '<button type="button" class="btn danger" data-act="rollback"' + (p.canRollback ? '' : ' disabled') + '>v' + esc(p.version) + ' 로 되돌리기</button>';
         return h + '</section>';
@@ -231,9 +231,9 @@
             h += '<div class="table-scroll"><table class="simple-table backup-table"><thead><tr><th>일시</th><th>종류</th><th>이름</th><th>크기</th><th>결과</th></tr></thead>' +
                 '<tbody>' + rows + '</tbody></table></div>';
         } else {
-            h += '<div class="empty">' + icon('download') + '아직 이 서버에서 만든 백업이 없습니다.</div>';
+            h += '<div class="empty">' + icon('download') + '아직 이 서버에서 만든 백업이 없음</div>';
         }
-        h += '<p class="hint">설정은 서버의 appsettings.Production.json 의 Backup:* 항목입니다. 복원 절차는 운영 문서(OPERATIONS.md)에 있습니다 — DB 백업과 같은 이름의 파일 묶음을 함께 복원해야 첨부가 열립니다.</p>';
+        h += '<p class="hint">설정은 서버의 appsettings.Production.json 의 Backup:* 항목. 복원 절차는 운영 문서(OPERATIONS.md)에 있음 — DB 백업과 같은 이름의 파일 묶음을 함께 복원해야 첨부가 열림</p>';
         return h + '</section>';
     }
 
@@ -243,11 +243,11 @@
         if (!admin || !backup || backup.provider !== 'Sqlite') return '';
         var h = '<section class="card" id="json-backup"><div class="card-head"><h2>테이블별 JSON 백업</h2><span class="spacer"></span>' +
             '<a class="btn small" href="' + esc(url + '?handler=JsonExport') + '">' + icon('download') + 'JSON 백업 내려받기</a></div>' +
-            '<p class="muted">SQLite DB의 각 테이블을 개별 JSON 파일로 내보내 ZIP으로 묶습니다. 일반 DB 백업과 별도로 데이터 확인·이관에 사용할 수 있습니다.</p>' +
+            '<p class="muted">SQLite DB의 각 테이블을 개별 JSON 파일로 내보내 ZIP으로 묶음. 일반 DB 백업과 별도로 데이터 확인·이관에 사용할 수 있음</p>' +
             '<form id="json-restore-form" class="upload-row"><input type="file" name="file" accept=".zip" aria-label="테이블별 JSON 백업 ZIP" required />' +
             '<button type="submit" class="btn ghost"' + (jsonRestoreBusy ? ' disabled' : '') + '>' +
             (jsonRestoreBusy ? '<span class="spinner"></span>복원 중…' : icon('upload') + 'JSON 백업 복원') + '</button></form>' +
-            '<p class="hint">복원하면 현재 DB의 모든 테이블 데이터가 백업 내용으로 교체됩니다. 현재 앱 버전과 스키마가 일치하는 백업만 허용되며, 실패하면 전체 복원이 취소됩니다.</p>';
+            '<p class="hint">복원하면 현재 DB의 모든 테이블 데이터가 백업 내용으로 교체됨. 현재 앱 버전과 스키마가 일치하는 백업만 허용되며, 실패하면 전체 복원이 취소됨</p>';
         if (jsonRestoreFailure) h += fixBlock('form-error', jsonRestoreFailure.message, jsonRestoreFailure.fix);
         return h + '</section>';
     }
@@ -258,7 +258,7 @@
         var h = '<section class="card" id="diagnostics"><div class="card-head"><h2>진단 정보</h2><span class="spacer"></span>' +
             '<button type="button" class="btn small" data-act="diag" aria-expanded="' + diagOpen + '">' + icon(diagOpen ? 'up' : 'eye') + (diagOpen ? '접기' : '보기') + '</button>' +
             '<a class="btn small" id="diag-download" href="' + esc(url + '?handler=DiagnosticsFile') + '">' + icon('download') + '내려받기</a></div>' +
-            '<p class="muted">업데이트가 실패했거나 새 버전이 시작되지 않았을 때 원인을 봅니다. 교체 기록(apply.log) 끝 60줄, 시작 오류(startup-error.log), 상태 요약입니다. 연결 문자열의 계정·비밀번호는 가립니다.</p>';
+            '<p class="muted">업데이트가 실패했거나 새 버전이 시작되지 않았을 때 원인을 봄. 교체 기록(apply.log) 끝 60줄, 시작 오류(startup-error.log), 상태 요약. 연결 문자열의 계정·비밀번호는 가림</p>';
         if (diagOpen) {
             if (!diag) h += '<div class="loading"><span class="spinner"></span>불러오는 중…</div>';
             else {
@@ -352,8 +352,8 @@
         if (!s) return;
         App.confirm({
             title: 'v' + s.version + ' 적용',
-            message: '서버가 잠깐(보통 1분 이내) 멈췄다가 새 버전으로 다시 시작합니다. 그동안 저장하지 않은 입력은 저장되지 않을 수 있습니다.' +
-                (s.schemaChange ? ' DB 구조가 바뀌므로 DB 백업을 먼저 확인해 주세요.' : ''),
+            message: '서버가 잠깐(보통 1분 이내) 멈췄다가 새 버전으로 다시 시작함. 그동안 저장하지 않은 입력은 저장되지 않을 수 있음' +
+                (s.schemaChange ? ' DB 구조가 바뀌므로 DB 백업을 먼저 확인' : ''),
             verb: '적용'
         }).then(function (yes) {
             if (!yes) return;
@@ -371,7 +371,7 @@
         var name = btn.getAttribute('data-act');
         if (name === 'check') {
             st.phase = 'checking'; render();
-            act('Check').then(function () { if (!st.checkError && !st.latest && !st.staged) App.toast('최신 버전입니다.'); }).catch(fail);
+            act('Check').then(function () { if (!st.checkError && !st.latest && !st.staged) App.toast('최신 버전'); }).catch(fail);
         } else if (name === 'download') {
             act('Download').then(function () { st.phase = 'downloading'; render(); }).catch(fail);
         } else if (name === 'discard') {
@@ -393,7 +393,7 @@
             render();
             App.post(url + '?handler=Backup').then(function (r) {
                 take(r);
-                App.toast('백업했습니다: ' + (backup && backup.list.length ? backup.list[0].name : ''));
+                App.toast('백업 완료: ' + (backup && backup.list.length ? backup.list[0].name : ''));
             }).catch(function (err) {
                 backupFailure = { message: err.message, fix: err.data && err.data.fix };
                 // 실패 기록이 목록에 남으므로 다시 읽는다
@@ -411,7 +411,7 @@
             var p = st.previous;
             App.confirm({
                 title: 'v' + p.version + ' 로 되돌리기',
-                message: '지금 버전(v' + st.version + ')을 내리고 이전 버전으로 다시 시작합니다. 서버가 잠깐 멈춥니다.',
+                message: '지금 버전(v' + st.version + ')을 내리고 이전 버전으로 다시 시작함. 서버가 잠깐 멈춤',
                 verb: '되돌리기'
             }).then(function (yes) {
                 if (!yes) return;
@@ -428,7 +428,7 @@
             act('Settings', {
                 autoCheck: form.autoCheck.checked, autoApply: form.autoApply.checked,
                 windowFrom: +form.windowFrom.value, windowTo: +form.windowTo.value, idleMinutes: +form.idleMinutes.value
-            }).then(function () { App.toast('설정을 저장했습니다.'); }).catch(fail);
+            }).then(function () { App.toast('설정 저장 완료'); }).catch(fail);
         } else if (form.id === 'upload-form') {
             upload(form.file.files);
         } else if (form.id === 'json-restore-form') {
@@ -436,7 +436,7 @@
             if (!file) return;
             App.confirm({
                 title: 'JSON 백업 복원',
-                message: '현재 DB의 모든 테이블 데이터를 선택한 백업으로 교체합니다. 되돌리려면 별도의 백업이 필요합니다. 계속할까요?',
+                message: '현재 DB의 모든 테이블 데이터를 선택한 백업으로 교체함. 되돌리려면 별도의 백업이 필요. 계속?',
                 verb: '복원'
             }).then(function (yes) {
                 if (!yes) return;
@@ -455,16 +455,16 @@
                     try { body = JSON.parse(xhr.responseText); } catch (err) { /* JSON 응답이 아닐 수 있음 */ }
                     if (xhr.status === 200 && body && body.ok) {
                         take(body);
-                        App.toast('JSON 백업 복원을 마쳤습니다. 화면을 새로고침합니다.');
+                        App.toast('JSON 백업 복원을 마침. 화면을 새로고침함');
                         location.reload();
                     } else {
-                        jsonRestoreFailure = { message: body && body.error ? body.error : 'JSON 백업을 복원하지 못했습니다(' + xhr.status + ').', fix: '' };
+                        jsonRestoreFailure = { message: body && body.error ? body.error : 'JSON 백업을 복원하지 못함(' + xhr.status + ')', fix: '' };
                     }
                     render();
                 };
                 xhr.onerror = function () {
                     jsonRestoreBusy = false;
-                    jsonRestoreFailure = { message: '서버에 연결하지 못했습니다.', fix: 'DB 복원 결과가 불분명하면 서버 상태와 로그를 확인해 주세요.' };
+                    jsonRestoreFailure = { message: '서버에 연결하지 못함', fix: 'DB 복원 결과가 불분명하면 서버 상태와 로그 확인' };
                     render();
                 };
                 xhr.send(fd);
@@ -495,16 +495,16 @@
             try { body = JSON.parse(xhr.responseText); } catch (err) { /* JSON 이 아닌 응답 */ }
             if (xhr.status === 200 && body && body.ok) {
                 take(body);
-                App.toast('v' + st.staged.version + ' 을 올렸습니다. 내용을 확인한 뒤 적용해 주세요.');
+                App.toast('v' + st.staged.version + ' 을 올림. 내용을 확인한 뒤 적용');
             } else {
                 failure = body && body.error ? { message: body.error, fix: body.fix }
-                    : { message: '파일을 올리지 못했습니다(' + xhr.status + ').', fix: xhr.status === 413 || xhr.status === 404 ? '웹 서버의 요청 크기 한도를 넘었습니다. web.config 의 maxAllowedContentLength 를 확인하세요.' : '' };
+                    : { message: '파일을 올리지 못함(' + xhr.status + ')', fix: xhr.status === 413 || xhr.status === 404 ? '웹 서버의 요청 크기 한도를 넘음. web.config 의 maxAllowedContentLength 확인' : '' };
             }
             render();
         };
         xhr.onerror = function () {
             uploading = null;
-            failure = { message: '서버에 연결하지 못했습니다.', fix: '네트워크를 확인한 뒤 다시 올려 주세요.' };
+            failure = { message: '서버에 연결하지 못함', fix: '네트워크를 확인한 뒤 다시 올리기' };
             render();
         };
         xhr.send(fd);

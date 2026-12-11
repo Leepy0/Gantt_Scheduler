@@ -19,7 +19,7 @@ public class ProjectImporter
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new RuleException("Excel(.xlsx) 파일을 읽지 못했습니다. 이 화면에서 내려받은 양식에 적어 저장한 파일을 올려 주세요.", "file");
+            throw new RuleException("Excel(.xlsx) 파일을 읽지 못함. 이 화면에서 내려받은 양식에 적어 저장한 파일 올리기", "file");
         }
         using (wb)
         {
@@ -42,7 +42,7 @@ public class ProjectImporter
         var headers = Enumerable.Range(1, lastCol).Select(c => Text(ws.Cell(1, c))).ToList();
         var rows = new List<ImportRow>();
         var total = 0;
-        // 내용이 있는 줄만 차례로 돈다(빈 줄은 건너뛴다). 상한을 넘으면 칸은 더 읽지 않고 줄 수만 센다 — "나눠서 올려 주세요" 안내에 쓴다
+        // 내용이 있는 줄만 차례로 돈다(빈 줄은 건너뛴다). 상한을 넘으면 칸은 더 읽지 않고 줄 수만 센다 — "나눠서 올리기" 안내에 쓴다
         foreach (var row in ws.RowsUsed())
         {
             var r = row.RowNumber();

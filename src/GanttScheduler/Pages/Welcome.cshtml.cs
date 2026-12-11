@@ -33,7 +33,7 @@ public class WelcomeModel : PageModel
     public string? Error { get; private set; }
     // 이 기기가 관리자에 연결돼 있으면, 다른 이름으로 바꿀 때의 결과 안내 (사용자 바꾸기 화면)
     public string? LeaveAdminWarning { get; private set; }
-    // 관리자 계정의 재확인은 '맞습니다'로 받지 않는다 (서버 자신 제외) — UserService.ConfirmAsync
+    // 관리자 계정의 재확인은 '맞음'로 받지 않는다 (서버 자신 제외) — UserService.ConfirmAsync
     public bool AdminMustRelink => _me.IsAdmin && !_me.IsLocal;
     public string Ip => _me.Ip;
     public string CurrentName => _me.Name;
@@ -70,7 +70,7 @@ public class WelcomeModel : PageModel
         }
     }
 
-    // 'OOO 님이 맞습니까?' → 맞습니다
+    // 'OOO 님이 맞습니까?' → 맞음
     public async Task<IActionResult> OnPostConfirmAsync()
     {
         if (!_me.NeedsConfirm) return LocalRedirect(SafeReturn());

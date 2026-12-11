@@ -63,12 +63,12 @@ public class FilesModel : PageModel
         };
     }
 
-    // compare: 상세 화면이 고른 기준선 비교 차수 — 돌려주는 과제도 같은 기준으로 센다
+    // compare: 상세 화면이 고른 계획 일정 비교 차수 — 돌려주는 과제도 같은 기준으로 센다
     public async Task<IActionResult> OnPostUploadAsync(int projectId, int? stageId, IFormFile? file, int? compare = null)
     {
         try
         {
-            if (file == null) throw new RuleException("파일을 선택해 주세요.", "file");
+            if (file == null) throw new RuleException("파일 선택", "file");
             await using var stream = file.OpenReadStream();
             var attachmentId = await _files.SaveAsync(projectId, stageId, file.FileName, file.Length, stream);
             // today: 상세 화면의 다른 변경 응답(Detail 의 Run)과 같게 한국 날짜를 실어 오래 열어 둔 화면의 '오늘'을 맞춘다.

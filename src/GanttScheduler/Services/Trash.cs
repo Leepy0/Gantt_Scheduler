@@ -127,7 +127,7 @@ public class TrashWorker : BackgroundService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _log.LogWarning(ex, "휴지통 자동 정리: 과제 #{Id} 를 영구 삭제하지 못했습니다", id);
+                _log.LogWarning(ex, "휴지통 자동 정리: 과제 #{Id} 를 영구 삭제하지 못함", id);
             }
         }
         if (purged > 0) _log.LogInformation("휴지통 자동 정리: {Count}건 영구 삭제 (보관 {Days}일)", purged, _options.KeepDays);

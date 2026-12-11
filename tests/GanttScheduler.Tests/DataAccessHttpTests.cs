@@ -137,7 +137,8 @@ public class DataAccessHttpTests : IClassFixture<CountingApp>
         Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
         // 사용자 확인 1 + 과제 그래프(분할) 8 + 위치·공휴일 2 + 활동 건수 2·최근 활동 1 + 사용자 이름 1 ≈ 15
         // + 협업(S11): 방문 기록 읽기·저장 2, 관심 과제 1, 최근 활동의 멘션 1 ≈ 19
-        AssertAtMost(22, detailCommands, "상세 화면");
+        // + 묶인 프로젝트 이름 1(묶인 과제만 — FK 없는 참조라 그래프에 싣지 못한다)
+        AssertAtMost(23, detailCommands, "상세 화면");
         // 공휴일은 뷰 계산(달력)과 화면 데이터(목록)가 함께 쓴다 — 한 번만 읽는다
         Assert.True(detailCommands.Count(c => FromTable(c, "Holidays")) == 1, string.Join("\n---\n", detailCommands));
 

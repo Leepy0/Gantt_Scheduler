@@ -82,10 +82,10 @@ public partial class ProjectService
     {
         var (preview, built) = await AnalyzeImportAsync(book, fileName ?? "");
         if (preview.Issues.Count > 0)
-            throw new RuleException($"문제가 {preview.Issues.Count}건 있어 아무것도 가져오지 않았습니다. 미리보기에서 고칠 곳을 확인해 주세요.");
-        if (built.Count == 0) throw new RuleException("가져올 과제가 없습니다. '과제' 시트에 한 줄 이상 적어 주세요.");
+            throw new RuleException($"문제가 {preview.Issues.Count}건 있어 아무것도 가져오지 않음. 미리보기에서 고칠 곳 확인");
+        if (built.Count == 0) throw new RuleException("가져올 과제가 없음. '과제' 시트에 한 줄 이상 입력");
         if (preview.NewUsers.Count > 0 && !confirmNewUsers)
-            throw new RuleException($"새로 만들 담당자 {preview.NewUsers.Count}명({string.Join(", ", preview.NewUsers)})을 확인해 주세요.", "confirmNewUsers");
+            throw new RuleException($"새로 만들 담당자 {preview.NewUsers.Count}명({string.Join(", ", preview.NewUsers)}) 확인", "confirmNewUsers");
 
         foreach (var (p, plans) in built)
         {
@@ -110,7 +110,7 @@ public partial class ProjectService
         var ps = book.Projects;
         if (ps == null)
         {
-            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "'과제' 시트가 없습니다. 이 화면에서 내려받은 양식에 적어 주세요."));
+            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "'과제' 시트가 없음. 이 화면에서 내려받은 양식에 입력"));
             return empty;
         }
         var pcol = Columns(ps, ImportColumns.Project, new[] { ImportColumns.Title, ImportColumns.Category, ImportColumns.Corporation, ImportColumns.StartDate }, issues);
@@ -123,9 +123,9 @@ public partial class ProjectService
         var pCount = Math.Max(pRows.Count, ps.TotalRows ?? 0);
         var wCount = Math.Max(wRows.Count, ws?.TotalRows ?? 0);
         if (pCount > MaxImportProjects)
-            issues.Add(new(ImportColumns.ProjectSheet, 0, null, $"과제는 한 번에 {MaxImportProjects}줄까지 가져올 수 있습니다(지금 {pCount}줄). 나눠서 올려 주세요."));
+            issues.Add(new(ImportColumns.ProjectSheet, 0, null, $"과제는 한 번에 {MaxImportProjects}줄까지 가져올 수 있음(지금 {pCount}줄). 나눠서 올리기"));
         if (wCount > MaxImportWorks)
-            issues.Add(new(ImportColumns.WorkSheet, 0, null, $"작업은 한 번에 {MaxImportWorks}줄까지 가져올 수 있습니다(지금 {wCount}줄). 나눠서 올려 주세요."));
+            issues.Add(new(ImportColumns.WorkSheet, 0, null, $"작업은 한 번에 {MaxImportWorks}줄까지 가져올 수 있음(지금 {wCount}줄). 나눠서 올리기"));
         if (issues.Count > 0) return empty;
 
         var today = _clock.Today;
@@ -143,22 +143,22 @@ public partial class ProjectService
             void Issue(string? column, string message) => issues.Add(new(ImportColumns.ProjectSheet, r.Row, column, message));
 
             var title = Cell(r, pcol, ImportColumns.Title);
-            if (title == null) Issue(ImportColumns.Title, "과제명을 입력해 주세요.");
-            else if (byTitle.TryGetValue(title, out var dup)) Issue(ImportColumns.Title, $"같은 과제명이 {dup.Row}행에도 있습니다. 작업 시트가 과제명으로 찾으므로 다르게 적어 주세요.");
+            if (title == null) Issue(ImportColumns.Title, "과제명 입력");
+            else if (byTitle.TryGetValue(title, out var dup)) Issue(ImportColumns.Title, $"같은 과제명이 {dup.Row}행에도 있음. 작업 시트가 과제명으로 찾으므로 다르게 입력");
 
             var catName = Cell(r, pcol, ImportColumns.Category);
             var category = catName == null ? null : categories.FirstOrDefault(c => Same(c.Name, catName));
-            if (catName == null) Issue(ImportColumns.Category, "유형을 입력해 주세요.");
-            else if (category == null) Issue(ImportColumns.Category, $"유형 '{catName}' 을(를) 찾지 못했습니다. '목록' 시트의 유형 이름으로 적어 주세요.");
+            if (catName == null) Issue(ImportColumns.Category, "유형 입력");
+            else if (category == null) Issue(ImportColumns.Category, $"유형 '{catName}' 을(를) 찾지 못함. '목록' 시트의 유형 이름으로 입력");
 
             var location = FindLocation(index, Cell(r, pcol, ImportColumns.Corporation), Cell(r, pcol, ImportColumns.Location), out var locError, out var locColumn);
             if (locError != null) Issue(locColumn, locError);
 
             var startText = Cell(r, pcol, ImportColumns.StartDate);
             DateOnly? start = null;
-            if (startText == null) Issue(ImportColumns.StartDate, "착수일을 입력해 주세요.");
+            if (startText == null) Issue(ImportColumns.StartDate, "착수일 입력");
             else if (InputText.TryDate(startText, today, out var sd)) start = sd;
-            else Issue(ImportColumns.StartDate, $"'{startText}' 을(를) 날짜로 읽지 못했습니다. 2026-10-12 처럼 적어 주세요.");
+            else Issue(ImportColumns.StartDate, $"'{startText}' 을(를) 날짜로 읽지 못함. 2026-10-12 처럼 입력");
 
             var targets = new List<StageTargetInput>();
             if (category != null && Cell(r, pcol, ImportColumns.StageTargets) is { } targetText)
@@ -206,12 +206,12 @@ public partial class ProjectService
                     Cell(r, wcol, WorkColumns.End), Cell(r, wcol, WorkColumns.Predecessor), r.Row);
                 string? problem = null, column = null;
                 Stage? stage = null;
-                if (projectTitle == null) (problem, column) = ("과제명을 입력해 주세요.", ImportColumns.Title);
-                else if (!byTitle.TryGetValue(projectTitle, out var target)) (problem, column) = ($"'과제' 시트에 없는 과제 '{projectTitle}' 입니다.", ImportColumns.Title);
-                else if (target.P == null) (problem, column) = ($"과제 '{projectTitle}'({target.Row}행)에 문제가 있어 확인하지 못했습니다. 과제 행을 먼저 고쳐 주세요.", ImportColumns.Title);
-                else if (stageName == null) (problem, column) = ("단계명을 입력해 주세요.", ImportColumns.Stage);
+                if (projectTitle == null) (problem, column) = ("과제명 입력", ImportColumns.Title);
+                else if (!byTitle.TryGetValue(projectTitle, out var target)) (problem, column) = ($"'과제' 시트에 없는 과제 '{projectTitle}'", ImportColumns.Title);
+                else if (target.P == null) (problem, column) = ($"과제 '{projectTitle}'({target.Row}행)에 문제가 있어 확인하지 못함. 과제 행을 먼저 수정", ImportColumns.Title);
+                else if (stageName == null) (problem, column) = ("단계명 입력", ImportColumns.Stage);
                 else if ((stage = target.P.Stages.FirstOrDefault(s => Same(s.Name, stageName))) == null)
-                    (problem, column) = ($"단계 '{stageName}' 이(가) 이 과제의 유형에 없습니다 (단계: {string.Join(", ", target.P.Stages.OrderBy(s => s.SortOrder).Select(s => s.Name))}).", ImportColumns.Stage);
+                    (problem, column) = ($"단계 '{stageName}' 이(가) 이 과제의 유형에 없음 (단계: {string.Join(", ", target.P.Stages.OrderBy(s => s.SortOrder).Select(s => s.Name))})", ImportColumns.Stage);
                 if (problem != null)
                 {
                     issues.Add(new(ImportColumns.WorkSheet, r.Row, column, problem));
@@ -246,7 +246,7 @@ public partial class ProjectService
 
         issues.Sort((a, b) => a.Sheet == b.Sheet ? a.Row.CompareTo(b.Row) : a.Sheet == ImportColumns.ProjectSheet ? -1 : 1);
         if (projectRows.Count == 0 && issues.Count == 0)
-            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "가져올 과제가 없습니다. '과제' 시트에 한 줄 이상 적어 주세요."));
+            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "가져올 과제가 없음. '과제' 시트에 한 줄 이상 입력"));
         return (new ImportPreview(projectRows, workRows, issues, newUsers.ToList()), built);
     }
 
@@ -261,7 +261,7 @@ public partial class ProjectService
             if (name != null && !map.ContainsKey(name)) map[name] = i;
         }
         foreach (var name in required.Where(n => !map.ContainsKey(n)))
-            issues.Add(new(sheet.Name, 1, name, $"'{sheet.Name}' 시트에 '{name}' 열이 없습니다. 양식의 머리글(1행)을 지우거나 바꾸지 말아 주세요."));
+            issues.Add(new(sheet.Name, 1, name, $"'{sheet.Name}' 시트에 '{name}' 열이 없음. 양식의 머리글(1행)을 지우거나 바꾸지 말 것"));
         return map;
     }
 
@@ -279,18 +279,18 @@ public partial class ProjectService
     {
         error = null;
         column = ImportColumns.Corporation;
-        if (corpName == null) { error = "법인을 입력해 주세요."; return null; }
+        if (corpName == null) { error = "법인 입력"; return null; }
         var corp = index.All.Where(l => l.Level == 1 && Same(l.Name, corpName)).OrderBy(l => l.IsActive ? 0 : 1).FirstOrDefault();
-        if (corp == null) { error = $"법인 '{corpName}' 을(를) 찾지 못했습니다. '목록' 시트의 법인 이름으로 적어 주세요."; return null; }
-        if (!corp.IsActive) { error = $"법인 '{corp.Name}' 은(는) 사용이 중지되었습니다."; return null; }
+        if (corp == null) { error = $"법인 '{corpName}' 을(를) 찾지 못함. '목록' 시트의 법인 이름으로 입력"; return null; }
+        if (!corp.IsActive) { error = $"법인 '{corp.Name}' 은(는) 사용이 중지됨"; return null; }
         var cur = corp;
         if (path == null) return cur;
         column = ImportColumns.Location;
         foreach (var part in path.Split(new[] { '>', '/', '·' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var next = index.All.Where(l => l.ParentId == cur.Id && Same(l.Name, part)).OrderBy(l => l.IsActive ? 0 : 1).FirstOrDefault();
-            if (next == null) { error = $"'{cur.Name}' 아래에 '{part}' 이(가) 없습니다. '목록' 시트의 위치 경로로 적어 주세요."; return null; }
-            if (!next.IsActive) { error = $"위치 '{next.Name}' 은(는) 사용이 중지되었습니다."; return null; }
+            if (next == null) { error = $"'{cur.Name}' 아래에 '{part}' 이(가) 없음. '목록' 시트의 위치 경로로 입력"; return null; }
+            if (!next.IsActive) { error = $"위치 '{next.Name}' 은(는) 사용이 중지됨"; return null; }
             cur = next;
         }
         return cur;
@@ -303,12 +303,12 @@ public partial class ProjectService
         foreach (var part in text.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var cut = part.IndexOfAny(new[] { '=', ':' });
-            if (cut <= 0) { problems.Add($"'{part}' — '단계명=날짜' 형식으로 적어 주세요 (여러 단계는 ; 로 나눕니다)."); continue; }
+            if (cut <= 0) { problems.Add($"'{part}' — '단계명=날짜' 형식으로 입력 (여러 단계는 ; 로 나눔)"); continue; }
             var name = part[..cut].Trim();
             var dateText = part[(cut + 1)..].Trim();
             var t = category.StageTemplates.FirstOrDefault(x => Same(x.Name, name));
-            if (t == null) { problems.Add($"단계 '{name}' 이(가) 유형 '{category.Name}' 에 없습니다."); continue; }
-            if (!InputText.TryDate(dateText, today, out var d)) { problems.Add($"'{name}' 목표일 '{dateText}' 을(를) 날짜로 읽지 못했습니다."); continue; }
+            if (t == null) { problems.Add($"단계 '{name}' 이(가) 유형 '{category.Name}' 에 없음"); continue; }
+            if (!InputText.TryDate(dateText, today, out var d)) { problems.Add($"'{name}' 목표일 '{dateText}' 을(를) 날짜로 읽지 못함"); continue; }
             into.Add(new StageTargetInput(t.Id, d));
         }
         return problems;

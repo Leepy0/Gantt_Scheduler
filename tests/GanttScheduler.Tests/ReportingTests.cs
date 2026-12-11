@@ -67,7 +67,7 @@ public class WeeklyReportTests
             A(4, 1, ActivityType.WorkPlanChanged, "[조립] 목표 일정 변경 (선행 작업 연동)", Day(10, 7), push, "범위 확대"),
             A(5, 1, ActivityType.TargetChanged, "[설계] 목표일 변경", Day(10, 8), null, "고객 요청"),
             A(6, 1, ActivityType.StateChanged, "상태 변경: 보류 → 진행", Day(10, 8)),
-            A(7, 1, ActivityType.BaselineSet, "기준선 다시 확정", Day(10, 9), reason: "계약 변경"),
+            A(7, 1, ActivityType.BaselineSet, "계획 일정 다시 확정", Day(10, 9), reason: "계약 변경"),
             A(8, 6, ActivityType.StageCompleted, "[검토] 완료 (2026-10-08)", Day(10, 8), stageId: f.Stages[0].Id),
             A(9, 6, ActivityType.StateChanged, ProjectService.AutoDoneText, Day(10, 8)),
         };
@@ -103,7 +103,7 @@ public class WeeklyReportTests
         Assert.Null(a.Changes[2].More);
         Assert.Equal((3, 5), (r.ChangeCount, r.ChangeTargets));
 
-        // 상태·기준선과 자동 완료는 일정 변경에 섞이지 않고 따로 센다
+        // 상태·계획 일정과 자동 완료는 일정 변경에 섞이지 않고 따로 센다
         Assert.Equal(2, a.States!.Count);
         Assert.Equal(2, r.StateCount);
         Assert.Equal(1, r.Completed);
@@ -170,7 +170,7 @@ public class WeeklyReportTests
     }
 }
 
-// 리드타임: 근무일 열, 0일 표본, 처음 목표·기준선 대비
+// 리드타임: 근무일 열, 0일 표본, 처음 목표·계획 일정 대비
 public class LeadTimeTests
 {
     private static DateOnly Day(int month, int day) => new(2026, month, day);
@@ -184,7 +184,7 @@ public class LeadTimeTests
     }
 
     [Fact]
-    public void 리드타임은_근무일과_처음_목표_기준선_대비를_함께_내고_0일_표본을_따로_센다()
+    public void 리드타임은_근무일과_처음_목표_계획일정_대비를_함께_내고_0일_표본을_따로_센다()
     {
         var review1 = new Stage { Id = 11, Name = "검토", CompletedDate = Day(10, 7), TargetDate = Day(10, 6), BaselineDate = Day(10, 5) };
         var report1 = new Stage { Id = 12, Name = "보고", CompletedDate = Day(10, 7), TargetDate = Day(10, 9) };      // 앞 단계와 같은 날 완료 — 0일 표본
@@ -204,7 +204,7 @@ public class LeadTimeTests
         Assert.Equal((6, 8), (review.MinDays, review.MaxDays));
         Assert.Equal((0.5, 1, 2), (review.AvgOver!.Value, review.LateCount, review.OverCount));   // 지금 목표 대비 +1 · 0
         Assert.Equal((2.5, 2), (review.AvgOverFirst!.Value, review.FirstCount));                // 처음 목표 대비 +5 · 0 (바꾼 적 없으면 지금 목표)
-        Assert.Equal((2.0, 1), (review.AvgOverBaseline!.Value, review.BaselineCount));          // 기준선이 있는 단계만
+        Assert.Equal((2.0, 1), (review.AvgOverBaseline!.Value, review.BaselineCount));          // 계획 일정이 있는 단계만
 
         var report = group.Rows[1];
         Assert.Equal((1, 1, 0.0), (report.Count, report.ZeroCount, report.AvgDays));
@@ -273,7 +273,7 @@ public class WeeklyServiceTests : IClassFixture<TestDb>
     }
 }
 
-// 대시보드 숫자와 목록 조건이 같은 판정을 쓰는지 (KPI·막대·다가오는 일정 → 목록), Excel 기준선 대비 숫자
+// 대시보드 숫자와 목록 조건이 같은 판정을 쓰는지 (KPI·막대·다가오는 일정 → 목록), Excel 계획 일정 대비 숫자
 public class DashboardLinkTests : IClassFixture<TestDb>
 {
     private readonly TestDb _db;
@@ -328,7 +328,7 @@ public class DashboardLinkTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public void Excel_기준선_대비는_숫자에_부호_표시_형식이다()
+    public void Excel_계획일정_대비는_숫자에_부호_표시_형식이다()
     {
         var rows = new List<ProjectView>
         {

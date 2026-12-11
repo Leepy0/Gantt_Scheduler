@@ -1,0 +1,193 @@
+@page
+@model GanttScheduler.Pages.Groups.DetailModel
+@{
+    var g = Model.Group;
+    var s = g.Summary;
+    ViewData["Title"] = g.Name;
+    ViewData["Nav"] = "groups";
+    string Slack(int? d) => d == null ? "-" : d < 0 ? $"{-d}일 초과" : $"{d}일";
+}
+
+<nav class="crumb"><a asp-page="/Groups/Index">프로젝트</a></nav>
+<div class="page-head">
+    <h1 id="group-name">@g.Name</h1>
+    @if (g.State != "active") { <span class="chip">@g.StateLabel</span> }
+    @if (s.Delayed > 0) { <span class="chip alarm"><svg class="ic"><use href="#i-alert" /></svg>지연 과제 @s.Delayed</span> }
+    <span class="chip accent">담당 @g.Owner</span>
+    <span class="spacer"></span>
+    <button type="button" class="btn primary" id="members-open" data-dialog="members-dlg"><svg class="ic"><use href="#i-plus" /></svg>과제 넣기·빼기</button>
+    @* 주간 업무 사이트 등에 넣을 프로젝트 간트 임베드 주소(embed-share.js — 과제 상세와 같은 복사 창) *@
+    <button type="button" class="btn" id="embed-btn" data-embed-group="@g.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
+    <a class="btn" href="#group-edit" id="group-edit-open"><svg class="ic"><use href="#i-edit" /></svg>정보 수정</a>
+</div>
+@if (!string.IsNullOrEmpty(g.Description)) { <p class="muted group-intro">@g.Description</p> }
+@if (Model.Error != null)
+{
+    <p class="form-error" role="alert" id="group-error"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
+}
+
+<section class="kpis wide group-kpis">
+    <div class="kpi"><span class="kpi-label">과제</span><span class="kpi-value">@s.Total</span>
+        <span class="kpi-sub">진행 @s.Active · 완료 @s.Done@(s.Hold > 0 ? $" · 보류 {s.Hold}" : "")@(s.Dropped > 0 ? $" · 중단 {s.Dropped}" : "")</span></div>
+    <div class="kpi @(s.Delayed > 0 ? "alarm" : s.AtRisk > 0 ? "warn" : "")"><span class="kpi-label">지연</span><span class="kpi-value">@s.Delayed</span>
+        <span class="kpi-sub">지연 위험 @s.AtRisk</span></div>
+    <div class="kpi"><span class="kpi-label">진행률</span><span class="kpi-value">@s.Progress%</span><span class="kpi-sub">과제 기간 가중</span></div>
+    <div class="kpi"><span class="kpi-label">예상 종료</span><span class="kpi-value">@(s.Expected?.ToString("MM-dd") ?? "미정")</span>
+        <span class="kpi-sub">@(s.ExpectedBy ?? "일정 없음")</span></div>
+    <div class="kpi @(s.Slack < 0 ? "alarm" : "")" id="group-slack"><span class="kpi-label">완료 목표 @(g.TargetDate?.ToString("MM-dd") ?? "미정") 대비</span>
+        <span class="kpi-value">@(s.Slack == null ? "-" : s.Slack < 0 ? $"{-s.Slack}일 초과" : $"여유 {s.Slack}일")</span>
+        <span class="kpi-sub">@(g.TargetDate == null ? "정보 수정에서 완료 목표일 지정" : "근무일")</span></div>
+</section>
+
+<section class="card">
+    <header class="card-head">
+        <h2>일정</h2>
+        <span class="muted">과제 이름 옆 화살표로 단계를 펼침</span>
+        <span class="spacer"></span>
+        <div class="seg small" id="zoom" role="group" aria-label="간트 칸 단위">
+            <button type="button" data-zoom="day">일</button>
+            <button type="button" data-zoom="week" class="on">주</button>
+        </div>
+        <button type="button" class="btn small" id="expand-all">모두 펼치기</button>
+        <button type="button" class="btn small" id="go-today">오늘</button>
+    </header>
+    @if (g.Members.Count == 0)
+    {
+        <p class="empty" id="gantt-empty">묶인 과제 없음. '과제 넣기·빼기'로 과제 선택</p>
+    }
+    else
+    {
+        <div id="gantt" class="gantt-host tall"></div>
+        <div class="legend">
+            <span><i class="lg plan"></i>목표</span>
+            <span><i class="lg done"></i>실행(완료)</span>
+            <span><i class="lg cur"></i>실행(진행 중)</span>
+            <span><i class="lg over"></i>목표 초과 완료</span>
+            <span><i class="lg late"></i>지연</span>
+            <span><i class="lg link"></i>과제 간 단계 연결</span>
+            <span><i class="lg goal"></i>완료 목표</span>
+        </div>
+        @if (g.Links.Count > 0)
+        {
+            <ul class="group-links" id="group-links">
+                @foreach (var l in g.Links)
+                {
+                    <li class="@(l.Violated ? "alarm" : "")">@if (l.Violated) {<svg class="ic"><use href="#i-alert" /></svg>}@l.Text@(l.Violated ? " — 후행 단계 목표일이 선행보다 앞섬" : "")</li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+<section class="card" id="group-members">
+    <header class="card-head"><h2>묶인 과제</h2><span class="count">@g.Members.Count</span></header>
+    @if (g.Members.Count > 0)
+    {
+        <div class="table-scroll">
+            <table class="simple-table group-table">
+                <thead><tr><th>과제</th><th>법인 · 유형</th><th>담당</th><th>상태</th><th class="r">진행률</th><th>예상 종료</th><th class="r">여유</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var m in g.Members)
+                    {
+                        <tr data-member="@m.Id">
+                            <td><a asp-page="/Projects/Detail" asp-route-id="@m.Id">@m.Title</a></td>
+                            <td class="muted">@m.Corporation · @m.Category</td>
+                            <td>@m.Owner</td>
+                            <td>@(m.DelayDays > 0 ? $"지연 D+{m.DelayDays}" : m.StateLabel)@(m.CurrentStage != null && m.State == "active" ? $" · {m.CurrentStage}" : "")</td>
+                            <td class="r">@m.Progress%</td>
+                            <td>@(m.Expected?.ToString("yyyy-MM-dd") ?? "-")</td>
+                            <td class="r @(m.Slack < 0 ? "alarm" : "")">@Slack(m.Slack)</td>
+                            <td class="r">
+                                <form method="post" asp-page-handler="Remove" asp-route-id="@g.Id">
+                                    <input type="hidden" name="ProjectId" value="@m.Id" /><input type="hidden" name="ProjectVersion" value="@m.Version" />
+                                    <button type="submit" class="btn small ghost" data-remove="@m.Id" title="프로젝트에서 빼기 — 과제는 그대로 남음">빼기</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@* 과제 넣기·빼기: 묶인 과제는 체크를 풀면 빠지고, 넣을 과제는 체크하면 들어간다. 한 번에 보내 한 번에 저장(ProjectService.SetGroupMembersAsync) *@
+<dialog class="sheet wide page-dialog members-dlg" id="members-dlg" aria-labelledby="members-title">
+    <form method="post" asp-page-handler="Members" asp-route-id="@g.Id" class="sheet-form">
+        <div class="sheet-head"><h2 id="members-title">과제 넣기·빼기</h2>
+            <button type="button" class="btn icon ghost" data-close aria-label="닫기"><svg class="ic"><use href="#i-x" /></svg></button></div>
+        <div class="sheet-body">
+            <section class="sheet-section first">
+                <h3>묶인 과제 <span class="count">@g.Members.Count</span> <span class="hint">체크 해제 = 빼기 (과제는 그대로 남음)</span></h3>
+                @if (g.Members.Count == 0) { <p class="hint">없음</p> }
+                <div class="pick-list member-pick">
+                    @foreach (var m in g.Members)
+                    {
+                        <label class="check"><input type="checkbox" name="Keep" value="@m.Id" checked data-member-keep />
+                            <span>@m.Title <span class="muted">@m.Corporation · @m.StateLabel</span></span></label>
+                    }
+                </div>
+            </section>
+            <section class="sheet-section">
+                <h3>넣을 과제 <span class="count">@Model.Candidates.Count</span> <span class="hint">어느 프로젝트에도 없는 과제만</span></h3>
+                <input type="search" id="member-search" placeholder="과제명·법인 검색" autocomplete="off" aria-label="넣을 과제 검색" />
+                @if (Model.Candidates.Count == 0) { <p class="hint">넣을 수 있는 과제 없음</p> }
+                <div class="pick-list member-pick" id="member-candidates">
+                    @foreach (var c in Model.Candidates)
+                    {
+                        <label class="check" data-search="@(c.Title + " " + c.Corporation)"><input type="checkbox" name="Add" value="@c.Id" />
+                            <span>@c.Title <span class="muted">@c.Corporation · @c.State</span></span></label>
+                    }
+                </div>
+                <p class="hint" id="member-none" hidden>찾은 과제 없음</p>
+            </section>
+        </div>
+        <div class="sheet-foot"><span class="hint" id="member-summary"></span><span class="spacer"></span>
+            <button type="button" class="btn" data-close>취소</button>
+            <button type="submit" class="btn primary" id="members-save">저장</button></div>
+    </form>
+</dialog>
+
+<details class="card group-edit" id="group-edit" open="@Model.EditOpen">
+    <summary><h2>프로젝트 정보 수정</h2></summary>
+    <form method="post" asp-page-handler="Edit" asp-route-id="@g.Id" class="form">
+        <input type="hidden" name="Version" value="@g.Version" />
+        <div class="field-row">
+            <label class="field"><span class="label">프로젝트 이름</span>
+                <input name="Name" value="@g.Name" maxlength="@Limits.GroupName" required autocomplete="off" /></label>
+            <label class="field"><span class="label">담당자</span>
+                <input name="Owner" value="@g.Owner" maxlength="@Limits.UserName" list="group-users" required autocomplete="off" /></label>
+        </div>
+        <div class="field-row">
+            <label class="field"><span class="label">완료 목표일 <span class="opt">선택</span></span>
+                <input type="date" name="TargetDate" value="@g.TargetDate?.ToString("yyyy-MM-dd")" /></label>
+            <label class="field"><span class="label">상태</span>
+                <select name="State">
+                    @foreach (var st in GanttScheduler.Services.ProjectService.GroupStates)
+                    {
+                        <option value="@st" selected="@(g.State == st)">@Views.Label(Enum.Parse<ProjectState>(st, true))</option>
+                    }
+                </select></label>
+        </div>
+        <label class="field"><span class="label">설명 <span class="opt">선택</span></span>
+            <textarea name="Description" maxlength="@Limits.Description" rows="2">@g.Description</textarea></label>
+        <div class="form-actions-row">
+            <button type="submit" class="btn primary">저장</button>
+        </div>
+    </form>
+    @if (g.CanDelete)
+    {
+        <form method="post" asp-page-handler="Delete" asp-route-id="@g.Id" class="group-delete">
+            <input type="hidden" name="Version" value="@g.Version" />
+            <button type="submit" class="btn danger" id="group-delete" data-confirm="프로젝트 '@g.Name'을(를) 삭제? 묶인 과제는 그대로 남고 묶음만 풀림">프로젝트 삭제</button>
+        </form>
+    }
+</details>
+<datalist id="group-users">@foreach (var u in Model.Users) { <option value="@u"></option> }</datalist>
+
+<script id="page-data" type="application/json">@Html.Raw(Model.DataJson)</script>
+@section Scripts {
+    <script src="~/js/gantt.js" asp-append-version="true"></script>
+    <script src="~/js/group.js" asp-append-version="true"></script>
+    <script src="~/js/embed-share.js" asp-append-version="true"></script>
+}

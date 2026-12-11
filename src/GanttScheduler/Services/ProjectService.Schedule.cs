@@ -48,7 +48,7 @@ public partial class ProjectService
     {
         var category = await _db.Categories.AsNoTracking().Include(c => c.StageTemplates)
                            .FirstOrDefaultAsync(c => c.Id == categoryId)
-            ?? throw new RuleException("과제 유형을 선택해 주세요.", "categoryId");
+            ?? throw new RuleException("과제 유형 선택", "categoryId");
         var start = startDate ?? _clock.Today;
         Rules.ValidateStartDate(start, _clock.Today);
         var cal = await CalendarAsync();
@@ -84,7 +84,7 @@ public partial class ProjectService
     public async Task<List<StagePlanView>> SchedulePreviewAsync(int projectId, List<StagePlanRow>? rows)
     {
         var p = await _db.LiveProjects.AsNoTracking().Include(x => x.Stages).FirstOrDefaultAsync(x => x.Id == projectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         var edits = (rows ?? new()).GroupBy(r => r.StageId).ToDictionary(g => g.Key, g => g.Last());
         // 저장할 때와 같은 범위 검사 — 바뀐 날짜만 본다(범위 밖으로 남은 옛 데이터가 미리보기를 막지 않게)
         foreach (var s in p.Stages)
@@ -120,7 +120,7 @@ public partial class ProjectService
         var p = await RequireAsync(input.ProjectId);
         var rows = input.Rows ?? new();
         if (rows.Select(r => r.StageId).Distinct().Count() != rows.Count)
-            throw new RuleException("같은 단계가 두 번 들어 있습니다. 화면을 새로고침해 주세요.");
+            throw new RuleException("같은 단계가 두 번 들어 있음. 화면 새로고침");
 
         var changes = new List<(Stage Stage, StageScheduleRow Row)>();
         foreach (var sent in rows)
@@ -139,8 +139,8 @@ public partial class ProjectService
             changes.Add((s, r));
         }
         if (changes.Count == 0) return;
-        if (reason == null && changes.Any(c => c.Stage.TargetDate != null && c.Stage.TargetDate != c.Row.TargetDate))
-            throw new RuleException("이미 정한 목표일을 바꾸는 단계가 있어 변경 사유가 필요합니다.", "reason");
+        if (reason == null && Rules.NeedsChangeReason(p) && changes.Any(c => c.Stage.TargetDate != null && c.Stage.TargetDate != c.Row.TargetDate))
+            throw new RuleException("이미 정한 목표일을 바꾸는 단계가 있어 변경 사유가 필요", "reason");
 
         var batch = Guid.NewGuid();
         var reopened = new List<Stage>();

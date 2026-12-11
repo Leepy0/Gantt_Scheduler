@@ -44,9 +44,9 @@
     <div class="filter-row">
         @if (r.Kind == "custom")
         {
-            <input type="date" name="from" value="@r.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
+            <input type="date" name="from" data-range-start="period" value="@r.From.ToString("yyyy-MM-dd")" aria-label="시작일" class="w-date" />
             <span class="muted">~</span>
-            <input type="date" name="to" value="@r.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
+            <input type="date" name="to" data-range-end="period" value="@r.To.ToString("yyyy-MM-dd")" aria-label="종료일" class="w-date" />
         }
         <select name="category" aria-label="유형">
             <option value="">유형 전체</option>
@@ -78,7 +78,7 @@
     <div class="kpi"><span class="kpi-label">@r.PeriodWord 완료</span><span class="kpi-value">@r.DoneCount</span><span class="kpi-sub">단계·작업 실적</span></div>
     @* 일정 변경은 결정 단위(연쇄 이동·선행 연동 묶음은 1건)로 세고, 그 결정이 옮긴 대상 수를 함께 보인다 *@
     <div class="kpi" data-kpi="changes"><span class="kpi-label">일정 변경</span><span class="kpi-value">@r.ChangeCount</span><span class="kpi-sub">대상 @(r.ChangeTargets)건</span></div>
-    <div class="kpi" data-kpi="states"><span class="kpi-label">상태·기준선</span><span class="kpi-value">@r.StateCount</span><span class="kpi-sub">보류·중단·재개·기준선 확정</span></div>
+    <div class="kpi" data-kpi="states"><span class="kpi-label">상태·계획 일정</span><span class="kpi-value">@r.StateCount</span><span class="kpi-sub">보류·중단·재개·계획 일정 확정</span></div>
     <div class="kpi" data-kpi="completed"><span class="kpi-label">과제 완료</span><span class="kpi-value">@r.Completed</span><span class="kpi-sub">모든 단계 완료</span></div>
 </section>
 
@@ -89,7 +89,7 @@
 
 @if (r.Projects.Count == 0)
 {
-    <section class="card"><p class="empty">이 기간에 해당하는 과제가 없습니다.</p></section>
+    <section class="card"><p class="empty">이 기간에 해당하는 과제가 없음</p></section>
 }
 
 @{
@@ -178,7 +178,7 @@
         </header>
         @if (p.Quiet)
         {
-            <p class="muted">@r.PeriodWord 기록된 변동이 없습니다.</p>
+            <p class="muted">@r.PeriodWord 기록된 변동이 없음</p>
         }
         <dl class="dl weekly-dl">
             @if (p.Done.Count > 0)
@@ -210,7 +210,7 @@
             }
             @if (states.Count > 0)
             {
-                <dt>상태·기준선</dt>
+                <dt>상태·계획 일정</dt>
                 <dd><ul class="bullets">@foreach (var x in states) {<li>@x.Text <span class="muted">@x.User</span>@if (x.Reason != null) {<div class="feed-reason">@x.Reason</div>}</li>}</ul></dd>
             }
             @if (p.Comments.Count > 0)

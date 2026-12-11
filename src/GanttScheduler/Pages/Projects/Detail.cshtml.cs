@@ -32,7 +32,7 @@ public class DetailModel : PageModel
     public record MoveInput(int Id, int Dir, int? Version = null, int? OtherId = null, int? OtherVersion = null);
     public record StateInput(int ProjectId, string? State, string? Reason, int? Version);
     public record ToggleInput(int Id, bool Done, int? Version = null);
-    // 기준선 확정·다시 확정 (다시 확정은 사유 필수, 담당자·관리자만)
+    // 계획 일정 확정·다시 확정 (다시 확정은 사유 필수, 담당자·관리자만)
     public record BaselineInput(int Id, string? Reason = null, int? Version = null);
     public record DeleteInput(int Id, string? Reason = null, int? Version = null);
     public record PreviewInput(int ProjectId, List<StagePlanRow>? Rows);
@@ -92,19 +92,19 @@ public class DetailModel : PageModel
         return page == null ? Missing() : new JsonResult(new { ok = true, activities = page.Items, more = page.More });
     }
 
-    // 과제가 마지막으로 바뀐 시각 하나만 돌려준다 — 열린 화면이 1분마다 물어 '다른 사용자가 바꿨습니다' 띠를 띄운다
+    // 과제가 마지막으로 바뀐 시각 하나만 돌려준다 — 열린 화면이 1분마다 물어 '다른 사용자가 바꿈' 띠를 띄운다
     public async Task<IActionResult> OnGetStampAsync(int id)
     {
         var stamp = await _projects.StampAsync(id);
         return stamp == null ? Missing() : new JsonResult(new { ok = true, updatedAt = stamp });
     }
 
-    // 화면이 고른 기준선 비교 차수(?compare=n). 상세 화면은 모든 요청 주소에 붙여 보내므로, 저장 뒤 돌려주는 과제도 같은 기준으로 센다
+    // 화면이 고른 계획 일정 비교 차수(?compare=n). 상세 화면은 모든 요청 주소에 붙여 보내므로, 저장 뒤 돌려주는 과제도 같은 기준으로 센다
     private int? Compare => int.TryParse(Request.Query["compare"], out var n) ? n : null;
 
     // 화면이 JSON 으로 묻는 과제가 없을 때 (삭제됨) — 본문 없는 404 대신 이유를 알린다
     private static JsonResult Missing() =>
-        new(new { ok = false, missing = true, error = "과제를 찾을 수 없습니다. 다른 사용자가 삭제했을 수 있습니다." }) { StatusCode = StatusCodes.Status404NotFound };
+        new(new { ok = false, missing = true, error = "과제를 찾을 수 없음. 다른 사용자가 삭제했을 수 있음" }) { StatusCode = StatusCodes.Status404NotFound };
 
     public async Task<IActionResult> OnGetExcelAsync(int id)
     {
@@ -154,7 +154,7 @@ public class DetailModel : PageModel
     // 저장 전 미리보기(저장·활동 없음). kind:
     //  work   — 작업 목표 일정 from~to (id 없으면 stageId 단계의 새 작업, stageId 가 있으면 그 단계로 옮김, links 는 'id:유형:간격' 을 쉼표로 — '-' 는 연결 없음, 없으면 지금 그대로).
     //           작업 시트는 실적도 보낸다: progress 가 오면 actualStart·actualEnd(없으면 비운 것)·clientToday 를 저장과 같이 본다
-    //  stage  — 단계(id) 목표일 date (cascade: 이후 미완료 단계 연쇄 이동, works: 이후 단계의 미착수 작업 포함)
+    //  stage — 단계(id) 목표일 date (cascade: 이후 미완료 단계 연쇄 이동, works: 이후 단계의 미착수 작업 포함)
     //  replan — 과제(id)를 오늘 기준 예측대로 재계획하면 옮겨질 작업
     //  day    — 날짜(date) 하나의 휴일 안내 (새 단계 목표일)
     public async Task<IActionResult> OnGetPreviewAsync(string? kind, int? id, DateOnly? from, DateOnly? to, int? stageId, string? links,
@@ -167,11 +167,11 @@ public class DetailModel : PageModel
             var preview = kind switch
             {
                 "work" when from != null && to != null => await _projects.PreviewWorkPlanAsync(id, from.Value, to.Value, stageId, ParseLinks(links), actuals),
-                "work" => throw new RuleException("목표 시작일과 종료일을 입력해 주세요.", "planStart"),
+                "work" => throw new RuleException("목표 시작일과 종료일 입력", "planStart"),
                 "stage" when id != null => await _projects.PreviewStageTargetAsync(id.Value, date, cascade, works),
                 "replan" when id != null => await _projects.ReplanPreviewAsync(id.Value),
                 "day" => await _projects.DayPreviewAsync(date, "목표일"),
-                _ => throw new RuleException("알 수 없는 미리보기입니다."),
+                _ => throw new RuleException("알 수 없는 미리보기"),
             };
             return new JsonResult(new { ok = true, preview });
         }
@@ -190,7 +190,7 @@ public class DetailModel : PageModel
         foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var bits = part.Split(':');
-            if (!int.TryParse(bits[0], out var pred)) throw new RuleException("선행 작업을 다시 선택해 주세요.", "predecessors");
+            if (!int.TryParse(bits[0], out var pred)) throw new RuleException("선행 작업을 다시 선택", "predecessors");
             var lag = bits.Length > 2 && int.TryParse(bits[2], out var l) ? l : 0;
             list.Add(new LinkInput(pred, lag, bits.Length > 1 ? bits[1] : null));
         }
@@ -243,6 +243,49 @@ public class DetailModel : PageModel
         }
     }
 
+    // 표 편집: 고친 표를 저장할 때와 같은 규칙으로 본다(저장하지 않는다) → 한 번에 저장
+    public async Task<IActionResult> OnPostTablePreviewAsync([FromBody] TableInput input)
+    {
+        try
+        {
+            return new JsonResult(new { ok = true, preview = await _projects.PreviewTableAsync(input) });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
+    public Task<IActionResult> OnPostSaveTableAsync([FromBody] TableInput input) =>
+        Run(input.ProjectId, () => _projects.SaveTableAsync(input));
+
+    // 새 작업 팝업의 처음 일정(선행 다음 근무일부터 기본 기간)
+    public async Task<IActionResult> OnGetSuggestWorkAsync(int stageId, int? predId, int? days)
+    {
+        try
+        {
+            var (start, end) = await _projects.SuggestWorkAsync(stageId, predId, days);
+            return new JsonResult(new { ok = true, start, end, days = days ?? ProjectService.DefaultWorkDays });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
+    // 시작일 + 근무일 → 종료일 (표 편집의 근무일 칸·새 작업 팝업의 기간 칸)
+    public async Task<IActionResult> OnGetWorkEndAsync(DateOnly start, int days)
+    {
+        try
+        {
+            return new JsonResult(new { ok = true, end = await _projects.WorkEndAsync(start, days) });
+        }
+        catch (RuleException ex)
+        {
+            return Fail(ex);
+        }
+    }
+
     public Task<IActionResult> OnPostAddWorksAsync([FromBody] AddWorksInput input) =>
         Run(null, () => _projects.AddWorksAsync(input));
 
@@ -276,7 +319,7 @@ public class DetailModel : PageModel
         Run(input.ProjectId, async () =>
         {
             if (!Enum.TryParse<ProjectState>(input.State, ignoreCase: true, out var state))
-                throw new RuleException("알 수 없는 상태입니다.");
+                throw new RuleException("알 수 없는 상태");
             await _projects.SetStateAsync(input.ProjectId, state, input.Reason, input.Version);
             return input.ProjectId;
         });

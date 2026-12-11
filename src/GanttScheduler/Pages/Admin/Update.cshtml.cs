@@ -77,11 +77,11 @@ public class UpdateModel : PageModel
     // (다시 열면 화면이 '백업 중'을 보고 끝날 때까지 상태를 묻는다). 서버가 내려갈 때만 멈추고, 멈춘 것도 목록에 남는다
     public Task<IActionResult> OnPostBackupAsync() => Run(async () =>
     {
-        if (_backup == null) throw new UpdateException("백업을 쓸 수 없는 서버입니다.", "서버를 다시 시작해 주세요.");
+        if (_backup == null) throw new UpdateException("백업을 쓸 수 없는 서버", "서버를 다시 시작");
         var entry = await _backup.RunAsync(BackupKinds.Manual, _me.Name, _lifetime?.ApplicationStopping ?? CancellationToken.None);
         if (!entry.Ok)
-            throw new UpdateException("백업하지 못했습니다: " + entry.Error,
-                "백업 경로(Backup:Path, Backup:FilesPath)와 쓰기 권한·디스크 여유를 확인하세요. 아래 목록에 실패 기록이 남습니다.");
+            throw new UpdateException("백업하지 못함: " + entry.Error,
+                "백업 경로(Backup:Path, Backup:FilesPath)와 쓰기 권한·디스크 여유 확인. 아래 목록에 실패 기록이 남음");
         await RecordAsync("backup", "지금 백업 실행");
     });
 
@@ -91,7 +91,7 @@ public class UpdateModel : PageModel
         if (!_me.IsAdmin) return Denied();
         try
         {
-            if (_jsonDatabase == null) throw new RuleException("JSON 백업 기능을 사용할 수 없습니다.");
+            if (_jsonDatabase == null) throw new RuleException("JSON 백업 기능을 사용할 수 없음");
             var bytes = await _jsonDatabase.ExportAsync(HttpContext.RequestAborted);
             return File(bytes, "application/zip", $"gantt-json-{KoreaClock.ToKst(DateTime.UtcNow):yyyyMMdd-HHmmss}.zip");
         }
@@ -105,11 +105,11 @@ public class UpdateModel : PageModel
     // 테이블별 JSON 백업 복원은 현재 SQLite 스키마와 정확히 맞을 때만 허용한다.
     public Task<IActionResult> OnPostJsonRestoreAsync() => Run(async () =>
     {
-        if (_jsonDatabase == null) throw new RuleException("JSON 백업 기능을 사용할 수 없습니다.");
+        if (_jsonDatabase == null) throw new RuleException("JSON 백업 기능을 사용할 수 없음");
         var files = Request.HasFormContentType ? Request.Form.Files : null;
         var file = files?.FirstOrDefault(f => f.Length > 0 && f.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
-        if (file == null) throw new RuleException("테이블별 JSON 백업 ZIP 파일을 선택해 주세요.");
-        if (file.Length > 300L * 1024 * 1024) throw new RuleException("백업 파일은 300MB 이하여야 합니다.");
+        if (file == null) throw new RuleException("테이블별 JSON 백업 ZIP 파일 선택");
+        if (file.Length > 300L * 1024 * 1024) throw new RuleException("백업 파일은 300MB 이하여야 함");
         await using var stream = file.OpenReadStream();
         try
         {
@@ -117,7 +117,7 @@ public class UpdateModel : PageModel
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException or OverflowException or DbException or IOException)
         {
-            throw new RuleException("JSON 백업을 복원하지 못했습니다. 파일 형식·DB 구조·관계가 맞는지 확인하세요.");
+            throw new RuleException("JSON 백업을 복원하지 못함. 파일 형식·DB 구조·관계가 맞는지 확인");
         }
         await RecordAsync("backup", $"테이블별 JSON 백업 복원: {Path.GetFileName(file.FileName)}");
     });
@@ -139,7 +139,7 @@ public class UpdateModel : PageModel
     }
 
     private static JsonResult Denied() =>
-        new(new { ok = false, error = "관리자만 업데이트를 다룰 수 있습니다." }) { StatusCode = StatusCodes.Status403Forbidden };
+        new(new { ok = false, error = "관리자만 업데이트를 다룰 수 있음" }) { StatusCode = StatusCodes.Status403Forbidden };
 
     public Task<IActionResult> OnPostSettingsAsync([FromBody] SettingsInput input) => Run(async () =>
     {
@@ -174,7 +174,7 @@ public class UpdateModel : PageModel
     public Task<IActionResult> OnPostUploadAsync() => Run(async () =>
     {
         var files = Request.HasFormContentType ? Request.Form.Files : null;
-        if (files == null || files.Count == 0 || files.All(f => f.Length == 0)) throw new RuleException("배포 파일(zip)을 선택해 주세요.", "file");
+        if (files == null || files.Count == 0 || files.All(f => f.Length == 0)) throw new RuleException("배포 파일(zip) 선택", "file");
         IFormFile? zip = null, manifest = null, signature = null;
         foreach (var f in files.Where(f => f.Length > 0))
         {
@@ -182,9 +182,9 @@ public class UpdateModel : PageModel
             if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) zip ??= f;
             else if (name.EndsWith(UpdateKey.SignatureSuffix, StringComparison.OrdinalIgnoreCase)) signature ??= f;
             else if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) manifest ??= f;
-            else throw new UpdateException($"올릴 수 없는 파일입니다: {name}", "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 만 올려 주세요.");
+            else throw new UpdateException($"올릴 수 없는 파일: {name}", "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 만 올리기");
         }
-        if (zip == null) throw new UpdateException("zip 파일이 없습니다.", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올려 주세요.");
+        if (zip == null) throw new UpdateException("zip 파일이 없음", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올리기");
         await using var stream = zip.OpenReadStream();
         await _updates.UploadAsync(stream, _me.Name, HttpContext.RequestAborted, await BytesAsync(manifest), await BytesAsync(signature));
         await RecordAsync("update", $"배포 파일 올리기: {zip.FileName}", null, _updates.Status().Staged?.Version);
@@ -194,7 +194,7 @@ public class UpdateModel : PageModel
     private static async Task<byte[]?> BytesAsync(IFormFile? file)
     {
         if (file == null) return null;
-        if (file.Length > 1024 * 1024) throw new UpdateException($"{file.FileName} 이 너무 큽니다.", "릴리스의 GanttScheduler.json·GanttScheduler.json.sig 를 그대로 올려 주세요.");
+        if (file.Length > 1024 * 1024) throw new UpdateException($"{file.FileName} 이 너무 큼", "릴리스의 GanttScheduler.json·GanttScheduler.json.sig 를 그대로 올리기");
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms);
         return ms.ToArray();

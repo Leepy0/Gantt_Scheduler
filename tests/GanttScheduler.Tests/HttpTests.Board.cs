@@ -152,7 +152,7 @@ public partial class HttpTests
         // 일반 사용자: 관리자에게 요청
         var dash = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
         Assert.Contains("id=\"setup-needed\"", dash);
-        Assert.Contains("관리자에게 기준 정보 등록을 요청하세요", dash);
+        Assert.Contains("관리자에게 기준 정보 등록 요청", dash);
         Assert.DoesNotContain("data-setup=\"location\"", dash);
         var edit = WebUtility.HtmlDecode(await client.GetStringAsync("/Projects/Edit"));
         Assert.Contains("id=\"setup-needed\"", edit);

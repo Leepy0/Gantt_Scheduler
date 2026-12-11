@@ -125,7 +125,7 @@
         try {
             res = await fetch(url, options);
         } catch (err) {
-            throw fail('서버에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
+            throw fail('서버에 연결하지 못함. 네트워크를 확인한 뒤 다시 시도');
         }
         var body = null;
         try { body = await res.json(); } catch (err) { /* JSON 이 아닌 응답 */ }
@@ -136,8 +136,8 @@
             var err = body && body.error
                 ? fail(body.error, body.field)
                 : res.status === 503
-                    ? fail('서버를 업데이트하는 중입니다. 잠시 후 다시 시도해 주세요. 입력한 내용은 그대로 있습니다.')
-                    : fail('요청을 처리하지 못했습니다(' + res.status + (errorId ? ', 오류 번호 ' + errorId : '') + '). 잠시 후 다시 시도해 주세요.');
+                    ? fail('서버를 업데이트하는 중. 잠시 후 다시 시도. 입력한 내용은 그대로 있음')
+                    : fail('요청을 처리하지 못함(' + res.status + (errorId ? ', 오류 번호 ' + errorId : '') + '). 잠시 후 다시 시도');
             err.status = res.status;
             err.errorId = errorId || null;
             err.data = body;          // 409(동시 수정) 처럼 화면이 후속 처리를 해야 하는 응답에 쓴다
@@ -191,16 +191,24 @@
                 return true;
             }
         } catch (e) { /* 아래 방법으로 */ }
+        // 모달 창(showModal)이 열려 있으면 그 밖의 문서는 비활성(inert)이라, body 에 둔 textarea 는 선택되지 않는다.
+        // 그래도 execCommand 는 true 를 돌려줘 '복사 완료'만 뜨고 클립보드는 비므로, 열린 창 안에 둔다
+        var before = document.activeElement;
+        var host = (before && before.closest && before.closest('dialog[open]'))
+            || [].slice.call(document.querySelectorAll('dialog[open]')).pop() || document.body;
         var ta = document.createElement('textarea');
         ta.value = text;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.top = '-1000px';
-        document.body.appendChild(ta);
+        host.appendChild(ta);
+        ta.focus();
         ta.select();
         var ok = false;
         try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
         ta.remove();
+        // 누른 단추로 초점을 돌려 키보드 사용자가 자리를 잃지 않게
+        if (before && before.focus) before.focus();
         return ok;
     };
 
@@ -253,12 +261,13 @@
 
     // ── 시트: 데스크톱은 가운데 대화상자, 모바일은 아래에서 올라오는 시트 ──
     // opts: { title, html, primary, wide, danger: {label, onClick}, onSubmit(form, sheet), onOpen(form, sheet), onClose(saved),
+    //         remove: {label, onClick, disabled, title} — danger 옆의 두 번째 위험 단추(관리: '사용 중지'와 따로 고르는 '삭제'),
     //         draftKey: 긴 입력(textarea)을 임시 저장할 열쇠,
     //         onConflict(form, sheet, err): 저장이 409(다른 사용자가 먼저 고침)로 거절됐을 때 — 최신 버전으로 바꾸고 바뀐 값을 알린다.
     //                                       문자열을 돌려주면 그것을 오류 문구로 보인다 }
     // 입력을 바꾼 뒤 바깥·Esc·닫기·취소로 닫으려 하면 버릴지 묻는다
     // tabs: [{key, label}] — 시트 안을 분류별 칸으로 나눈다. html 은 <div data-pane="key"> 로 묶어 넘긴다.
-    //       tab: 처음 보일 칸, tabKey: 마지막으로 본 칸을 기억할 열쇠(App.pref). 오류가 걸린 입력이 다른 칸에 있으면 그 칸으로 옮겨 보인다
+    //       tab: 처음 보일 칸, forceTab: 기억한 칸보다 먼저 보일 칸(누른 곳에 맞춰 열 때), tabKey: 마지막으로 본 칸을 기억할 열쇠(App.pref). 오류가 걸린 입력이 다른 칸에 있으면 그 칸으로 옮겨 보인다
     var sheetSeq = 0;
     App.sheet = function (opts) {
         var dlg = document.createElement('dialog');
@@ -277,6 +286,8 @@
             '<div class="form-note draft-note" data-draft-note hidden></div>' + (opts.html || '') + '</div>' +
             '<div class="sheet-foot">' +
             (opts.danger ? '<button type="button" class="btn danger" data-danger>' + App.esc(opts.danger.label) + '</button>' : '') +
+            (opts.remove ? '<button type="button" class="btn danger" data-remove' + (opts.remove.disabled ? ' disabled' : '') +
+                (opts.remove.title ? ' title="' + App.esc(opts.remove.title) + '"' : '') + '>' + App.esc(opts.remove.label) + '</button>' : '') +
             '<span class="spacer"></span>' +
             '<button type="button" class="btn" data-close>' + (opts.primary ? '취소' : '닫기') + '</button>' +
             (opts.primary ? '<button type="submit" class="btn primary">' + App.esc(opts.primary) + '</button>' : '') +
@@ -306,7 +317,7 @@
             dlg.querySelectorAll('[data-pane-tab]').forEach(function (b) {
                 b.addEventListener('click', function () { showPane(b.dataset.paneTab); });
             });
-            showPane((opts.tabKey && App.pref.get(opts.tabKey, '')) || opts.tab || opts.tabs[0].key);
+            showPane(opts.forceTab || (opts.tabKey && App.pref.get(opts.tabKey, '')) || opts.tab || opts.tabs[0].key);
         }
 
         // 바뀌었는지 볼 입력: 이름이 있는 입력과 모든 textarea(진행 내용 등). 누르는 즉시 저장되는 체크리스트처럼
@@ -347,7 +358,7 @@
             var differs = areas.some(function (el, i) { var v = saved[draftName(el, i)]; return v != null && v !== el.value; });
             if (!differs) return;
             var note = dlg.querySelector('[data-draft-note]');
-            note.innerHTML = App.icon('edit') + '<span>저장하지 않고 닫은 작성 내용이 있습니다.</span>' +
+            note.innerHTML = App.icon('edit') + '<span>저장하지 않고 닫은 작성 내용이 있음</span>' +
                 '<span class="spacer"></span><button type="button" class="btn small" data-draft-restore>복원</button>' +
                 '<button type="button" class="btn small ghost" data-draft-drop>버리기</button>';
             note.hidden = false;
@@ -379,6 +390,8 @@
             isDirty: function () { return state() !== initial; },
             // 지금 입력을 '바뀌지 않은 상태'로 본다 — 시트를 열어 둔 채 저장하고 이어서 입력할 때(저장 후 계속 추가)
             markClean: function () { initial = state(); if (draftKey) App.draft.clear(draftKey); },
+            // 코드가 채운 값(서버 제안 일정 등)을 처음 값으로 본다 — 임시 저장은 건드리지 않는다
+            markInitial: function () { initial = state(); },
             saveDraft: saveDraft,
             showPane: showPane,
             setError: function (message, field) {
@@ -411,7 +424,7 @@
                     note.setAttribute('data-conflict-note', key);
                     if (field) host.appendChild(note); else errorEl.insertAdjacentElement('afterend', note);
                 }
-                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' — 그 값으로 바꿨습니다' : '') + '</span>';
+                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' — 그 값으로 바꿈' : '') + '</span>';
             },
             clearConflictNotes: function () {
                 form.querySelectorAll('[data-conflict-note]').forEach(function (n) { n.remove(); });
@@ -424,7 +437,7 @@
             if (asking || !dlg.open) return;
             if (sheet.isDirty()) {
                 asking = true;
-                var ok = await App.confirm({ title: '작성 중인 내용', message: '작성 중인 내용을 버릴까요? 저장하지 않은 입력이 사라집니다.', verb: '버리기' });
+                var ok = await App.confirm({ title: '작성 중인 내용', message: '작성 중인 내용 버리기? 저장하지 않은 입력이 사라짐', verb: '버리기' });
                 asking = false;
                 if (!ok) return;
                 if (draftKey) App.draft.clear(draftKey);
@@ -459,6 +472,12 @@
             var dangerBtn = dlg.querySelector('[data-danger]');
             dangerBtn.addEventListener('click', function () {
                 App.busy(dangerBtn, function () { return opts.danger.onClick(sheet); });
+            });
+        }
+        if (opts.remove) {
+            var removeBtn = dlg.querySelector('[data-remove]');
+            removeBtn.addEventListener('click', function () {
+                App.busy(removeBtn, function () { return opts.remove.onClick(sheet); });
             });
         }
 
@@ -558,7 +577,7 @@
         hint.className = 'hint';
         hint.id = 'name-hint-' + (++hintSeq);
         hint.setAttribute('data-name-hint', '');
-        hint.textContent = '목록에 없는 이름 — 새 담당자로 등록됩니다';
+        hint.textContent = '목록에 없는 이름 — 새 담당자로 등록됨';
         input.insertAdjacentElement('afterend', hint);
         input.setAttribute('aria-describedby', hint.id);
         function sync() {
@@ -577,7 +596,7 @@
         // 서버 값과 달라지므로 속성으로 받는다
         var build = document.documentElement.getAttribute('data-build');
         var pollers = [];
-        // 화면별로 1분 확인에 얹을 일 (상세 화면의 '다른 사용자가 바꿨습니다' 확인 등). 서버가 정상일 때만 부른다
+        // 화면별로 1분 확인에 얹을 일 (상세 화면의 '다른 사용자가 바꿈' 확인 등). 서버가 정상일 때만 부른다
         App.onPoll = function (fn) { pollers.push(fn); };
         if (!build || !window.fetch) return;
         var el = null, state = '', fails = 0, timer = null;
@@ -591,13 +610,13 @@
             el.className = 'notice' + (kind === 'offline' ? ' alarm' : '');
             el.setAttribute('role', kind === 'offline' ? 'alert' : 'status');
             if (kind === 'new') {
-                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용되었습니다. 새로 고치면 반영됩니다.</span>' +
+                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용됨. 새로 고치면 반영됨</span>' +
                     '<button type="button" class="btn small">새로 고침</button>';
                 el.querySelector('button').addEventListener('click', function () { location.reload(); });
             } else if (kind === 'updating') {
-                el.innerHTML = '<span class="spinner"></span><span>서버를 업데이트하는 중입니다. 끝나면 자동으로 다시 연결됩니다.</span>';
+                el.innerHTML = '<span class="spinner"></span><span>서버를 업데이트하는 중. 끝나면 자동으로 다시 연결됨</span>';
             } else {
-                el.innerHTML = App.icon('alert') + '<span>서버에 연결할 수 없습니다. 다시 연결하는 중입니다.</span>';
+                el.innerHTML = App.icon('alert') + '<span>서버에 연결할 수 없음. 다시 연결하는 중</span>';
             }
             document.body.appendChild(el);
         }
@@ -648,6 +667,202 @@
     document.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('[data-print]')) window.print();
     });
+
+    // ── 날짜 칸 복사·붙여넣기 ─────────────────────────────────────────
+    // 브라우저의 날짜 칸(input[type=date])은 글자 복사·붙여넣기를 받지 않는다 — 모든 화면에서 같은 동작이 되게 여기서 한 번 처리한다.
+    // 복사는 'yyyy-MM-dd', 붙여넣기는 Excel·메일에서 흔한 모양을 읽는다: 2026-12-09, 2026.12.9, 2026/12/09, 20261209, 2026년 12월 9일,
+    // 26.12.09, 12/09·12-09(올해). 읽지 못하면 칸을 그대로 두고 알린다. 값을 넣은 뒤 input·change 를 보내 화면 계산이 따라오게 한다
+    App.parseDate = function (text) {
+        var t = String(text || '').trim().replace(/\s*\([^)]*\)\s*$/, '');
+        var m, y, mo, d;
+        if ((m = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{2})[-./](\d{1,2})[-./](\d{1,2})$/.exec(t))) { y = 2000 + +m[1]; mo = +m[2]; d = +m[3]; }
+        else if ((m = /^(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?$/.exec(t))) { y = +String(App.today || new Date().toISOString()).slice(0, 4); mo = +m[1]; d = +m[2]; }
+        else return null;
+        var dt = new Date(Date.UTC(y, mo - 1, d));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+        return dt.toISOString().slice(0, 10);
+    };
+    function dateInput(el) { return el && el.matches && el.matches('input[type=date]') ? el : null; }
+    document.addEventListener('copy', function (e) {
+        var el = dateInput(e.target);
+        if (!el || !el.value || !e.clipboardData) return;
+        e.clipboardData.setData('text/plain', el.value);
+        e.preventDefault();
+    }, true);
+    document.addEventListener('cut', function (e) {
+        var el = dateInput(e.target);
+        if (!el || !el.value || !e.clipboardData || el.readOnly || el.disabled) return;
+        e.clipboardData.setData('text/plain', el.value);
+        e.preventDefault();
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
+    document.addEventListener('paste', function (e) {
+        var el = dateInput(e.target);
+        if (!el || el.readOnly || el.disabled || !e.clipboardData) return;
+        var text = e.clipboardData.getData('text/plain');
+        // 표에서 여러 칸을 복사했으면 첫 칸만 본다
+        var first = String(text || '').split(/[\t\r\n]/)[0];
+        var v = App.parseDate(first);
+        e.preventDefault();
+        if (!v) { if (first.trim()) App.toast('날짜로 읽을 수 없음: ' + first.trim().slice(0, 20), 'error'); return; }
+        if (el.value === v) return;
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
+
+    // ── 화면에 그려 둔 대화상자(서버 폼) ─────────────────────────────
+    // [data-dialog="id"] 단추가 <dialog id> 를 연다. 폼은 서버가 그리고 그대로 보낸다(새로 고침 없이 오류를 보이려고 JS 로 다시 만들지 않는다).
+    // data-open-now 가 붙은 대화상자(서버가 오류와 함께 다시 그린 화면)는 바로 연다. 안의 [data-close] 는 닫기, 바깥을 누르면 닫힌다
+    function openDialog(dlg) {
+        if (!dlg || dlg.open) return;
+        dlg.showModal();
+        var first = dlg.querySelector('[autofocus], input:not([type=hidden]):not([type=checkbox]), select, textarea');
+        if (first && !App.isMobile()) first.focus();
+    }
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('[data-dialog]');
+        if (t) { e.preventDefault(); openDialog(document.getElementById(t.getAttribute('data-dialog'))); return; }
+        var c = e.target.closest && e.target.closest('dialog.page-dialog [data-close]');
+        if (c) { e.preventDefault(); c.closest('dialog').close(); return; }
+        if (e.target.matches && e.target.matches('dialog.page-dialog')) e.target.close();
+    });
+    document.querySelectorAll('dialog.page-dialog[data-open-now="1"]').forEach(openDialog);
+
+
+    // ── 목록 끌어 놓기 순서 변경 ────────────────────────────────────
+    // 위·아래 단추 대신 손잡이(.drag-grip)를 끌어 순서를 바꾼다. HTML5 drag 이벤트는 터치에서 동작하지 않으므로 포인터 이벤트로 직접 따라간다.
+    // 목록을 다시 그려도 그대로 동작하게 바뀌지 않는 바깥 요소(container)에 한 번만 건다.
+    //   item: 항목 선택자, drop(src, mark): 놓았을 때(mark = { el, after }) — 실제 순서 계산·저장은 화면이 한다
+    //   target(src, over, y): 놓일 자리를 직접 정할 때(트리 표의 단계 묶음 등). 없으면 같은 목록의 이웃 항목 위·아래 절반으로 정한다
+    App.dragGrip = function () {
+        return '<span class="drag-grip" title="끌어서 순서 변경" aria-hidden="true">' + App.icon('grip') + '</span>';
+    };
+    App.dragHalf = function (el, y) {
+        var rc = el.getBoundingClientRect();
+        return y > rc.top + rc.height / 2;
+    };
+    // 서버가 한 항목씩 옮기는 목록(관리 화면): 놓은 자리를 '그 자리에 있던 항목(toId)'과 방향(dir)으로 바꾼다. 제자리면 null
+    App.dragPlace = function (src, mark, selector, idOf) {
+        var items = Array.prototype.filter.call(src.parentNode.children, function (x) { return x.matches(selector); });
+        var i = items.indexOf(src), k = items.indexOf(mark.el);
+        if (i < 0 || k < 0) return null;
+        var j = k + (mark.after ? 1 : 0);
+        if (j > i) j--;
+        if (j === i) return null;
+        return { toId: idOf(items[j]), dir: j > i ? 1 : -1 };
+    };
+    App.dragSort = function (container, opts) {
+        var st = null;
+        function clear() {
+            container.querySelectorAll('.reorder-src, .drop-before, .drop-after').forEach(function (x) {
+                x.classList.remove('reorder-src', 'drop-before', 'drop-after');
+            });
+            document.body.classList.remove('drag-sorting');
+        }
+        function end() {
+            if (st && st.timer) clearInterval(st.timer);
+            st = null;
+            clear();
+        }
+        function markAt(x, y) {
+            var hit = document.elementFromPoint(x, y);
+            var over = hit && hit.closest ? hit.closest(opts.item) : null;
+            if (over && !container.contains(over)) over = null;
+            if (opts.target) return opts.target(st.src, over, y);
+            if (!over || over === st.src || over.parentNode !== st.src.parentNode) return null;
+            return { el: over, after: App.dragHalf(over, y) };
+        }
+        function show() {
+            container.querySelectorAll('.drop-before, .drop-after').forEach(function (x) { x.classList.remove('drop-before', 'drop-after'); });
+            if (st.mark) st.mark.el.classList.add(st.mark.after ? 'drop-after' : 'drop-before');
+        }
+        container.addEventListener('pointerdown', function (e) {
+            var grip = e.target.closest ? e.target.closest('.drag-grip') : null;
+            if (!grip || e.button !== 0) return;
+            var src = grip.closest(opts.item);
+            if (!src || !container.contains(src)) return;
+            e.preventDefault();
+            try { grip.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+            st = { src: src, grip: grip, y0: e.clientY, x: e.clientX, y: e.clientY, active: false, mark: null, timer: null };
+        });
+        container.addEventListener('pointermove', function (e) {
+            if (!st) return;
+            st.x = e.clientX; st.y = e.clientY;
+            if (!st.active) {
+                if (Math.abs(e.clientY - st.y0) < 4) return;
+                st.active = true;
+                st.src.classList.add('reorder-src');
+                document.body.classList.add('drag-sorting');
+                // 화면 위·아래 끝에 대고 있으면 천천히 스크롤해 긴 목록도 끝까지 옮길 수 있게
+                st.timer = setInterval(function () {
+                    if (!st) return;
+                    var edge = 48, dy = st.y < edge ? -12 : st.y > window.innerHeight - edge ? 12 : 0;
+                    if (!dy) return;
+                    window.scrollBy(0, dy);
+                    st.mark = markAt(st.x, st.y);
+                    show();
+                }, 30);
+            }
+            st.mark = markAt(e.clientX, e.clientY);
+            show();
+        });
+        container.addEventListener('pointerup', function () {
+            if (!st) return;
+            var src = st.src, mark = st.active ? st.mark : null;
+            end();
+            if (mark) opts.drop(src, mark);
+        });
+        container.addEventListener('pointercancel', end);
+        document.addEventListener('keydown', function (e) { if (st && e.key === 'Escape') end(); });
+    };
+
+    // 단계·작업 트리 표(등록 화면·상세 표 편집) 끌어 놓기. rows 는 단계 줄 뒤에 그 단계의 작업 줄이 이어지는 평면 목록(k: 's' 단계, 'w' 작업)
+    //   단계 줄을 끌면 딸린 작업과 함께 다른 단계 묶음의 앞·뒤로, 작업 줄을 끌면 한 줄만 — 단계 줄 아래에 놓으면 그 단계의 첫 작업,
+    //   단계 줄 위에 놓으면 앞 단계의 마지막 작업이 된다. 첫 줄은 늘 단계여야 하므로 맨 위 단계 줄 위에는 작업을 놓지 않는다
+    //   o: { attr: 'id'|'key', rows(): 목록, keyOf(r), moved(r): 옮긴 뒤 다시 그리기 }
+    App.treeDragSort = function (body, o) {
+        function idx(key) { return o.rows().findIndex(function (r) { return String(o.keyOf(r)) === String(key); }); }
+        function blockEnd(rows, i) { var e = i + 1; while (e < rows.length && rows[e].k === 'w') e++; return e; }
+        function stageOf(rows, i) { while (i > 0 && rows[i].k === 'w') i--; return i; }
+        function rowEl(r) { return body.querySelector('tr[data-' + o.attr + '="' + o.keyOf(r) + '"]'); }
+        App.dragSort(body, {
+            item: 'tr[data-' + o.attr + ']',
+            target: function (src, over, y) {
+                if (!over) return null;
+                var rows = o.rows(), si = idx(src.dataset[o.attr]), oi = idx(over.dataset[o.attr]);
+                if (si < 0 || oi < 0) return null;
+                if (rows[si].k === 's') {
+                    var s = stageOf(rows, oi), e = blockEnd(rows, s);
+                    if (s === si) return null;
+                    var top = rowEl(rows[s]), last = rowEl(rows[e - 1]);
+                    if (!top || !last) return null;
+                    var after = y > (top.getBoundingClientRect().top + last.getBoundingClientRect().bottom) / 2;
+                    return { el: after ? last : top, after: after, key: o.keyOf(rows[s]) };
+                }
+                if (oi === si) return null;
+                var a = App.dragHalf(over, y);
+                if (oi === 0 && !a) return null;
+                return { el: over, after: a, key: o.keyOf(rows[oi]) };
+            },
+            drop: function (src, mark) {
+                var rows = o.rows(), si = idx(src.dataset[o.attr]);
+                if (si < 0) return;
+                var r = rows[si], moving = r.k === 's' ? rows.slice(si, blockEnd(rows, si)) : [r];
+                rows.splice(si, moving.length);
+                var ti = idx(mark.key), at;
+                if (ti < 0) { Array.prototype.splice.apply(rows, [si, 0].concat(moving)); return; }
+                if (r.k === 's') at = mark.after ? blockEnd(rows, ti) : ti;
+                else at = mark.after ? ti + 1 : ti;
+                Array.prototype.splice.apply(rows, [at, 0].concat(moving));
+                o.moved(r);
+            }
+        });
+    };
 
     window.App = App;
     App.localizeTimes();

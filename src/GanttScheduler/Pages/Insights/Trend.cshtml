@@ -36,11 +36,11 @@
 <partial name="_AnalyticsFilter" model="form" />
 
 <div class="form-note" data-trend-note><svg class="ic"><use href="#i-clock" /></svg>
-    <div>스냅샷은 하루 한 번 서버가 남긴 그날의 모습이고, 수집을 시작한 @(d.FirstSnapshot?.ToString("yyyy-MM-dd") ?? "날") 이후만 있습니다. 서버가 꺼져 있던 날은 기록이 없어 선을 잇지 않습니다. 지금 상태는 대시보드에서 봅니다.</div></div>
+    <div>스냅샷은 하루 한 번 서버가 남긴 그날의 모습이고, 수집을 시작한 @(d.FirstSnapshot?.ToString("yyyy-MM-dd") ?? "날") 이후만 있음. 서버가 꺼져 있던 날은 기록이 없어 선을 잇지 않음. 지금 상태는 대시보드에서 봄</div></div>
 
 @if (d.Points.Count == 0)
 {
-    <section class="card"><p class="empty" data-trend-empty>이 기간·조건의 스냅샷이 아직 없습니다. 서버가 하루 한 번 기록하므로 내일부터 추이가 쌓입니다.</p></section>
+    <section class="card"><p class="empty" data-trend-empty>이 기간·조건의 스냅샷이 아직 없음. 서버가 하루 한 번 기록하므로 내일부터 추이가 쌓임</p></section>
 }
 else
 {
@@ -76,7 +76,7 @@ else
     <header class="card-head"><h2>법인 × 기기 계획 수량</h2><span class="spacer"></span><span class="muted">기기 수량 합계 · 진행·보류 / 완료</span></header>
     @if (eq.Rows.Count == 0)
     {
-        <p class="empty">기기 내역이 있는 과제가 없습니다.</p>
+        <p class="empty">기기 내역이 있는 과제가 없음</p>
     }
     else
     {

@@ -25,7 +25,7 @@ public partial class ProjectService
     // by: end 종료(목표일)순, start 시작(작업 시작, 작업이 없으면 목표일)순. 날짜가 없는 단계는 뒤로, 같으면 지금 순서를 지킨다
     public async Task<int> SortStagesAsync(int projectId, string by)
     {
-        if (by is not ("end" or "start")) throw new RuleException("정렬 기준을 알 수 없습니다.");
+        if (by is not ("end" or "start")) throw new RuleException("정렬 기준을 알 수 없음");
         var p = await RequireAsync(projectId);
         var current = Rules.Ordered(p).ToList();
         var wanted = (by == "end"

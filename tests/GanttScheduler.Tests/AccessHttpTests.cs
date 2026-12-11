@@ -154,7 +154,7 @@ public class AccessHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Contains("다시 확인", (await denied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
 
-        // 맞습니다 → 마지막 접속을 갱신하고 원래 주소로
+        // 맞음 → 마지막 접속을 갱신하고 원래 주소로
         var yes = await c.PostAsync("/Welcome?handler=Confirm", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["ReturnUrl"] = "/Projects", ["__RequestVerificationToken"] = TokenOf(confirm),
@@ -165,7 +165,7 @@ public class AccessHttpTests
         using (var s = f.Db.NewScope())
             Assert.True(DateTime.UtcNow - (await s.Db.UserAddresses.SingleAsync(a => a.Ip == "10.9.0.4")).LastSeenAt < TimeSpan.FromMinutes(5));
 
-        // 아닙니다 → 내 이름으로 연결
+        // 아님 → 내 이름으로 연결
         await AgeAsync(f, "10.9.0.4", days: 40);
         var switchPage = await (await c.GetAsync("/Welcome?switch=1")).Content.ReadAsStringAsync();
         Assert.Contains("사용자 바꾸기", switchPage);
@@ -183,7 +183,7 @@ public class AccessHttpTests
         await AgeAsync(f, "10.9.3.1", days: 40);
         var c = Client(f, "10.9.3.1");
 
-        // 'OOO 님이 맞습니까?' 에 '맞습니다' 대신 다시 연결하는 방법을 안내한다
+        // 'OOO 님이 맞습니까?' 에 '맞음' 대신 다시 연결하는 방법을 안내한다
         var confirm = await (await c.GetAsync("/Welcome?returnUrl=%2FProjects")).Content.ReadAsStringAsync();
         var text = WebUtility.HtmlDecode(confirm);
         Assert.Contains("테스터 님이 맞습니까?", text);
@@ -191,7 +191,7 @@ public class AccessHttpTests
         Assert.Contains("admin 테스터 --ip 10.9.3.1", text);
         Assert.DoesNotContain("confirm-yes", text);
 
-        // 화면을 거치지 않고 보낸 '맞습니다'도 받지 않는다
+        // 화면을 거치지 않고 보낸 '맞음'도 받지 않는다
         var yes = await c.PostAsync("/Welcome?handler=Confirm", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["ReturnUrl"] = "/Projects", ["__RequestVerificationToken"] = TokenOf(confirm),
@@ -203,10 +203,10 @@ public class AccessHttpTests
         // 본인이 아니면 내 이름으로: 관리자 기기를 옮기는 결과를 보여 주고, 확인란 없이는 옮기지 않는다
         var switchPage = WebUtility.HtmlDecode(await (await c.GetAsync("/Welcome?switch=1")).Content.ReadAsStringAsync());
         Assert.Contains("id=\"leave-admin\"", switchPage);
-        Assert.Contains("다시 관리자로 돌아올 수 없습니다", switchPage);
+        Assert.Contains("다시 관리자로 돌아올 수 없음", switchPage);
         var refused = await PostWelcomeAsync(c, "넘겨받은사람", switchUser: true);
         Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
-        Assert.Contains("확인란을 선택해 주세요", WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()));
+        Assert.Contains("확인란 선택", WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()));
         Assert.Equal("테스터", await UserOfIpAsync(f, "10.9.3.1"));
 
         var moved = await PostWelcomeAsync(c, "넘겨받은사람", switchUser: true, leaveAdmin: true);
@@ -232,7 +232,7 @@ public class AccessHttpTests
         var remote = Client(f, "10.9.1.1");
         await PostWelcomeAsync(remote, "원격첫사람");
         var admin = WebUtility.HtmlDecode(await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
-        Assert.Contains("관리자가 아직 없습니다", admin);
+        Assert.Contains("관리자가 아직 없음", admin);
         Assert.Contains("조회 전용", admin);
         Assert.Contains("--ip 10.9.1.1", admin);
         Assert.Contains("http://localhost/", admin);      // 서버 이름·IP 가 아니라 localhost 로 접속해야 서버 자신으로 본다
@@ -245,7 +245,7 @@ public class AccessHttpTests
             Assert.True((await s.Db.Users.SingleAsync(u => u.Name == "서버담당자")).IsAdmin);
             Assert.False((await s.Db.Users.SingleAsync(u => u.Name == "원격첫사람")).IsAdmin);
         }
-        Assert.DoesNotContain("관리자가 아직 없습니다", await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain("관리자가 아직 없음", await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class AccessHttpTests
         {
             var res = await outside.GetAsync(url);
             Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
-            Assert.Contains("접속할 수 없습니다", await res.Content.ReadAsStringAsync());
+            Assert.Contains("접속할 수 없음", await res.Content.ReadAsStringAsync());
         }
         var json = new HttpRequestMessage(HttpMethod.Get, "/Admin?handler=Data&kind=location");
         json.Headers.Add("Accept", "application/json");

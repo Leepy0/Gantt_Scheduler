@@ -48,7 +48,7 @@ public class ProjectImporter
             var cells = line.Split('\t').ToList();
             if (row == 1) cur.Headers.AddRange(cells); else cur.Rows.Add(new ImportRow(row, cells));
         }
-        if (sheets.Count == 0) throw new RuleException("Excel(.xlsx) 파일을 읽지 못했습니다.", "file");
+        if (sheets.Count == 0) throw new RuleException("Excel(.xlsx) 파일을 읽지 못함", "file");
         return new ImportBook(sheets.GetValueOrDefault(ProjectService.ImportColumns.ProjectSheet), sheets.GetValueOrDefault(ProjectService.ImportColumns.WorkSheet));
     }
 }

@@ -65,7 +65,7 @@ public static class UpdateApplier
 
             if (int.TryParse(opt.Get("--pid", ""), out var pid)) WaitExit(pid, TimeSpan.FromSeconds(90));
             if (!WaitUnlocked(app, TimeSpan.FromSeconds(90)))
-                throw new IOException("서버가 종료되지 않아 파일을 바꿀 수 없습니다.");
+                throw new IOException("서버가 종료되지 않아 파일을 바꿀 수 없음");
 
             Swap(app, from, backup);
             Log("교체 완료");
@@ -182,8 +182,8 @@ public static class UpdateApplier
 
         if (!sameSchema)
         {
-            var message = $"새 버전(v{f.To})이 시작되지 않았습니다({f.Why}). DB 구조가 바뀌는 업데이트라 자동으로 되돌리지 않았습니다. " +
-                          $"DB 백업을 복원한 뒤 이전 버전(v{f.From}) 배포 파일로 설치하세요.";
+            var message = $"새 버전(v{f.To})이 시작되지 않음({f.Why}). DB 구조가 바뀌는 업데이트라 자동으로 되돌리지 않음. " +
+                          $"DB 백업을 복원한 뒤 이전 버전(v{f.From}) 배포 파일로 설치";
             WriteState(f.StatePath, ReadText(f.StatePath), s => s["StartFailure"] = Failure(f, message, detail, false), log);
             WriteResult(f.ResultPath, new Result(false, "apply", f.From, f.To, message, DateTime.UtcNow), log);
             log(message);
@@ -196,7 +196,7 @@ public static class UpdateApplier
             StopServer(f.Opt, f.App, f.Server.Process, log);
             try
             {
-                if (!WaitUnlocked(f.App, TimeSpan.FromSeconds(60))) throw new IOException("새 버전이 종료되지 않아 파일을 바꿀 수 없습니다.");
+                if (!WaitUnlocked(f.App, TimeSpan.FromSeconds(60))) throw new IOException("새 버전이 종료되지 않아 파일을 바꿀 수 없음");
                 Swap(f.App, f.Backup, f.RolledBack);
                 rollbackError = null;
                 break;
@@ -211,7 +211,7 @@ public static class UpdateApplier
         string error;
         if (rollbackError == null)
         {
-            error = $"새 버전(v{f.To})이 시작되지 않아({f.Why}) 이전 버전(v{f.From})으로 자동으로 되돌렸습니다.";
+            error = $"새 버전(v{f.To})이 시작되지 않아({f.Why}) 이전 버전(v{f.From})으로 자동으로 되돌림";
             // 교체 전 상태로 돌려놓고(되돌린 버전이 남긴 이력·이전 버전 기록 제거), 이 버전은 자동으로 다시 적용하지 않게 한다.
             // SkipAuto 는 원래 뜻(되돌린 버전) 그대로 쓴다 — 이 기능이 없는 옛 버전으로 돌아가도 밤마다 다시 적용하지 않도록
             WriteState(f.StatePath, f.Snapshot ?? ReadText(f.StatePath), s =>
@@ -223,7 +223,7 @@ public static class UpdateApplier
         }
         else
         {
-            error = $"새 버전(v{f.To})이 시작되지 않았고({f.Why}) 이전 버전으로 되돌리지도 못했습니다: {rollbackError}";
+            error = $"새 버전(v{f.To})이 시작되지 않았고({f.Why}) 이전 버전으로 되돌리지도 못함: {rollbackError}";
             WriteState(f.StatePath, ReadText(f.StatePath), s => s["StartFailure"] = Failure(f, error, detail, false), log);
         }
         WriteResult(f.ResultPath, new Result(false, "apply", f.From, f.To,
@@ -337,7 +337,7 @@ public static class UpdateApplier
         var incoming = Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories)
             .Select(f => Rel(sourceDir, f)).Where(r => !Protected(r)).ToList();
         if (!incoming.Any(r => r.Equals(EntryDll, StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("새 버전 폴더에 실행 파일이 없습니다.");
+            throw new IOException("새 버전 폴더에 실행 파일이 없음");
 
         // 지금 깔려 있는 파일: 설치 때의 목록이 있으면 그것, 없으면(목록 도입 전 설치) 새 버전과 이름이 겹치는 파일만
         var installed = (ReadList(appDir) ?? incoming).Where(r => !Protected(r)).ToList();
@@ -439,7 +439,7 @@ public static class UpdateApplier
     {
         var full = Path.GetFullPath(Path.Combine(root, rel));
         if (!full.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("폴더 밖을 가리키는 경로입니다: " + rel);
+            throw new IOException("폴더 밖을 가리키는 경로: " + rel);
         return full;
     }
 
@@ -495,7 +495,7 @@ public static class UpdateApplier
     {
         public Dictionary<string, string> Values { get; } = new();
         public List<string> Rest { get; } = new();
-        public string Get(string key) => Values.TryGetValue(key, out var v) ? v : throw new ArgumentException(key + " 값이 없습니다.");
+        public string Get(string key) => Values.TryGetValue(key, out var v) ? v : throw new ArgumentException(key + " 값이 없음");
         public string Get(string key, string fallback) => Values.TryGetValue(key, out var v) ? v : fallback;
     }
 
@@ -522,8 +522,8 @@ public static class UpdateApplier
         .box{width:min(420px,calc(100vw - 32px));padding:32px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.06)}
         h1{margin:0 0 8px;font-size:20px;font-weight:600}p{margin:0;color:#454B57}.b{color:#1428A0;font-weight:600;margin-bottom:16px}
         </style></head>
-        <body><div class="box"><p class="b">과제 스케줄러</p><h1>새 버전을 적용하고 있습니다</h1>
-        <p>보통 1분 안에 끝납니다. 끝나면 이 화면이 자동으로 다시 열립니다.</p></div>
+        <body><div class="box"><p class="b">과제 스케줄러</p><h1>새 버전을 적용하고 있음</h1>
+        <p>보통 1분 안에 끝남. 끝나면 이 화면이 자동으로 다시 열림</p></div>
         <script>
         setInterval(function(){fetch(location.href,{cache:'no-store'}).then(function(r){if(r.ok)location.reload();}).catch(function(){});},3000);
         </script></body></html>

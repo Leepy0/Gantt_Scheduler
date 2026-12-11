@@ -131,7 +131,7 @@ public partial class HttpTests
         var paste = await client.SendAsync(AdminJson(token, "PasteHolidays", new { text = "2029-01-01\t신정\n2029-03-01 삼일절" }));
         Assert.Equal(HttpStatusCode.OK, paste.StatusCode);
         var body = await paste.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.StartsWith("공휴일 2건을 추가했습니다.", body.GetProperty("notice").GetString());
+        Assert.StartsWith("공휴일 2건 추가 완료", body.GetProperty("notice").GetString());
         Assert.Contains(body.GetProperty("nodes").EnumerateArray(), n => n.GetProperty("date").GetString() == "2029-03-01");
         var bad = await client.SendAsync(AdminJson(token, "PasteHolidays", new { text = "삼일절 2029-03-01" }));
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
@@ -144,7 +144,7 @@ public partial class HttpTests
         var client = await RegisteredClientAsync();
         var weekly = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/Weekly"));
         Assert.Contains("data-kpi=\"changes\"", weekly);
-        Assert.Contains("상태·기준선", weekly);
+        Assert.Contains("상태·계획 일정", weekly);
         Assert.Contains("과제 완료", weekly);
         // 지난 주 보고는 기준일을 밝힌다
         var last = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/Weekly?day=2026-01-05"));
@@ -154,7 +154,7 @@ public partial class HttpTests
         var lead = System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Insights/LeadTime?zero=exclude"));
         Assert.Contains("평균(근무일)", lead);
         Assert.Contains("처음 목표 대비", lead);
-        Assert.Contains("기준선 대비", lead);
+        Assert.Contains("계획 일정 대비", lead);
         Assert.Contains("0일 표본", lead);
     }
 }

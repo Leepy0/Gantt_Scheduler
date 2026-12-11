@@ -145,12 +145,12 @@ public class IntegrityTests : IClassFixture<TestDb>
         Assert.Equal((2, 0, 0), (v.Stages.Count, v.Stages[0].Works.Count, v.Stages[1].Checks.Count));
     }
 
-    // ── 기준선 ──
+    // ── 계획 일정 ──
 
     [Fact]
-    public async Task 기준선_다시_확정은_담당자_관리자만_사유와_함께_하고_직전_새_종료일을_남긴다()
+    public async Task 계획일정_다시_확정은_담당자_관리자만_사유와_함께_하고_직전_새_종료일을_남긴다()
     {
-        var id = await NewProjectAsync("테스트 기준선 재확정", owner: "기준선담당");
+        var id = await NewProjectAsync("테스트 계획 일정 재확정", owner: "계획 일정담당");
         var st = (await ViewAsync(id)).Stages;
         using (var s = _db.NewScope())
         {
@@ -160,7 +160,7 @@ public class IntegrityTests : IClassFixture<TestDb>
         var v = await ViewAsync(id);
 
         // 처음 확정은 누구나(사유 없이). 과제 버전을 확인하고 올린다
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
         {
             await Assert.ThrowsAsync<ConflictException>(() => s.Projects.SetBaselineAsync(id, null, v.Version + 1));
             await s.Projects.SetBaselineAsync(id, null, v.Version);
@@ -174,16 +174,16 @@ public class IntegrityTests : IClassFixture<TestDb>
             await s.Projects.SaveStageAsync(new StageInput(id, v.Stages[2].Id, v.Stages[2].Name, Day(11, 27), null, "범위 추가", false, v.Stages[2].Version));
         v = await ViewAsync(id);
         Assert.Equal(7, v.SlipDays);
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
             await Assert.ThrowsAsync<RuleException>(() => s.Projects.SetBaselineAsync(id, "계약 변경", v.Version));
-        using (var s = _db.NewScope("기준선담당"))
+        using (var s = _db.NewScope("계획 일정담당"))
         {
             var ex = await Assert.ThrowsAsync<RuleException>(() => s.Projects.SetBaselineAsync(id, " ", v.Version));
             Assert.Equal("reason", ex.Field);
             Assert.True((await s.Projects.ViewAsync(id))!.CanRebaseline);
             await s.Projects.SetBaselineAsync(id, "계약 변경", v.Version);
         }
-        using (var s = _db.NewScope("기준선동료"))
+        using (var s = _db.NewScope("계획 일정동료"))
             Assert.False((await s.Projects.ViewAsync(id))!.CanRebaseline);
 
         var again = (await ActivitiesAsync(id)).Last();
@@ -281,7 +281,7 @@ public class AttachmentIntegrityTests : IClassFixture<TestDb>
         var small = Files(s, root, 1);
         Assert.Equal(1024L * 1024, small.MaxBytes);
         var ex = await Assert.ThrowsAsync<RuleException>(() => small.SaveAsync(id, null, "큰파일.zip", 2 * 1024 * 1024, new MemoryStream(new byte[10])));
-        Assert.Equal("파일은 1MB 이하만 올릴 수 있습니다.", ex.Message);
+        Assert.Equal("파일은 1MB 이하만 올릴 수 있음", ex.Message);
         if (Directory.Exists(root)) Directory.Delete(root, true);
     }
 }
@@ -367,7 +367,7 @@ public class HolidayTests : IClassFixture<TestDb>
         using (var s = _db.NewScope())
         {
             await s.Masters.SaveAsync(new MasterSave("holiday", 1, null, null, "임시공휴일", null, null, null, null, null, Day(11, 12)));
-            Assert.StartsWith("공휴일을 저장했습니다. 영향받는 진행 과제", s.Masters.Notice);
+            Assert.StartsWith("공휴일 저장 완료. 영향받는 진행 과제", s.Masters.Notice);
             Assert.Contains("선행 관계를 어기게 된 작업", s.Masters.Notice);
             Assert.True(s.Masters.LastImpact!.Value.Violations >= 1);
             holidayId = await s.Db.Holidays.Where(h => h.Date == Day(11, 12)).Select(h => h.Id).SingleAsync();
@@ -381,7 +381,7 @@ public class HolidayTests : IClassFixture<TestDb>
         using (var s = _db.NewScope())
         {
             await s.Masters.ToggleAsync(new MasterRef("holiday", 1, holidayId, 0));
-            Assert.StartsWith("공휴일을 삭제했습니다.", s.Masters.Notice);
+            Assert.StartsWith("공휴일 삭제 완료", s.Masters.Notice);
             Assert.Equal(0, s.Masters.LastImpact!.Value.Violations);
         }
 
@@ -389,7 +389,7 @@ public class HolidayTests : IClassFixture<TestDb>
         using (var s = _db.NewScope())
         {
             await s.Masters.PasteHolidaysAsync("2028-01-01\t신정\n2028.1.26 설날\r\n2028년 3월 1일 (수) 삼일절\n\n2026-10-09\t한글날");
-            Assert.StartsWith("공휴일 3건을 추가했습니다(이미 있는 날짜 1건은 건너뜀).", s.Masters.Notice);
+            Assert.StartsWith("공휴일 3건 추가 완료(이미 있는 날짜 1건은 건너뜀)", s.Masters.Notice);
             var y2028 = (await s.Masters.ListAsync("holiday")).Where(n => n.Date!.Value.Year == 2028).Select(n => (n.Date!.Value, n.Name)).ToList();
             Assert.Equal(new[] { (new DateOnly(2028, 1, 1), "신정"), (new DateOnly(2028, 1, 26), "설날"), (new DateOnly(2028, 3, 1), "삼일절") }, y2028);
 
@@ -499,7 +499,7 @@ public class MasterIntegrityTests : IClassFixture<TestDb>
         var long51 = new string('가', Limits.CategoryName + 1);
         // SQL Server 에서만 DB 가 거절해 500 이 나던 경우 — 두 DB 모두 저장 전에 RuleException
         var ex = await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(Save("category", 1, null, null, long51)));
-        Assert.Equal(("name", $"이름은 {Limits.CategoryName}자 이내로 입력해 주세요."), (ex.Field, ex.Message));
+        Assert.Equal(("name", $"이름은 {Limits.CategoryName}자 이내로 입력"), (ex.Field, ex.Message));
         await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(Save("container", 1, null, null, long51)));
         await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(new MasterSave("holiday", 1, null, null, long51, null, null, null, null, null, Day(12, 31))));
         // 위치·협력사는 100자까지
@@ -527,7 +527,7 @@ public class MasterIntegrityTests : IClassFixture<TestDb>
         await s.Masters.ToggleAsync(new MasterRef("category", 2, stage.Id, 0));      // 단계 템플릿 삭제
 
         var ex = await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(Save("category", 3, null, stage.Id, "체크")));
-        Assert.Contains("단계을(를) 찾을 수 없습니다", ex.Message);
+        Assert.Contains("단계을(를) 찾을 수 없음", ex.Message);
         await Assert.ThrowsAsync<RuleException>(() => s.Masters.SaveAsync(Save("category", 2, null, 999999, "단계")));
         // 기기 하위 타입은 대분류 아래에만
         var sub = (await s.Masters.ListAsync("equipment")).First(n => n.Level == 2);

@@ -65,16 +65,16 @@ public class AttachmentService
     public async Task<int> SaveAsync(int projectId, int? stageId, string? fileName, long length, Stream content)
     {
         fileName = Path.GetFileName((fileName ?? "").Trim());
-        if (fileName.Length == 0) throw new RuleException("파일을 선택해 주세요.", "file");
-        if (fileName.Length > Limits.FileNameInput) throw new RuleException($"파일 이름은 {Limits.FileNameInput}자 이내여야 합니다.", "file");
+        if (fileName.Length == 0) throw new RuleException("파일 선택", "file");
+        if (fileName.Length > Limits.FileNameInput) throw new RuleException($"파일 이름은 {Limits.FileNameInput}자 이내여야 함", "file");
         var ext = Path.GetExtension(fileName);
         if (!Allowed.TryGetValue(ext, out var contentType))
-            throw new RuleException($"올릴 수 없는 형식입니다({ext}). 이미지·PDF·Office·한글·zip 파일만 가능합니다.", "file");
-        if (length <= 0) throw new RuleException("빈 파일은 올릴 수 없습니다.", "file");
-        if (length > MaxBytes) throw new RuleException($"파일은 {MaxMB}MB 이하만 올릴 수 있습니다.", "file");
+            throw new RuleException($"올릴 수 없는 형식({ext}). 이미지·PDF·Office·한글·zip 파일만 가능", "file");
+        if (length <= 0) throw new RuleException("빈 파일은 올릴 수 없음", "file");
+        if (length > MaxBytes) throw new RuleException($"파일은 {MaxMB}MB 이하만 올릴 수 있음", "file");
 
         var project = await _db.LiveProjects.Include(p => p.Stages).FirstOrDefaultAsync(p => p.Id == projectId)
-            ?? throw new RuleException("과제를 찾을 수 없습니다. 삭제되었을 수 있습니다.");
+            ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         var stage = stageId == null ? null : project.Stages.FirstOrDefault(s => s.Id == stageId.Value);
         // 과제 첨부 합계 상한: 상한을 정했을 때만 합계를 읽는다(기본은 쿼리 없음)
         if (ProjectMaxMB is int cap)
@@ -82,7 +82,7 @@ public class AttachmentService
             var used = (await _db.Attachments.AsNoTracking().Where(a => a.ProjectId == projectId).Select(a => a.Size).ToListAsync()).Sum();
             var capBytes = cap * 1024L * 1024;
             if (used + length > capBytes)
-                throw new RuleException($"이 과제의 첨부 합계가 상한({cap}MB)을 넘습니다. 지금 {SizeText(used)} 사용 중이라 {SizeText(Math.Max(0, capBytes - used))}까지 더 올릴 수 있습니다. 쓰지 않는 자료를 지우거나 관리자에게 문의해 주세요.", "file");
+                throw new RuleException($"이 과제의 첨부 합계가 상한({cap}MB)을 넘음. 지금 {SizeText(used)} 사용 중이라 {SizeText(Math.Max(0, capBytes - used))}까지 더 올릴 수 있음. 쓰지 않는 자료를 지우거나 관리자에게 문의", "file");
         }
 
         var stored = Guid.NewGuid().ToString("N") + ext.ToLowerInvariant();
@@ -130,9 +130,9 @@ public class AttachmentService
     public async Task<int> DeleteAsync(int id)
     {
         var a = await _db.Attachments.Include(x => x.Project).FirstOrDefaultAsync(x => x.Id == id && x.Project!.DeletedAt == null)
-            ?? throw new RuleException("첨부 파일을 찾을 수 없습니다. 화면을 새로고침해 주세요.");
+            ?? throw new RuleException("첨부 파일을 찾을 수 없음. 화면 새로고침");
         if (!Rules.CanDeleteAttachment(a, a.Project?.OwnerId, _me.User?.Id, _me.IsAdmin))
-            throw new RuleException("첨부 삭제는 올린 사람·과제 담당자 또는 관리자만 할 수 있습니다.");
+            throw new RuleException("첨부 삭제는 올린 사람·과제 담당자 또는 관리자만 할 수 있음");
 
         var now = _clock.UtcNow;
         _db.Attachments.Remove(a);
@@ -151,7 +151,7 @@ public class AttachmentService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning("첨부 파일을 지우지 못했습니다(기록은 삭제됨, 나중에 고아 파일 정리): {Path} — {Message}", path, ex.Message);
+            _logger.LogWarning("첨부 파일을 지우지 못함(기록은 삭제됨, 나중에 고아 파일 정리): {Path} — {Message}", path, ex.Message);
         }
         return a.ProjectId;
     }
@@ -166,7 +166,7 @@ public class AttachmentService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning("삭제한 과제의 첨부 폴더를 지우지 못했습니다(나중에 고아 파일 정리): {Path} — {Message}", dir, ex.Message);
+            _logger.LogWarning("삭제한 과제의 첨부 폴더를 지우지 못함(나중에 고아 파일 정리): {Path} — {Message}", dir, ex.Message);
         }
     }
 

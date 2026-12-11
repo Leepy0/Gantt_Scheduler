@@ -54,28 +54,28 @@ public partial class ProjectService
     }
 
     // 다른 과제의 단계와 잇는다. 같은 과제끼리·같은 쌍·순환(과제 간 연결을 따라 되돌아옴)은 거절한다.
-    // 두 과제 모두에 LinkChanged 활동을 남기고 변경 시각을 갱신한다(열려 있는 상대 과제 화면에 '바뀌었습니다' 띠가 뜨게). 이 단계의 과제 Id 를 돌려준다
+    // 두 과제 모두에 LinkChanged 활동을 남기고 변경 시각을 갱신한다(열려 있는 상대 과제 화면에 '바뀜' 띠가 뜨게). 이 단계의 과제 Id 를 돌려준다
     public async Task<int> AddStageLinkAsync(StageLinkInput input)
     {
         Rules.ValidateLag(input.LagDays, "lagDays");
         var role = input.Role?.Trim().ToLowerInvariant();
-        if (role is not ("pred" or "succ")) throw new RuleException("연결 방향(선행·후행)을 골라 주세요.", "role");
-        if (input.StageId == input.OtherStageId) throw new RuleException("같은 단계끼리는 연결할 수 없습니다.", "otherStageId");
+        if (role is not ("pred" or "succ")) throw new RuleException("연결 방향(선행·후행) 선택", "role");
+        if (input.StageId == input.OtherStageId) throw new RuleException("같은 단계끼리는 연결할 수 없음", "otherStageId");
         var (predId, succId) = role == "pred" ? (input.OtherStageId, input.StageId) : (input.StageId, input.OtherStageId);
 
         var stages = await _db.Stages.Include(s => s.Project).Where(s => s.Id == predId || s.Id == succId).ToListAsync();
         var pred = stages.FirstOrDefault(s => s.Id == predId);
         var succ = stages.FirstOrDefault(s => s.Id == succId);
         if (pred?.Project == null || succ?.Project == null || pred.Project.DeletedAt != null || succ.Project.DeletedAt != null)
-            throw new RuleException("연결할 단계를 찾을 수 없습니다. 화면을 새로고침해 주세요.", "otherStageId");
+            throw new RuleException("연결할 단계를 찾을 수 없음. 화면 새로고침", "otherStageId");
         if (pred.ProjectId == succ.ProjectId)
-            throw new RuleException("같은 과제의 단계는 연결하지 않습니다. 과제 안의 순서는 단계 목표일로 정합니다.", "otherStageId");
+            throw new RuleException("같은 과제의 단계는 연결하지 않음. 과제 안의 순서는 단계 목표일로 정함", "otherStageId");
 
         var edges = await _db.StageLinks.AsNoTracking().Select(l => new { l.PredecessorStageId, l.SuccessorStageId }).ToListAsync();
         if (edges.Any(e => e.PredecessorStageId == predId && e.SuccessorStageId == succId))
-            throw new RuleException("이미 연결된 단계입니다.", "otherStageId");
+            throw new RuleException("이미 연결된 단계", "otherStageId");
         if (Rules.Reaches(edges.Select(e => (e.PredecessorStageId, e.SuccessorStageId)), succId, predId))
-            throw new RuleException($"'{succ.Project.Title}' 의 '{succ.Name}' 단계가 이미 '{pred.Project.Title}' 의 '{pred.Name}' 단계 앞에 이어져 있어 연결하면 순환합니다.", "otherStageId");
+            throw new RuleException($"'{succ.Project.Title}' 의 '{succ.Name}' 단계가 이미 '{pred.Project.Title}' 의 '{pred.Name}' 단계 앞에 이어져 있어 연결하면 순환함", "otherStageId");
 
         _db.StageLinks.Add(new StageLink { PredecessorStageId = predId, SuccessorStageId = succId, LagDays = input.LagDays, CreatedAt = _clock.UtcNow });
         var lag = input.LagDays > 0 ? $" (간격 {input.LagDays}근무일)" : "";
@@ -89,16 +89,16 @@ public partial class ProjectService
     public async Task<int> RemoveStageLinkAsync(StageLinkRemove input)
     {
         var link = await _db.StageLinks.FirstOrDefaultAsync(l => l.Id == input.Id)
-            ?? throw new RuleException("연결을 찾을 수 없습니다. 다른 사용자가 이미 끊었을 수 있습니다. 화면을 새로고침해 주세요.");
+            ?? throw new RuleException("연결을 찾을 수 없음. 다른 사용자가 이미 끊었을 수 있음. 화면 새로고침");
         var stages = await _db.Stages.Include(s => s.Project)
             .Where(s => s.Id == link.PredecessorStageId || s.Id == link.SuccessorStageId).ToListAsync();
         var pred = stages.First(s => s.Id == link.PredecessorStageId);
         var succ = stages.First(s => s.Id == link.SuccessorStageId);
         // 보던 과제가 연결의 한쪽이어야 하고, 휴지통 과제에 걸린 연결은 끊지 않는다 — 복원하면 연결도 되살아나야 한다
         if (input.ProjectId != pred.ProjectId && input.ProjectId != succ.ProjectId)
-            throw new RuleException("이 과제의 연결이 아닙니다. 화면을 새로고침해 주세요.");
+            throw new RuleException("이 과제의 연결이 아님. 화면 새로고침");
         if (pred.Project!.DeletedAt != null || succ.Project!.DeletedAt != null)
-            throw new RuleException("휴지통에 있는 과제와의 연결은 끊을 수 없습니다. 과제를 복원한 뒤 끊어 주세요.");
+            throw new RuleException("휴지통에 있는 과제와의 연결은 끊을 수 없음. 과제를 복원한 뒤 끊기");
         _db.StageLinks.Remove(link);
         AddActivity(pred.Project!, pred.Id, $"[{pred.Name}] 과제 간 후행 연결 해제: {succ.Project!.Title} · {succ.Name}");
         AddActivity(succ.Project!, succ.Id, $"[{succ.Name}] 과제 간 선행 연결 해제: {pred.Project!.Title} · {pred.Name}");

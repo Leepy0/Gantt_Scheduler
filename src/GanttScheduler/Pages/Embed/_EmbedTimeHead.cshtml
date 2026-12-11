@@ -1,0 +1,13 @@
+@model List<GanttScheduler.Services.EmbedDay>
+@* 간트 날짜 줄: 월요일마다 "12/07 (W50)"(주 단위에서는 "W50"), 일 단위에서는 아래 줄에 날짜 숫자 *@
+<div class="eg-head">
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var day = Model[i];
+        if (day.Monday)
+        {
+            <span class="num eg-wk" style="left: calc(@i * var(--eg-day))" title="@day.Date.ToString("MM/dd")"><b class="eg-md">@day.Date.ToString("MM/dd") (W@(day.Week.ToString("00")))</b><b class="eg-w">W@(day.Week.ToString("00"))</b></span>
+        }
+        <i class="num eg-dn@(day.Off ? " off" : "")@(day.Today ? " today" : "")" style="left: calc(@i * var(--eg-day))">@day.Date.Day</i>
+    }
+</div>

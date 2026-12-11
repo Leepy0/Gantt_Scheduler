@@ -53,7 +53,11 @@ public class EditModel : PageModel
         public List<ItemRow> Items { get; set; } = new();
         public List<StageTargetRow> StageTargets { get; set; } = new();   // 등록할 때만 (수정은 상세의 단계 일정 표)
         public bool TemplateWorks { get; set; } = true;                   // 등록할 때 유형 템플릿 작업도 만든다(기본 켬)
-        public string? PasteText { get; set; }                            // 등록할 때만: 단계·작업 CSV 붙여넣기 (있으면 기본 단계 대신)
+        public string? PasteText { get; set; }                            // 등록할 때만: 단계·작업 표(붙여넣기 글 형식 — 있으면 기본 단계 대신)
+        public string? Purpose { get; set; }                              // 등록할 때만: 구분 — 과제명 규칙에만 쓰고 저장하지 않는다
+        public bool TitleAuto { get; set; } = true;
+        // 등록할 때만: 목표일이 지난 단계를 목표일로 완료. 화면은 처음에 켠 채로 연다(OnGet) — 이 칸 없이 보낸 요청(옛 화면·스크립트)은 끈 것으로 본다
+        public bool CompletePast { get; set; }                       // 등록할 때만: 과제명을 규칙으로 채우는 중(사람이 고치면 false)
     }
 
     [BindProperty(SupportsGet = true)] public int? Id { get; set; }
@@ -66,6 +70,7 @@ public class EditModel : PageModel
     public List<Category> Categories { get; private set; } = new();
     public List<string> UserNames { get; private set; } = new();
     public List<string> VendorNames { get; private set; } = new();
+    public List<string> Purposes { get; private set; } = new();
     public string MetaJson { get; private set; } = "{}";
     // 동시 수정 충돌 뒤: 다른 사용자가 바꾼 항목 → 안내 글(그 값). 입력칸 옆에 보여 준다
     public Dictionary<string, string> Changed { get; } = new();
@@ -76,12 +81,14 @@ public class EditModel : PageModel
         {
             Form.Owner = _me.Name;
             Form.StartDate = _clock.Today;
+            Form.CompletePast = true;
         }
         else
         {
             // 기본 정보·내역만 추적 없이 읽는다 (단계·작업·활동은 이 화면에 필요 없다)
             var p = await _projects.LoadInfoAsync(Id.Value);
             if (p == null) return NotFound();
+            CanDelete = Rules.CanDeleteProject(p, _me.User?.Id, _me.IsAdmin);
             Form = new FormModel
             {
                 Title = p.Title,
@@ -105,13 +112,15 @@ public class EditModel : PageModel
     // 등록할 위치가 없다(사용 중인 법인이 하나도 없음) — 화면 맨 위에 첫 설정 안내를 띄운다
     public bool NeedsSetup { get; private set; }
     public bool IsAdmin => _me.IsAdmin;
+    // 수정 화면에서도 삭제를 찾을 수 있게 — 지울 수 있는 사람(관리자)에게만 단추를 보인다
+    public bool CanDelete { get; private set; }
 
     public async Task<IActionResult> OnPostAsync()
     {
         // 모델 바인딩 오류(날짜 형식 등)는 규칙 검사 전에 알려 준다
         if (!ModelState.IsValid)
         {
-            Error = "입력 값을 확인해 주세요.";
+            Error = "입력 값 확인";
             await LoadMetaAsync();
             return Page();
         }
@@ -121,7 +130,8 @@ public class EditModel : PageModel
             Form.Vendor, Form.Description, items, items, Form.Version,
             IsNew ? Form.StageTargets.Select(t => new StageTargetInput(t.TemplateId, t.TargetDate)).ToList() : null,
             IsNew ? Form.TemplateWorks : null,
-            IsNew ? Form.PasteText : null);
+            IsNew ? Form.PasteText : null,
+            IsNew && Form.CompletePast);
         try
         {
             var id = Id;
@@ -200,6 +210,41 @@ public class EditModel : PageModel
         }
     }
 
+    // ── 등록 화면 개편: 과제명 채우기, 단계·작업 표의 출발점 ──
+
+    // 과제명: 고른 기본 정보와 유형의 규칙으로 만든 이름(같은 이름이 있으면 차수를 붙이거나 알린다)
+    public async Task<IActionResult> OnPostTitleAsync([FromBody] TitleInput input) =>
+        await JsonAsync(async () => new { ok = true, suggestion = await _projects.SuggestTitleAsync(input) });
+
+    // 유형의 템플릿 목록(기본 단계 + 템플릿 묶음)
+    public async Task<IActionResult> OnGetTemplatesAsync(int categoryId) =>
+        await JsonAsync(async () => new { ok = true, templates = await _projects.TemplateOptionsAsync(categoryId) });
+
+    // 고른 템플릿을 착수일에서 펼친 표
+    public async Task<IActionResult> OnGetTemplateRowsAsync(int categoryId, int? setId, DateOnly? start, int? locationId) =>
+        await JsonAsync(async () => new { ok = true, rows = await _projects.TemplateRowsAsync(categoryId, setId, start, locationId) });
+
+    // 비슷한 과제 찾기
+    public async Task<IActionResult> OnGetSimilarAsync(int categoryId, string? q) =>
+        await JsonAsync(async () => new { ok = true, projects = await _projects.SimilarProjectsAsync(categoryId, q) });
+
+    // 고른 과제의 단계·작업을 새 착수일로 옮긴 표
+    public async Task<IActionResult> OnGetProjectRowsAsync(int categoryId, int sourceId, DateOnly? start) =>
+        await JsonAsync(async () => new { ok = true, rows = await _projects.ProjectRowsAsync(categoryId, sourceId, start) });
+
+    // 작업 기간(근무일) → 종료일
+    public async Task<IActionResult> OnGetWorkEndAsync(DateOnly start, int days) =>
+        await JsonAsync(async () => new { ok = true, end = await _projects.WorkEndAsync(start, days) });
+
+    private static async Task<IActionResult> JsonAsync(Func<Task<object>> work)
+    {
+        try { return new JsonResult(await work()); }
+        catch (RuleException ex)
+        {
+            return new JsonResult(new { ok = false, error = ex.Message, field = ex.Field }) { StatusCode = StatusCodes.Status400BadRequest };
+        }
+    }
+
     // 동시 수정 충돌: 입력한 값은 그대로 두고 최신 버전으로 바꿔, 확인한 뒤 같은 화면에서 다시 저장할 수 있게 한다.
     // (예전에는 같은 옛 버전으로 다시 그려 몇 번을 눌러도 거절되고, 메시지는 '최신 내용으로 바꿨다'고 잘못 말했다)
     private async Task ShowConflictAsync(int id)
@@ -214,7 +259,7 @@ public class EditModel : PageModel
             .FirstOrDefaultAsync(x => x.Id == id);
         if (latest == null)
         {
-            Error = "다른 사용자가 이 과제를 삭제했습니다. 저장할 수 없습니다.";
+            Error = "다른 사용자가 이 과제 삭제 완료. 저장할 수 없음";
             return;
         }
 
@@ -236,7 +281,7 @@ public class EditModel : PageModel
             };
             var untouched = before != null && before.TryGetValue(key, out var opened) && mine.TryGetValue(key, out var mineValue) && mineValue == opened;
             if (untouched) Adopt(key, latest);
-            Changed[key] = untouched ? shown + " — 그 값으로 바꿨습니다" : shown;
+            Changed[key] = untouched ? shown + " — 그 값으로 바꿈" : shown;
         }
 
         // 다시 저장할 때는 지금 버전으로 보낸다. 모델 상태에 남은 옛 값이 숨은 입력에 다시 그려지지 않게 지운다
@@ -245,8 +290,8 @@ public class EditModel : PageModel
         ModelState.Remove("Form.Version");
         ModelState.Remove("Form.Base");
         Error = Changed.Count > 0
-            ? "다른 사용자가 이 과제를 먼저 수정했습니다. 손대지 않은 항목은 그 사람이 바꾼 값으로 맞췄고, 둘 다 바꾼 항목은 지금 입력한 값을 두고 그 사람의 값을 옆에 표시했습니다. 확인한 뒤 다시 저장해 주세요."
-            : "다른 사용자가 이 과제를 먼저 수정했습니다(이 화면에 없는 항목). 입력한 내용은 그대로 있으니 다시 저장하면 지금 화면의 내용으로 저장됩니다.";
+            ? "다른 사용자가 이 과제를 먼저 수정함. 손대지 않은 항목은 그 사람이 바꾼 값으로 맞췄고, 둘 다 바꾼 항목은 지금 입력한 값을 두고 그 사람의 값을 옆에 표시함. 확인한 뒤 다시 저장"
+            : "다른 사용자가 이 과제를 먼저 수정함(이 화면에 없는 항목). 입력한 내용은 그대로 있으니 다시 저장하면 지금 화면의 내용으로 저장됨";
     }
 
     // 지금 입력한 값 — Snapshot 과 같은 모양으로 (서비스가 저장할 때처럼 앞뒤 공백을 지우고 빈 행은 뺀다)
@@ -325,6 +370,7 @@ public class EditModel : PageModel
         CategoryName = Categories.FirstOrDefault(c => c.Id == Form.CategoryId)?.Name ?? "";
         UserNames = await _projects.UserNamesAsync();
         VendorNames = (await _db.Vendors.AsNoTracking().ToListAsync()).Where(v => v.IsActive).OrderBy(v => v.SortOrder).Select(v => v.Name).ToList();
+        if (IsNew) Purposes = await _projects.PurposeNamesAsync();
 
         var all = await _db.Locations.AsNoTracking().ToListAsync();
         NeedsSetup = IsNew && !all.Any(l => l.Level == 1 && l.IsActive);
@@ -347,24 +393,15 @@ public class EditModel : PageModel
             currentOwner = await _db.Users.AsNoTracking().Where(u => u.Id == ownerId).Select(u => u.Name).FirstOrDefaultAsync();
         }
 
-        // 유형별 작업 템플릿 수 — 등록 화면의 '템플릿 작업 n개 함께 만들기' 안내 (그룹 집계는 하지 않고 메모리에서 센다 — DESIGN 6장)
-        var templateWorks = new Dictionary<int, int>();
-        if (IsNew)
-        {
-            var stageOf = (await _db.StageTemplates.AsNoTracking().ToListAsync()).ToDictionary(t => t.Id, t => t.CategoryId);
-            foreach (var stageId in await _db.TemplateWorks.AsNoTracking().Select(w => w.StageTemplateId).ToListAsync())
-                if (stageOf.TryGetValue(stageId, out var categoryId)) templateWorks[categoryId] = templateWorks.GetValueOrDefault(categoryId) + 1;
-        }
-
         MetaJson = AppJson.Serialize(new
         {
             isNew = IsNew,
             currentOwner,
-            categories = Categories.Select(c => new { id = c.Id, name = c.Name, kind = Views.Key(c.Kind), templateWorks = templateWorks.GetValueOrDefault(c.Id) }),
+            categories = Categories.Select(c => new { id = c.Id, name = c.Name, kind = Views.Key(c.Kind)}),
             locations,
             equipment,
             containers,
-            form = new { categoryId = Form.CategoryId, locationId = Form.LocationId, items = Form.Items, stageTargets = Form.StageTargets },
+            form = new { categoryId = Form.CategoryId, locationId = Form.LocationId, items = Form.Items, stageTargets = Form.StageTargets, titleAuto = Form.TitleAuto },
             errorField = ErrorField,
         });
     }

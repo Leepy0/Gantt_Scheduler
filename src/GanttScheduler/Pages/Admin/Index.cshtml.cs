@@ -37,7 +37,7 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync() => NoAdmin = !await _users.HasAdminAsync();
 
-    // 종류별·단계별 이름 길이 상한 (입력칸 maxlength) — 서버 검사·DB 열 길이와 같은 값(MasterService.NameLimit → Limits). 유형의 4 는 작업 템플릿
+    // 종류별·단계별 이름 길이 상한 (입력칸 maxlength) — 서버 검사·DB 열 길이와 같은 값(MasterService.NameLimit → Limits). 유형의 4 는 기본 작업
     public string LimitsJson => AppJson.Serialize(MasterService.Kinds.ToDictionary(k => k,
         k => Enumerable.Range(1, k switch { "location" => MasterService.LocationDepth, "category" => 4, "equipment" or "org" => 2, _ => 1 })
             .Select(level => MasterService.NameLimit(k, level)).ToArray()));
@@ -50,6 +50,9 @@ public class IndexModel : PageModel
     public Task<IActionResult> OnPostSaveAsync([FromBody] MasterSave input) => Run(input.Kind, () => _masters.SaveAsync(input));
 
     public Task<IActionResult> OnPostToggleAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.ToggleAsync(input));
+
+    // 삭제: 사용 중지(숨김)와 따로 고른다. 과제·사용자가 쓰는 항목은 서버가 거절하고 이유를 알린다(MasterService.DeleteAsync)
+    public Task<IActionResult> OnPostDeleteAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.DeleteAsync(input));
 
     public Task<IActionResult> OnPostMoveAsync([FromBody] MasterRef input) => Run(input.Kind, () => _masters.MoveAsync(input));
 
@@ -87,6 +90,49 @@ public class IndexModel : PageModel
             var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray();
             return File(bytes, "text/csv; charset=utf-8", $"관리_{kind}_샘플.csv");
         }
+        catch (RuleException ex)
+        {
+            return new JsonResult(new { ok = false, error = ex.Message, field = ex.Field }) { StatusCode = StatusCodes.Status400BadRequest };
+        }
+    }
+
+    // ── 유형의 과제명 규칙 미리보기·템플릿 묶음 ──
+    public record TitleRuleInput(int CategoryId, string? Rule);
+    public record SetRef(int Id, int CategoryId, bool? Active, int Dir, int? ToId = null);
+    public record SetBody(string? Body);
+
+    // 규칙을 이 유형의 최근 과제에 적용해 본다(저장하지 않는다)
+    public Task<IActionResult> OnPostTitlePreviewAsync([FromBody] TitleRuleInput input) =>
+        Json(async () => new
+        {
+            ok = true,
+            rows = await HttpContext.RequestServices.GetRequiredService<ProjectService>().TitlePreviewAsync(input.CategoryId, input.Rule),
+            tokens = ProjectTitle.Tokens,
+            defaultRule = ProjectTitle.DefaultRule,
+        });
+
+    public Task<IActionResult> OnGetTemplateSetsAsync(int categoryId) =>
+        Json(async () => new { ok = true, sets = await _masters.TemplateSetsAsync(categoryId) });
+
+    public Task<IActionResult> OnGetTemplateSetStarterAsync(int categoryId) =>
+        Json(async () => new { ok = true, text = await _masters.TemplateSetStarterAsync(categoryId) });
+
+    public Task<IActionResult> OnPostTemplateSetPreviewAsync([FromBody] SetBody input) =>
+        Json(() => Task.FromResult<object>(new { ok = true, preview = MasterService.PreviewTemplateSet(input.Body) }));
+
+    public Task<IActionResult> OnPostTemplateSetSaveAsync([FromBody] TemplateSetSave input) =>
+        Json(async () => { await _masters.SaveTemplateSetAsync(input); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    // Active 가 없으면 삭제
+    public Task<IActionResult> OnPostTemplateSetToggleAsync([FromBody] SetRef input) =>
+        Json(async () => { await _masters.ToggleTemplateSetAsync(input.Id, input.Active); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    public Task<IActionResult> OnPostTemplateSetMoveAsync([FromBody] SetRef input) =>
+        Json(async () => { await _masters.MoveTemplateSetAsync(input.Id, input.Dir, input.ToId); return new { ok = true, sets = await _masters.TemplateSetsAsync(input.CategoryId) }; });
+
+    private static async Task<IActionResult> Json(Func<Task<object>> work)
+    {
+        try { return new JsonResult(await work()); }
         catch (RuleException ex)
         {
             return new JsonResult(new { ok = false, error = ex.Message, field = ex.Field }) { StatusCode = StatusCodes.Status400BadRequest };
@@ -142,7 +188,7 @@ public class IndexModel : PageModel
     {
         try
         {
-            if (!_me.IsAdmin) throw new RuleException("관리자만 시험 메일을 보낼 수 있습니다.");
+            if (!_me.IsAdmin) throw new RuleException("관리자만 시험 메일을 보낼 수 있음");
             var digest = HttpContext.RequestServices.GetRequiredService<DigestService>();
             await digest.SendTestAsync(input.Email, _me.Name, HttpContext.RequestAborted);
             return new JsonResult(new { ok = true });

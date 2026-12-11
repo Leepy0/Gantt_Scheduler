@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GanttScheduler.Tests;
 
-// 의존 관계·기준선·체크리스트·복제·동시 수정·통계 — 실제 DB(SQLite 또는 SQL Server)에서 확인
+// 의존 관계·계획 일정·체크리스트·복제·동시 수정·통계 — 실제 DB(SQLite 또는 SQL Server)에서 확인
 public class AdvancedTests : IClassFixture<TestDb>
 {
     private readonly TestDb _db;
@@ -142,9 +142,9 @@ public class AdvancedTests : IClassFixture<TestDb>
     }
 
     [Fact]
-    public async Task 기준선을_확정하면_이후_변경이_기준선_대비_일수로_보인다()
+    public async Task 계획일정을_확정하면_이후_변경이_계획일정_대비_일수로_보인다()
     {
-        var (id, stage, a, _) = await LinkedAsync("테스트 기준선");
+        var (id, stage, a, _) = await LinkedAsync("테스트 계획 일정");
         Assert.Null((await ViewAsync(id)).BaselineAt);
 
         using (var s = _db.NewScope())

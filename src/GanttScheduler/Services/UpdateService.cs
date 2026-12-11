@@ -159,7 +159,7 @@ public class UpdateService
                 // 적용 전에 만든 백업이 있으면 그 이름을 알려 준다 (복원 절차: docs/OPERATIONS.md)
                 var backup = s.History.LastOrDefault(h => h.Kind == "apply" && h.Ok && h.To == _build.VersionText)?.Backup;
                 prev = new PreviousView(s.Previous.Version, s.Previous.At, same && ok,
-                    !same ? "이 버전에서 DB 구조가 바뀌어 프로그램만 되돌릴 수 없습니다. 되돌리려면 적용 전 DB 백업을 복원해야 합니다."
+                    !same ? "이 버전에서 DB 구조가 바뀌어 프로그램만 되돌릴 수 없음. 되돌리려면 적용 전 DB 백업을 복원해야 함"
                             + (backup == null ? "" : $" 복원할 백업: {backup}") : reason);
             }
             return new UpdateStatus(
@@ -206,14 +206,14 @@ public class UpdateService
     private (bool Ok, string? Reason, string? Fix) ApplyBlock()
     {
         if (!_build.SelfUpdating)
-            return (false, "로컬 빌드는 스스로 교체하지 않습니다.", "배포 패키지(zip)로 설치한 서버에서만 자동으로 적용됩니다.");
+            return (false, "로컬 빌드는 스스로 교체하지 않음", "배포 패키지(zip)로 설치한 서버에서만 자동으로 적용됨");
         if (!CanWrite(_paths.AppDir))
         {
             var pool = Environment.GetEnvironmentVariable("APP_POOL_ID");
             var account = _paths.ServiceName != null ? $"NT SERVICE\\{_paths.ServiceName}"
                 : string.IsNullOrEmpty(pool) ? "서버를 실행하는 계정" : $"IIS AppPool\\{pool}";
-            return (false, "서버 계정이 프로그램 폴더에 쓸 수 없어 파일을 바꿀 수 없습니다.",
-                $"{account} 에 폴더 수정 권한을 주세요: icacls \"{_paths.AppDir}\" /grant \"{account}:(OI)(CI)M\"");
+            return (false, "서버 계정이 프로그램 폴더에 쓸 수 없어 파일을 바꿀 수 없음",
+                $"{account} 에 폴더 수정 권한 부여: icacls \"{_paths.AppDir}\" /grant \"{account}:(OI)(CI)M\"");
         }
         return (true, null, null);
     }
@@ -246,9 +246,9 @@ public class UpdateService
                 {
                     s.Latest = latest;
                     s.CheckedAt = DateTime.UtcNow;
-                    s.CheckError = latest == null ? "배포된 버전 정보를 찾지 못했습니다." : null;
+                    s.CheckError = latest == null ? "배포된 버전 정보를 찾지 못함" : null;
                     s.CheckFix = latest == null
-                        ? "받아 오는 곳에 정식 릴리스가 없거나, 로그인해야 볼 수 있는 곳(비공개 레포)입니다. 배포 파일(zip)을 직접 올려 적용하거나, 설정 Update:Source 를 확인하세요."
+                        ? "받아 오는 곳에 정식 릴리스가 없거나, 로그인해야 볼 수 있는 곳(비공개 레포). 배포 파일(zip)을 직접 올려 적용하거나, 설정 Update:Source 확인"
                         : null;
                     // 확인 자체는 됐다(릴리스가 없더라도 응답은 왔다) — 연속 실패 알림을 끈다
                     s.LastCheckOkAt = s.CheckedAt;
@@ -275,14 +275,8 @@ public class UpdateService
         }
     }
 
-    private static (string Message, string Fix) Explain(Exception ex) => ex switch
-    {
-        UpdateException u => (u.Message, u.Fix),
-        OperationCanceledException => ("업데이트 서버가 응답하지 않습니다.", "서버에서 인터넷(또는 지정한 주소)에 접속할 수 있는지 확인하세요. 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다."),
-        HttpRequestException h => ($"업데이트 서버에 연결하지 못했습니다 ({(h.StatusCode == null ? "연결 실패" : ((int)h.StatusCode).ToString())}).",
-            "서버의 프록시·방화벽 설정을 확인하세요. 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있습니다."),
-        _ => ("업데이트를 처리하지 못했습니다: " + ex.Message, "잠시 후 다시 시도하세요."),
-    };
+    // 어느 주소에서 왜 막혔는지(DNS·프록시 인증·인증서·응답 없음)와 실제로 거친 프록시를 함께 보인다 — UpdateFailure
+    private (string Message, string Fix) Explain(Exception ex) => UpdateFailure.Explain(ex, _source.Host, _source.Route);
 
     // ── 받기 ─────────────────────────────────────────────────────────────
     // 받기는 오래 걸리므로 요청과 분리해 돌린다. 진행 상황은 Status() 로 본다
@@ -292,8 +286,8 @@ public class UpdateService
         lock (_gate)
         {
             latest = _state.Latest is { } l && IsNewer(l.Version) ? l
-                : throw new UpdateException("받을 새 버전이 없습니다.", "먼저 '지금 확인'을 눌러 주세요.");
-            if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있습니다.", "끝난 뒤 다시 시도하세요.");
+                : throw new UpdateException("받을 새 버전이 없음", "먼저 '지금 확인' 누르기");
+            if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있음", "끝난 뒤 다시 시도");
         }
         _ = Task.Run(() => DownloadAsync(latest, by, _lifetime.ApplicationStopping));
     }
@@ -308,9 +302,9 @@ public class UpdateService
             Directory.CreateDirectory(_paths.DataDir);
             // 서명을 확인하는 빌드는 서명이 맞은 매니페스트의 해시만 믿는다 (옆에 둔 .sha256 은 서명되지 않았다)
             if (_source.Key != null && (!r.Signed || r.Sha256 == null))
-                throw new UpdateException("서명을 확인한 배포 정보가 아닙니다.", "'지금 확인'을 다시 눌러 서명된 배포 정보를 받은 뒤 받기를 눌러 주세요.");
+                throw new UpdateException("서명을 확인한 배포 정보가 아님", "'지금 확인'을 다시 눌러 서명된 배포 정보를 받은 뒤 받기 누르기");
             var expected = r.Sha256 ?? await _source.FetchShaAsync(r, ct)
-                ?? throw new UpdateException("배포 정보에 검증용 SHA-256 이 없습니다.", "배포 파일(zip)을 직접 올려 적용하세요.");
+                ?? throw new UpdateException("배포 정보에 검증용 SHA-256 이 없음", "배포 파일(zip)을 직접 올려 적용");
 
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(TimeSpan.FromMinutes(30));
@@ -318,7 +312,7 @@ public class UpdateService
 
             var actual = await Task.Run(() => HashFile(zip), ct);
             if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
-                throw new UpdateException("받은 파일이 손상됐습니다 (SHA-256 불일치).", "네트워크 상태를 확인하고 다시 받으세요.");
+                throw new UpdateException("받은 파일이 손상됨 (SHA-256 불일치)", "네트워크 상태를 확인하고 다시 받기");
 
             Stage(zip, actual, "download", by, r);
         }
@@ -344,8 +338,8 @@ public class UpdateService
         if (_source.Key != null)
         {
             if (manifest == null)
-                throw new UpdateException("이 서버는 서명된 배포 파일만 받습니다. 배포 정보와 서명 파일이 없습니다.",
-                    "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 세 파일을 함께 골라 올려 주세요.");
+                throw new UpdateException("이 서버는 서명된 배포 파일만 받음. 배포 정보와 서명 파일이 없음",
+                    "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 세 파일을 함께 골라 올리기");
             UpdateSource.CheckSignature(_source.Key, manifest, signature);
         }
         if (manifest != null)
@@ -353,10 +347,10 @@ public class UpdateService
             try { expected = UpdateSource.ParseManifest(manifest); }
             catch (JsonException) { /* 아래에서 거절 */ }
             if (expected?.Sha256 == null)
-                throw new UpdateException("배포 정보(GanttScheduler.json)를 읽을 수 없습니다.", "릴리스의 GanttScheduler.json 을 그대로 올려 주세요.");
+                throw new UpdateException("배포 정보(GanttScheduler.json)를 읽을 수 없음", "릴리스의 GanttScheduler.json 을 그대로 올리기");
         }
 
-        if (!await _work.WaitAsync(0, ct)) throw new UpdateException("이미 다른 작업을 하고 있습니다.", "끝난 뒤 다시 시도하세요.");
+        if (!await _work.WaitAsync(0, ct)) throw new UpdateException("이미 다른 작업을 하고 있음", "끝난 뒤 다시 시도");
         var zip = Path.Combine(_paths.DataDir, "upload.zip.partial");
         try
         {
@@ -366,7 +360,7 @@ public class UpdateService
                 await content.CopyToAsync(dst, ct);
             var sha = await Task.Run(() => HashFile(zip), ct);
             if (expected != null && !sha.Equals(expected.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new UpdateException("올린 zip 이 배포 정보(GanttScheduler.json)의 SHA-256 과 다릅니다.", "같은 릴리스의 zip 과 GanttScheduler.json 을 함께 올려 주세요.");
+                throw new UpdateException("올린 zip 이 배포 정보(GanttScheduler.json)의 SHA-256 과 다름", "같은 릴리스의 zip 과 GanttScheduler.json 을 함께 올리기");
             Stage(zip, sha, "upload", by, expected);
         }
         finally
@@ -402,18 +396,18 @@ public class UpdateService
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {
-                throw new UpdateException("zip 파일을 열 수 없습니다.", "릴리스의 GanttScheduler-win-x64.zip 을 다시 받아 올려 주세요.");
+                throw new UpdateException("zip 파일을 열 수 없음", "릴리스의 GanttScheduler-win-x64.zip 을 다시 받아 올리기");
             }
 
             if (info == null || !hasEntry)
-                throw new UpdateException("과제 스케줄러 배포 파일이 아닙니다.", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올려 주세요 (압축을 풀거나 다시 묶지 않은 파일).");
+                throw new UpdateException("과제 스케줄러 배포 파일이 아님", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올리기 (압축을 풀거나 다시 묶지 않은 파일)");
             if (expected != null && info.Version != expected.Version)
-                throw new UpdateException($"받은 파일의 버전(v{info.Version})이 배포 정보(v{expected.Version})와 다릅니다.", "잠시 후 다시 확인해 주세요.");
+                throw new UpdateException($"받은 파일의 버전(v{info.Version})이 배포 정보(v{expected.Version})와 다름", "잠시 후 다시 확인");
             if (!IsNewer(info.Version))
-                throw new UpdateException($"v{info.Version} 은 지금 버전(v{_build.VersionText})보다 새 버전이 아닙니다.", "더 새로운 릴리스의 파일을 올려 주세요.");
+                throw new UpdateException($"v{info.Version} 은 지금 버전(v{_build.VersionText})보다 새 버전이 아님", "더 새로운 릴리스의 파일 올리기");
             var windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
             if (!string.IsNullOrEmpty(info.Rid) && info.Rid.StartsWith("win", StringComparison.OrdinalIgnoreCase) != windows)
-                throw new UpdateException($"이 서버의 운영체제용 파일이 아닙니다 ({info.Rid}).", "서버 운영체제에 맞는 배포 파일을 올려 주세요.");
+                throw new UpdateException($"이 서버의 운영체제용 파일이 아님 ({info.Rid})", "서버 운영체제에 맞는 배포 파일 올리기");
 
             var target = dir = Path.Combine(_paths.StagedRoot, info.Version);
             RetryIo(() => { if (Directory.Exists(target)) Directory.Delete(target, true); });
@@ -421,7 +415,7 @@ public class UpdateService
             try { ZipFile.ExtractToDirectory(zip, target, overwriteFiles: true); }
             catch (InvalidDataException)
             {
-                throw new UpdateException("zip 파일을 열 수 없습니다.", "릴리스의 GanttScheduler-win-x64.zip 을 다시 받아 올려 주세요.");
+                throw new UpdateException("zip 파일을 열 수 없음", "릴리스의 GanttScheduler-win-x64.zip 을 다시 받아 올리기");
             }
             MakeExecutable(target);
 
@@ -451,7 +445,7 @@ public class UpdateService
     {
         lock (_gate)
         {
-            if (_phase != "idle") throw new UpdateException("작업 중에는 지울 수 없습니다.", "끝난 뒤 다시 시도하세요.");
+            if (_phase != "idle") throw new UpdateException("작업 중에는 지울 수 없음", "끝난 뒤 다시 시도");
             var staged = _state.Staged;
             if (staged == null) return;
             TryDeleteDir(staged.Dir);
@@ -463,9 +457,9 @@ public class UpdateService
     public void SaveSettings(UpdateSettings input)
     {
         if (input.WindowFrom is < 0 or > 23 || input.WindowTo is < 0 or > 24)
-            throw new RuleException("자동 적용 시간은 0~24시 사이로 입력해 주세요.", "windowFrom");
+            throw new RuleException("자동 적용 시간은 0~24시 사이로 입력", "windowFrom");
         if (input.IdleMinutes is < 5 or > 720)
-            throw new RuleException("대기 시간은 5~720분 사이로 입력해 주세요.", "idleMinutes");
+            throw new RuleException("대기 시간은 5~720분 사이로 입력", "idleMinutes");
         Change(s =>
         {
             // 자동 확인을 켜고 끌 때 '계속 실패'를 새로 센다 — 끈 동안의 수동 확인 실패가 다시 켠 직후 칩으로 뜨지 않게
@@ -483,19 +477,19 @@ public class UpdateService
     {
         lock (_gate)
         {
-            var staged = _state.Staged ?? throw new UpdateException("받아 둔 업데이트가 없습니다.", "먼저 새 버전을 받거나 배포 파일을 올려 주세요.");
+            var staged = _state.Staged ?? throw new UpdateException("받아 둔 업데이트가 없음", "먼저 새 버전을 받거나 배포 파일 올리기");
             // 실행 파일만 보지 않고 패키지 목록의 파일이 모두 있는지 본다 — 일부만 남은 폴더로 바꾸면 새 버전이 시작되지 않는다
             if (UpdateApplier.MissingFile(staged.Dir) is { } missing)
             {
                 _state.Staged = null;
                 Save();
-                throw new UpdateException($"받아 둔 업데이트 파일이 없어졌습니다({missing}).", "새 버전을 다시 받아 주세요.");
+                throw new UpdateException($"받아 둔 업데이트 파일이 없어짐({missing})", "새 버전을 다시 받기");
             }
             // DB 구조가 바뀌는 업데이트는 적용 뒤 프로그램만 되돌릴 수 없다 — 먼저 DB 를 백업하고, 실패하면 적용하지 않는다.
             // 백업은 몇 분 걸릴 수 있어 요청과 떼어 돌리고(단계 backing-up), 끝나면 이어서 교체를 시작한다
             if (_backup != null && _backup.Options.BeforeSchemaUpdate && SchemaChanged(staged.Schema))
             {
-                if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있습니다.", "끝난 뒤 다시 시도하세요.");
+                if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있음", "끝난 뒤 다시 시도");
                 var (ok, reason, fix) = ApplyBlock();
                 if (!ok) throw new UpdateException(reason!, fix!);
                 _phase = "backing-up";
@@ -529,15 +523,15 @@ public class UpdateService
             _phase = "idle";
             if (failure != null)
             {
-                _error = "적용 전 DB 백업에 실패해 업데이트를 적용하지 않았습니다: " + failure;
-                _errorFix = "백업 경로(Backup:Path)와 쓰기 권한을 확인한 뒤 다시 적용하세요. 다른 방법으로 백업했다면 Backup:BeforeSchemaUpdate 를 false 로 바꾸고 적용할 수 있습니다.";
+                _error = "적용 전 DB 백업에 실패해 업데이트를 적용하지 않음: " + failure;
+                _errorFix = "백업 경로(Backup:Path)와 쓰기 권한을 확인한 뒤 다시 적용. 다른 방법으로 백업했다면 Backup:BeforeSchemaUpdate 를 false 로 바꾸고 적용할 수 있음";
                 _log.LogWarning("업데이트 v{Version} 적용 중단 — 적용 전 백업 실패: {Error}", staged.Version, failure);
                 return;
             }
             try
             {
                 if (_state.Staged?.Version != staged.Version)
-                    throw new UpdateException("백업하는 동안 받아 둔 업데이트가 바뀌었습니다.", "화면을 새로 고친 뒤 다시 적용해 주세요.");
+                    throw new UpdateException("백업하는 동안 받아 둔 업데이트가 바뀜", "화면을 새로 고친 뒤 다시 적용");
                 Launch("apply", staged.Dir, _paths.PreviousDir, staged.Version, staged.Schema, by, entry!.Name);
             }
             catch (Exception ex)
@@ -554,9 +548,9 @@ public class UpdateService
         {
             var prev = _state.Previous;
             if (prev == null || !File.Exists(Path.Combine(prev.Dir, UpdateApplier.EntryDll)))
-                throw new UpdateException("되돌릴 이전 버전이 없습니다.", "이전 버전 배포 파일로 다시 설치해야 합니다.");
+                throw new UpdateException("되돌릴 이전 버전이 없음", "이전 버전 배포 파일로 다시 설치해야 함");
             if (prev.Schema != _build.Schema)
-                throw new UpdateException("이 버전에서 DB 구조가 바뀌어 프로그램만 되돌릴 수 없습니다.", "적용 전 DB 백업을 복원한 뒤 이전 버전 배포 파일로 설치해 주세요.");
+                throw new UpdateException("이 버전에서 DB 구조가 바뀌어 프로그램만 되돌릴 수 없음", "적용 전 DB 백업을 복원한 뒤 이전 버전 배포 파일로 설치");
             Launch("rollback", prev.Dir, _paths.RolledBackDir, prev.Version, prev.Schema, by);
         }
     }
@@ -564,7 +558,7 @@ public class UpdateService
     // 도우미(새 버전·이전 버전 폴더의 실행 파일)를 띄우고 서버를 내린다. _gate 안에서 부른다
     private void Launch(string kind, string fromDir, string backupDir, string toVersion, string? toSchema, string by, string? dbBackup = null)
     {
-        if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있습니다.", "끝난 뒤 다시 시도하세요.");
+        if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있음", "끝난 뒤 다시 시도");
         var (ok, reason, fix) = ApplyBlock();
         if (!ok) throw new UpdateException(reason!, fix!);
 
@@ -605,17 +599,17 @@ public class UpdateService
 
         try
         {
-            using var helper = StartProcess(psi) ?? throw new InvalidOperationException("프로세스를 시작하지 못했습니다.");
+            using var helper = StartProcess(psi) ?? throw new InvalidOperationException("프로세스를 시작하지 못함");
         }
         catch (Exception ex)
         {
             _state.Pending = null;
             Save();
-            throw new UpdateException("교체 도우미를 실행하지 못했습니다: " + ex.Message, "서버 계정의 실행 권한을 확인하세요.");
+            throw new UpdateException("교체 도우미를 실행하지 못함: " + ex.Message, "서버 계정의 실행 권한 확인");
         }
 
         _phase = "applying";
-        _log.LogWarning("{Kind}: v{From} → v{To} ({By}). 서버를 다시 시작합니다.", kind, _build.VersionText, toVersion, by);
+        _log.LogWarning("{Kind}: v{From} → v{To} ({By}). 서버를 다시 시작함", kind, _build.VersionText, toVersion, by);
         // 이 요청의 응답이 나간 뒤에 내린다
         _ = Task.Run(async () =>
         {
@@ -640,7 +634,7 @@ public class UpdateService
     // 지금 서버를 띄운 명령 그대로 (dotnet GanttScheduler.dll … 또는 GanttScheduler.exe …)
     private (string Exe, string[] Args) RestartCommand()
     {
-        var exe = Environment.ProcessPath ?? throw new UpdateException("실행 파일 경로를 알 수 없습니다.", "서버를 수동으로 다시 시작해 주세요.");
+        var exe = Environment.ProcessPath ?? throw new UpdateException("실행 파일 경로를 알 수 없음", "서버를 수동으로 다시 시작");
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             args = new[] { Path.Combine(_paths.AppDir, UpdateApplier.EntryDll) }.Concat(args).ToArray();
@@ -712,7 +706,7 @@ public class UpdateService
                 // 지금 버전이 목표 버전이면 성공한 것이다. 결과 파일은 실패 이유를 알려 준다
                 // (교체 뒤 새 버전이 늦게 떠서 도우미가 실패로 적어 두었더라도, 이렇게 떴으면 성공이다)
                 var ok = _build.VersionText == pending.To;
-                var error = ok ? null : result?.Error ?? "교체가 끝나지 않았습니다. App_Data/updates/apply.log 를 확인하세요.";
+                var error = ok ? null : result?.Error ?? "교체가 끝나지 않음. App_Data/updates/apply.log 확인";
                 _state.History.Add(new UpdateLog(DateTime.UtcNow, pending.Kind, pending.From, pending.To, pending.By, ok, error, pending.Backup));
                 if (_state.History.Count > 30) _state.History.RemoveRange(0, _state.History.Count - 30);
 
@@ -828,7 +822,7 @@ public class UpdateService
             {
                 $"지금 버전: v{_build.VersionText} (빌드 {_build.Id}, {_build.ChannelName}, DB 구조 {(_build.Schema.Length == 0 ? "-" : _build.Schema)})",
                 $"실행 방식: {(_paths.ServiceName != null ? $"Windows 서비스 ({_paths.ServiceName})" : UnderIis ? "IIS" : "직접 실행")} · 프로그램 폴더 {_paths.AppDir}",
-                $"받아 오는 곳: {_source.Describe} · 프록시 {(_source.Proxy?.Describe ?? "시스템 설정")} · 서명 검증 {(_source.Key != null ? "켜짐 " + _source.Key.Id : "꺼짐")}",
+                $"받아 오는 곳: {_source.Describe} · 프록시 {_source.Route.Describe} · 실행 계정 {Environment.UserDomainName}\\{Environment.UserName} · 서명 검증 {(_source.Key != null ? "켜짐 " + _source.Key.Id : "꺼짐")}",
                 $"지금 단계: {_phase}" + (_error == null ? "" : $" · 마지막 오류 {_error}"),
                 $"마지막 확인: {T(s.CheckedAt)}" + (s.CheckedAt == null ? "" : s.CheckError == null ? " (성공)" : $" (실패: {s.CheckError})")
                     + $" · 마지막 성공 {T(s.LastCheckOkAt)}" + (s.CheckFailedSince == null ? "" : $" · 실패 시작 {T(s.CheckFailedSince)}"),
@@ -889,7 +883,7 @@ public class UpdateService
             File.WriteAllText(temp, JsonSerializer.Serialize(new StartedMark(_build.Id, _build.VersionText, Environment.ProcessId, DateTime.UtcNow)));
             File.Move(temp, _paths.StartedPath, overwrite: true);
         }
-        catch (Exception ex) { _log.LogWarning("시작 표시를 남기지 못했습니다: {Message}", ex.Message); }
+        catch (Exception ex) { _log.LogWarning("시작 표시를 남기지 못함: {Message}", ex.Message); }
     }
 
     // ── 내부 ─────────────────────────────────────────────────────────────
@@ -922,7 +916,7 @@ public class UpdateService
             if (File.Exists(_paths.StatePath))
                 return JsonSerializer.Deserialize<UpdateState>(File.ReadAllText(_paths.StatePath)) ?? new UpdateState();
         }
-        catch (Exception ex) { _log.LogWarning("업데이트 상태 파일을 읽지 못해 새로 만듭니다: {Message}", ex.Message); }
+        catch (Exception ex) { _log.LogWarning("업데이트 상태 파일을 읽지 못해 새로 만듦: {Message}", ex.Message); }
         return new UpdateState();
     }
 
@@ -936,7 +930,7 @@ public class UpdateService
             File.WriteAllText(temp, JsonSerializer.Serialize(_state, new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temp, _paths.StatePath, overwrite: true);
         }
-        catch (Exception ex) { _log.LogWarning("업데이트 상태를 저장하지 못했습니다: {Message}", ex.Message); }
+        catch (Exception ex) { _log.LogWarning("업데이트 상태를 저장하지 못함: {Message}", ex.Message); }
     }
 
     private static string HashFile(string path)

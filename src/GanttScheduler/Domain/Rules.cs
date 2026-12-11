@@ -30,6 +30,25 @@ public static class Rules
         return Math.Max(0, i);
     }
 
+    // 단계 시작일: 첫 묶음은 과제 착수일, 그 뒤는 앞 단계들의 가장 늦은 목표일 다음 날(동시 진행 묶음 안의 단계는 보지 않는다).
+    // 앞 단계에 목표일이 하나도 없으면 착수일. 작업의 목표 시작은 이보다 앞설 수 없다(사용자 요청 0.10.3)
+    public static DateOnly StageStart(Project p, Stage stage)
+    {
+        var ordered = Ordered(p).ToList();
+        var at = ordered.FindIndex(x => ReferenceEquals(x, stage) || (stage.Id != 0 && x.Id == stage.Id));
+        if (at < 0) return p.StartDate;
+        var first = GroupStart(ParallelFlags(ordered), at);
+        var prev = ordered.Take(first).Where(x => x.TargetDate != null).Select(x => x.TargetDate!.Value).ToList();
+        return prev.Count == 0 ? p.StartDate : prev.Max().AddDays(1);
+    }
+
+    public static void ValidateWorkStart(Project p, Stage stage, DateOnly planStart, string field = "planStart")
+    {
+        var min = StageStart(p, stage);
+        if (planStart < min)
+            throw new RuleException($"작업 시작은 단계 '{stage.Name}' 시작일({min:yyyy-MM-dd}) 이후로 입력", field);
+    }
+
     // 순서 위치 i 의 단계가 속한 묶음의 마지막 단계 위치
     public static int GroupEnd(IReadOnlyList<bool> parallel, int i)
     {
@@ -153,6 +172,11 @@ public static class Rules
     public static int ForecastOverDays(Stage s, DateOnly today, IReadOnlyDictionary<WorkItem, Expected>? expected) =>
         OverDays(Forecast(s, today, expected), s.TargetDate);
 
+    // 작업 목표 종료가 단계 목표일을 넘는 달력 일수 — 간트의 유일한 일정 경고(사용자 요청: 예상 종료 표시·임계 표시 대신).
+    // 끝난 단계는 지난 일이라 보지 않는다(0)
+    public static int BeyondStageDays(WorkItem w, Stage s) =>
+        s.CompletedDate != null ? 0 : OverDays(w.PlanEnd, s.TargetDate);
+
     // 예상 종료가 목표일을 넘는 달력 일수 (넘지 않거나 어느 하나가 없으면 0)
     public static int OverDays(DateOnly? forecast, DateOnly? target)
     {
@@ -206,17 +230,26 @@ public static class Rules
         return day < DateOnly.MinValue.DayNumber || day > DateOnly.MaxValue.DayNumber ? null : DateOnly.FromDayNumber((int)day);
     }
 
-    // ── 기준선 ───────────────────────────────────────────────────────────
+    // 일정 변경 사유는 계획 일정을 확정한 뒤에만 받는다 — 확정 전은 계획을 짜는 중이라 바꿀 때마다 사유를 묻으면 초안 작업이 막힌다(사용자 요청).
+    // 확정 전 변경도 활동 이력(이전 → 새 값)은 그대로 남는다
+    public static bool NeedsChangeReason(Project p) => p.BaselineAt != null;
 
-    // 기준선 대비 밀린 일수 (당겨졌으면 음수). 기준선이나 목표일이 없으면 null
+    // 등록할 때 완료로 볼 지난 단계: 순서상 앞에서부터, 목표일이 오늘보다 앞선 미완료 단계(사용자 요청 — 진행 중인 과제를 늦게 등록할 때
+    // 이미 끝난 단계를 하나씩 완료하지 않게). 목표일이 없거나 오늘 이후인 단계에서 멈춘다 — 순서를 건너뛰어 완료하지 않는다(진행 단계 판정이 순서를 본다)
+    public static List<Stage> PastStages(Project p, DateOnly today) =>
+        Ordered(p).Where(s => s.CompletedDate == null).TakeWhile(s => s.TargetDate is { } t && t < today).ToList();
+
+    // ── 계획 일정 ───────────────────────────────────────────────────────────
+
+    // 계획 일정 대비 밀린 일수 (당겨졌으면 음수). 계획 일정이나 목표일이 없으면 null
     public static int? SlipDays(Stage s) => SlipDays(s.TargetDate, s.BaselineDate);
 
-    // 지금 값이 기준값보다 밀린 달력 일수. 단계·작업·과제의 '기준선 대비 +n일'이 모두 이것을 거친다 —
+    // 지금 값이 기준값보다 밀린 달력 일수. 단계·작업·과제의 '계획 일정 대비 +n일'이 모두 이것을 거친다 —
     // 비교 기준(최신·1차·직전 차수)을 바꿔도 같은 식으로 센다(UseBaseline 이 기준값만 바꿔 넣는다)
     public static int? SlipDays(DateOnly? current, DateOnly? baseline) =>
         current == null || baseline == null ? null : current.Value.DayNumber - baseline.Value.DayNumber;
 
-    // 기준선 차수 하나를 만든다: 지금 단계 목표일과 작업 목표 일정을 그대로 고정한다(규칙 12). 단계·작업 Id 는 느슨한 참조 —
+    // 계획 일정 차수 하나를 만든다: 지금 단계 목표일과 작업 목표 일정을 그대로 고정한다(규칙 12). 단계·작업 Id 는 느슨한 참조 —
     // 나중에 지워도 그 차수의 기록은 남는다. 저장 전 새 단계·작업(Id 0)은 없다고 보고 넣지 않는다
     public static List<BaselineItem> BaselineItems(Project p)
     {
@@ -230,8 +263,8 @@ public static class Rules
         return items;
     }
 
-    // 비교 기준을 고른 차수로 바꾼다 — 읽기 전용 그래프(추적하지 않는 상세 화면용)의 기준선 열에 그 차수의 값을 넣는다.
-    // 그 차수 뒤에 생긴 단계·작업은 기준값이 없다(null → '+n일' 없음). 이후 계산(SlipDays·BaselineEnd·간트 기준선 막대)은 그대로 따라온다
+    // 비교 기준을 고른 차수로 바꾼다 — 읽기 전용 그래프(추적하지 않는 상세 화면용)의 계획 일정 열에 그 차수의 값을 넣는다.
+    // 그 차수 뒤에 생긴 단계·작업은 기준값이 없다(null → '+n일' 없음). 이후 계산(SlipDays·BaselineEnd·간트 계획 일정 막대)은 그대로 따라온다
     public static void UseBaseline(Project p, IEnumerable<BaselineItem> items, DateTime at)
     {
         var stages = new Dictionary<int, BaselineItem>();
@@ -272,7 +305,7 @@ public static class Rules
     public static void ValidateLag(int lagDays, string field = "predecessors")
     {
         if (lagDays < 0 || lagDays > MaxLagDays)
-            throw new RuleException($"의존 간격은 0~{MaxLagDays} 근무일로 입력해 주세요.", field);
+            throw new RuleException($"의존 간격은 0~{MaxLagDays} 근무일로 입력", field);
     }
 
     // 의존 관계 하나가 후행 작업에 거는 가장 이른 시작일 (결과는 근무일). 의존 판정은 모두 이 함수를 거친다 —
@@ -326,7 +359,7 @@ public static class Rules
     public static LinkType ParseLinkType(string? value, string field = "predecessors") =>
         string.IsNullOrWhiteSpace(value) ? LinkType.FS
         : Enum.TryParse<LinkType>(value.Trim(), ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
-        : throw new RuleException("의존 유형을 다시 선택해 주세요.", field);
+        : throw new RuleException("의존 유형을 다시 선택", field);
 
     // 작업의 근무일 기간. 주말에만 걸친 작업도 1일로 본다(옮긴 뒤 기간이 0 이 되지 않게)
     public static int WorkDays(WorkItem w, WorkCalendar cal) => Math.Max(1, cal.WorkingDays(w.PlanStart, w.PlanEnd));
@@ -639,7 +672,7 @@ public static class Rules
         if (date == null) return;
         var (min, max) = DateRange(start);
         if (date.Value < min || date.Value > max)
-            throw new RuleException($"{label}은(는) {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요. (착수일 기준 {YearsBeforeStart}년 전 ~ {YearsAfterStart}년 뒤)", field);
+            throw new RuleException($"{label}은(는) {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력. (착수일 기준 {YearsBeforeStart}년 전 ~ {YearsAfterStart}년 뒤)", field);
     }
 
     // 과제 착수일 검사 (등록·수정·복제)
@@ -647,7 +680,7 @@ public static class Rules
     {
         var (min, max) = StartDateRange(today);
         if (date < min || date > max)
-            throw new RuleException($"착수일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력해 주세요.", field);
+            throw new RuleException($"착수일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력", field);
     }
 
     // 과제의 날짜 중 착수일 start 기준 범위를 벗어난 첫 번째 (착수일을 옮기거나 복제할 때 기존 일정이 범위 밖으로 밀려나는지 본다)
@@ -670,7 +703,7 @@ public static class Rules
     public static void ValidateProgress(int progress)
     {
         if (progress < 0 || progress > 100 || progress % ProgressStep != 0)
-            throw new RuleException("진행률은 0~100 사이 5 단위로 입력합니다.", "progress");
+            throw new RuleException("진행률은 0~100 사이 5 단위로 입력", "progress");
     }
 
     // ── 화면·내보내기가 함께 쓰는 표시 규칙 ─────────────────────────────
@@ -717,7 +750,7 @@ public static class Rules
     // 단계를 목표일보다 늦게 완료함 (간트의 '목표 초과 완료' 막대·Excel 간트 색)
     public static bool IsDoneLate(Stage s) => s.CompletedDate != null && s.TargetDate != null && s.CompletedDate.Value > s.TargetDate.Value;
 
-    // 작업 목표 종료의 기준선 대비 (밀리면 양수). 기준선이 없으면 null
+    // 작업 목표 종료의 계획 일정 대비 (밀리면 양수). 계획 일정이 없으면 null
     public static int? SlipDays(WorkItem w) => SlipDays(w.PlanEnd, w.BaselineEnd);
 
     // 지연 작업이 목표 종료를 넘긴 달력 일수 (지연이 아니면 0)
@@ -738,13 +771,15 @@ public static class Rules
 
     // ── 삭제 권한 ───────────────────────────────────────────────────────
     // 서비스의 검사와 화면의 단추 표시가 같은 판정을 쓰도록 둔다 (권한 없는 사람에게 누르면 거절당할 단추를 보이지 않게)
-    public static bool CanDeleteProject(Project p, int? userId, bool isAdmin) =>
-        isAdmin || (userId != null && (p.OwnerId == userId || p.CreatedById == userId));
+    // 과제 삭제(휴지통)는 관리자만. 담당자·등록자가 진행하지 않을 과제는 '중단' 상태로 바꾼다 —
+    // 중단은 기록(목록·보고·이력)에 남아 왜 접었는지 추적되지만, 삭제는 모든 화면에서 빠지기 때문이다.
+    // 과제·사용자 인자는 판정을 다시 넓힐 때를 위해 남겨 둔다
+    public static bool CanDeleteProject(Project p, int? userId, bool isAdmin) => isAdmin;
 
     public static bool CanDeleteAttachment(Attachment a, int? projectOwnerId, int? userId, bool isAdmin) =>
         isAdmin || (userId != null && (a.UploadedById == userId || projectOwnerId == userId));
 
-    // 기준선 다시 확정: 기준선 대비 밀린 기록을 0 으로 되돌리므로 과제 담당자·관리자만 (처음 확정은 누구나)
+    // 계획 일정 다시 확정: 계획 일정 대비 밀린 기록을 0 으로 되돌리므로 과제 담당자·관리자만 (처음 확정은 누구나)
     public static bool CanRebaseline(Project p, int? userId, bool isAdmin) => isAdmin || (userId != null && p.OwnerId == userId);
 
     // ── 단계 일정 계획: 목표일 초안·근무일 간격 ─────────────────────────
@@ -757,7 +792,7 @@ public static class Rules
     public static void ValidateDefaultWorkDays(int? days)
     {
         if (days is int d && (d < 0 || d > MaxDefaultWorkDays))
-            throw new RuleException($"기본 기간은 0~{MaxDefaultWorkDays} 근무일로 입력해 주세요. 정하지 않으려면 비워 둡니다.", "defaultWorkDays");
+            throw new RuleException($"기본 기간은 0~{MaxDefaultWorkDays} 근무일로 입력. 정하지 않으려면 비워 둠", "defaultWorkDays");
     }
 
     // 단계 목표일 초안 (단계 순서대로). 앞 단계 목표일(첫 단계는 착수일)에서 근무일 기본 기간만큼 뒤로 잡는다.
@@ -937,16 +972,16 @@ public static class Rules
     }
 
     // ── 지연 위험·정체 (조기 경보) ──────────────────────────────────────
-    // '지연'은 목표일이 지난 단계만 센다. 그 전에 보이는 신호(예상 초과·기한 지난 작업·기준선 대비 밀림·과제 간 연결 위반)를
+    // '지연'은 목표일이 지난 단계만 센다. 그 전에 보이는 신호(예상 초과·기한 지난 작업·계획 일정 대비 밀림·과제 간 연결 위반)를
     // 대시보드·목록·주간 보고가 같은 판정으로 보이도록 여기서 이유 목록으로 만든다
 
-    // 기준선 대비 목표 종료가 이 일수 이상 밀리면 위험 이유로 본다
+    // 계획 일정 대비 목표 종료가 이 일수 이상 밀리면 위험 이유로 본다
     public const int RiskSlipDays = 5;
     // 진행 과제가 이 일수 넘게 아무 변경(작업·단계·댓글·첨부 — 모두 UpdatedAt 을 갱신한다)이 없으면 정체
     public const int StaleDays = 14;
 
     // Kind: forecast(단계 예상 종료가 목표일을 넘음 — Days = 가장 큰 초과 일수), lateWorks(기한 지난 미완료 작업 — Count),
-    // slip(기준선 대비 목표 종료 밀림 — Days), links(과제 간 단계 연결 위반 — Count). Text 는 화면에 그대로 쓰는 한 줄
+    // slip(계획 일정 대비 목표 종료 밀림 — Days), links(과제 간 단계 연결 위반 — Count). Text 는 화면에 그대로 쓰는 한 줄
     public record RiskReason(string Kind, int Value, string Text);
 
     // 진행 과제의 위험 이유. expected: 전진 계산(ForwardPass) 결과 — 주면 작업 의존이 전파된 예상 종료로, 없으면 작업별 간단한 계산으로 본다.
@@ -969,7 +1004,7 @@ public static class Rules
         if (over > 0) list.Add(new RiskReason("forecast", over, $"'{worst!.Name}' 예상 종료가 목표일보다 {over}일 늦음"));
         if (lateWorks > 0) list.Add(new RiskReason("lateWorks", lateWorks, $"기한 지난 작업 {lateWorks}건"));
         if (EndTarget(p) is { } end && BaselineEnd(p) is { } baseEnd && end.DayNumber - baseEnd.DayNumber is var slip && slip >= RiskSlipDays)
-            list.Add(new RiskReason("slip", slip, $"기준선보다 목표 종료 {slip}일 밀림"));
+            list.Add(new RiskReason("slip", slip, $"계획 일정보다 목표 종료 {slip}일 밀림"));
         if (linkViolations is > 0)
             list.Add(new RiskReason("links", linkViolations.Value, $"다른 과제 단계 연결 위반 {linkViolations}건"));
         return list;
@@ -992,9 +1027,9 @@ public static class Rules
     public static void ValidateActuals(DateOnly? actualStart, DateOnly? actualEnd, int progress)
     {
         if (actualEnd != null && actualStart == null)
-            throw new RuleException("실적 종료일을 넣으려면 실적 시작일도 입력해 주세요.", "actualStart");
+            throw new RuleException("실적 종료일을 넣으려면 실적 시작일도 입력", "actualStart");
         if (actualStart != null && actualEnd != null && actualStart.Value > actualEnd.Value)
-            throw new RuleException("실적 시작일이 종료일보다 늦습니다.", "actualStart");
+            throw new RuleException("실적 시작일이 종료일보다 늦음", "actualStart");
         ValidateProgress(progress);
     }
 
@@ -1015,9 +1050,9 @@ public static class Rules
     public static void ValidateTemplateWork(int offsetWorkDays, int durationWorkDays)
     {
         if (offsetWorkDays < 0 || offsetWorkDays > MaxTemplateOffset)
-            throw new RuleException($"시작(단계 시작부터)은 0~{MaxTemplateOffset} 근무일로 입력해 주세요.", "offsetWorkDays");
+            throw new RuleException($"시작(단계 시작부터)은 0~{MaxTemplateOffset} 근무일로 입력", "offsetWorkDays");
         if (durationWorkDays < 1 || durationWorkDays > MaxTemplateDuration)
-            throw new RuleException($"기간은 1~{MaxTemplateDuration} 근무일로 입력해 주세요.", "durationWorkDays");
+            throw new RuleException($"기간은 1~{MaxTemplateDuration} 근무일로 입력", "durationWorkDays");
     }
 
     // 단계마다 시작 기준일(근무일). targets: 단계 순서대로의 목표일(등록할 때 정한 값, 없으면 초안 — 비어 있을 수 있다).
@@ -1182,4 +1217,81 @@ public static class Rules
 
     // 비율(%) — 분모가 0 이면 0
     public static int Percent(int part, int whole) => whole <= 0 ? 0 : (int)Math.Round(part * 100.0 / whole, MidpointRounding.AwayFromZero);
+
+    // ── 임베드 화면(주간 업무 사이트에 넣는 간트·일정 표)의 상태 색 ──────────────
+    // 색 구분은 네 가지뿐이다: 완료(초록)·진행 중(노랑)·지연(빨강)·예정(무색). 단계는 상태 그대로, 작업은 실적으로 본다
+    public enum Tone { Planned, Current, Done, Late }
+
+    public static Tone ToneOf(StageStatus s) => s switch
+    {
+        StageStatus.Done => Tone.Done,
+        StageStatus.Late => Tone.Late,
+        StageStatus.Current => Tone.Current,
+        _ => Tone.Planned,
+    };
+
+    // 임베드 간트 막대 한 조각 (From~To 포함)
+    public record BarPart(DateOnly From, DateOnly To, Tone Tone);
+
+    // 막대를 '원래 목표 종료일까지'와 '그 뒤 늘어난 지연분'으로 나눈다. 목표까지는 진행 상태 색(완료 초록·진행 노랑·시작 전 무색),
+    // 목표를 넘긴 부분은 빨강 — 늦게 끝난 것은 실제 끝난 날까지, 아직 안 끝났으면 오늘까지(IsLate 와 같이 목표일 다음 날부터 지연).
+    // doneOn: 끝난 날(작업 실적 종료·단계 완료일, 완료로 함께 닫힌 작업은 단계 완료일), started: 시작했는지(시작 전이면 무색)
+    public static List<BarPart> Bar(DateOnly planStart, DateOnly planEnd, DateOnly? doneOn, bool started, DateOnly today)
+    {
+        if (planEnd < planStart) planEnd = planStart;
+        var tone = doneOn != null ? Tone.Done : started ? Tone.Current : Tone.Planned;
+        var end = doneOn ?? (planEnd < today ? today : planEnd);
+        if (end <= planEnd)
+        {
+            // 일찍 끝났으면 끝난 날까지만 칠한다 (시작 전에 끝났다고 적힌 어긋난 기록은 하루짜리로)
+            return new() { new BarPart(planStart, end < planStart ? planStart : end, tone) };
+        }
+        return new() { new BarPart(planStart, planEnd, tone), new BarPart(planEnd.AddDays(1), end, Tone.Late) };
+    }
+
+    // ── 프로젝트(과제 묶음) ───────────────────────────────────────────────
+    // 과제의 예상 종료: 완료 단계는 완료일, 미완료 단계는 목표일·작업 기준 예상 종료·(목표일이 지났으면) 오늘 중 가장 늦은 날.
+    // 중단 과제는 프로젝트 일정에 넣지 않는다(null). 날짜가 하나도 없으면 null
+    public static DateOnly? ExpectedEnd(ProjectView p, DateOnly today)
+    {
+        if (p.State == "dropped") return null;
+        DateOnly? max = null;
+        foreach (var s in p.Stages)
+        {
+            DateOnly? d = s.CompletedDate;
+            if (d == null)
+            {
+                d = s.TargetDate;
+                if (s.Forecast is { } f && (d == null || f > d)) d = f;
+                if (s.TargetDate is { } t && t < today && today > d) d = today;
+            }
+            if (d != null && (max == null || d > max)) max = d;
+        }
+        return max;
+    }
+
+    // 완료 목표일 범위: 착수일 범위와 같은 폭(연도 오타를 잡는다)
+    public static void ValidateGroupTarget(DateOnly date, DateOnly today)
+    {
+        var (min, max) = StartDateRange(today);
+        if (date < min || date > max)
+            throw new RuleException($"완료 목표일은 {min:yyyy-MM-dd} ~ {max:yyyy-MM-dd} 사이로 입력", "targetDate");
+    }
+
+    // 여유: 예상 종료에서 완료 목표일까지의 근무일 거리(앞서면 양수, 넘으면 음수). 어느 하나가 없으면 null
+    public static int? GroupSlack(DateOnly? expected, DateOnly? target, WorkCalendar cal) =>
+        expected is { } e && target is { } t ? cal.Distance(e, t) : null;
+
+    // 프로젝트 진행률: 중단을 뺀 과제 진행률을 과제 기간(착수일 ~ 마지막 목표일, 달력 일수)으로 가중 평균한다 — 짧은 검토 과제와 긴 도입 과제를 같게 세지 않게
+    public static int GroupProgress(IEnumerable<ProjectView> members)
+    {
+        double sum = 0, weight = 0;
+        foreach (var p in members.Where(p => p.State != "dropped"))
+        {
+            var days = Math.Max(1, (p.EndTarget ?? p.StartDate).DayNumber - p.StartDate.DayNumber + 1);
+            sum += p.Progress * (double)days;
+            weight += days;
+        }
+        return weight == 0 ? 0 : (int)Math.Round(sum / weight);
+    }
 }

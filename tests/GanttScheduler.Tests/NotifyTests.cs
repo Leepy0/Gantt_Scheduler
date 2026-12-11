@@ -29,7 +29,7 @@ public class NotifyTests : IClassFixture<TestDb>
 
         public async Task SendAsync(MailItem mail, CancellationToken ct)
         {
-            if (Fail) throw new InvalidOperationException("메일 서버가 연결을 거부했습니다");
+            if (Fail) throw new InvalidOperationException("메일 서버가 연결을 거부함");
             Sent.Add(mail);
             if (AfterSend != null) await AfterSend(mail);
         }
@@ -237,7 +237,7 @@ public class NotifyTests : IClassFixture<TestDb>
             Assert.Equal(0, run!.Failed);                          // 메일은 나갔다 — 보내지 못한 것으로 세지 않는다
             Assert.Contains(channel.Sent, m => m.To == "mark-fail@example.com");
             Assert.Contains(channel.Sent, m => m.To == "mark-next@example.com");
-            Assert.Contains("보낸 표시를 남기지 못했습니다", run.Error);
+            Assert.Contains("보낸 표시를 남기지 못함", run.Error);
             // 앞 사람의 실패한 변경이 뒤 사람의 저장에 섞이지 않는다
             using (var s = _db.NewScope())
             {
@@ -271,7 +271,7 @@ public class NotifyTests : IClassFixture<TestDb>
         Assert.Equal("email", ex.Field);
         channel.Fail = true;
         ex = await Assert.ThrowsAsync<RuleException>(() => digest.SendTestAsync("admin@example.com", "평영", CancellationToken.None));
-        Assert.StartsWith("보내지 못했습니다", ex.Message);
+        Assert.StartsWith("보내지 못함", ex.Message);
         channel.Fail = false;
         channel.Ready = false;
         ex = await Assert.ThrowsAsync<RuleException>(() => digest.SendTestAsync("admin@example.com", "평영", CancellationToken.None));

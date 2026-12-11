@@ -22,7 +22,7 @@
 @if (Model.ReadOnly)
 {
     <div class="form-note readonly-banner" data-my-readonly><svg class="ic"><use href="#i-user" /></svg>
-        <div>@Model.Name 님의 할 일을 읽기 전용으로 보고 있습니다(분석 &gt; 부하에서 열림). 진행률 갱신은 본인 화면이나 과제 상세에서 합니다. <a asp-page="/Insights/Load">부하로 돌아가기</a></div></div>
+        <div>@Model.Name 님의 할 일을 읽기 전용으로 보고 있음(분석 &gt; 부하에서 열림). 진행률 갱신은 본인 화면이나 과제 상세에서 함. <a asp-page="/Insights/Load">부하로 돌아가기</a></div></div>
 }
 
 @* 새 소식: 내 작업·내 과제·관심 과제·나를 고른 댓글에 다른 사람이 남긴 활동 (그 과제를 마지막으로 본 뒤, 최근 @Rules.NewActivityDays 일).
@@ -74,7 +74,7 @@
 @if (total == 0 && d.Stages.Count == 0)
 {
     <section class="card">
-        <p class="empty"><svg class="ic"><use href="#i-check" /></svg>담당인 미완료 작업이 없습니다. <a asp-page="/Projects/Index">과제 보기</a></p>
+        <p class="empty"><svg class="ic"><use href="#i-check" /></svg>담당인 미완료 작업이 없음. <a asp-page="/Projects/Index">과제 보기</a></p>
     </section>
 }
 else
@@ -86,7 +86,7 @@ else
     </section>
     <section class="card" data-my-group="soon">
         <header class="card-head"><h2>이번 주</h2><span class="count" data-my-count>@d.Soon.Count</span><span class="muted">진행 중 · @(Rules.SoonDays)일 내 종료</span><partial name="_HelpQ" model='"quick"' /></header>
-        <p class="empty" data-my-empty hidden="@(d.Soon.Count > 0)">이번 주에 챙길 작업이 없습니다.</p>
+        <p class="empty" data-my-empty hidden="@(d.Soon.Count > 0)">이번 주에 챙길 작업이 없음</p>
         @{ await WorkRows(d.Soon); }
     </section>
     <section class="card" data-my-group="later" hidden="@(d.Later.Count == 0)">

@@ -95,7 +95,7 @@ public static partial class Reporting
                 if (t.DayNumber - f.DayNumber + 1 > MaxReportDays)
                 {
                     f = t.AddDays(-(MaxReportDays - 1));
-                    notice = $"보고 기간은 {MaxReportDays}일까지라 시작일을 {f:yyyy-MM-dd} 로 맞췄습니다.";
+                    notice = $"보고 기간은 {MaxReportDays}일까지라 시작일을 {f:yyyy-MM-dd} 로 맞춤";
                 }
                 return (f, t, "custom", notice);
             }
