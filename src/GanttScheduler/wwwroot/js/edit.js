@@ -30,7 +30,7 @@
     function setOptions(level, parentId, selected) {
         var sel = selects[level - 1];
         var list = level === 1 || parentId ? children(level === 1 ? null : parentId, selected) : [];
-        var html = '<option value="">' + LEVELS[level - 1] + (level === 1 ? ' 선택' : ' (선택 안 함)') + '</option>';
+        var html = '<option value="">' + LEVELS[level - 1] + (level === 1 ? ' 선택' : '') + '</option>';
         list.forEach(function (l) {
             html += '<option value="' + l.id + '"' + (l.id === selected ? ' selected' : '') + '>' + esc(l.name) + '</option>';
         });
