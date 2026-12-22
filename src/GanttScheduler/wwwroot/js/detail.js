@@ -1909,13 +1909,22 @@
                 suggest();
             });
             ['planStart', 'planEnd'].forEach(function (n) { f[n].addEventListener('input', function () { datesTouched = true; }); });
+            // 종료를 묻는 사이 사람이 종료를 직접 고치거나 시작·근무일을 다시 바꾸면 늦게 온 답은 버린다(입력한 종료를 덮어쓰지 않게)
+            var endAsk = 0;
+            f.planEnd.addEventListener('input', function () { endAsk++; });
+            var fillEnd = async function (days) {
+                var ask = ++endAsk;
+                var r = await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + days);
+                if (ask !== endAsk) return;
+                f.planEnd.value = r.end;
+                preview.update();
+            };
             // 근무일을 고치면 종료를 서버가 정한다(시작은 그대로)
             f.days.addEventListener('change', async function () {
                 var d = +f.days.value;
                 if (!(d >= 1) || !f.planStart.value) return;
                 try {
-                    f.planEnd.value = (await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + d)).end;
-                    preview.update();
+                    await fillEnd(d);
                 } catch (err) { sheet.setError(err.message, 'days'); }
             });
             // 시작을 옮기면 근무일을 지켜 종료도 옮긴다 (기간 달력으로 시작·종료를 함께 고른 때는 고른 종료 그대로)
@@ -1923,7 +1932,7 @@
                 if (e.dpRange) return;
                 var d = +f.days.value;
                 if (!(d >= 1) || !f.planStart.value) return;
-                try { f.planEnd.value = (await App.get(detailUrl('WorkEnd') + '&start=' + f.planStart.value + '&days=' + d)).end; preview.update(); } catch (err) { /* 미리보기가 알린다 */ }
+                try { await fillEnd(d); } catch (err) { /* 미리보기가 알린다 */ }
             });
             // 종료를 직접 고치면 근무일 칸을 서버가 센 값으로 맞춘다(근무일 계산은 WorkCalendar — /api/workdays)
             f.planEnd.addEventListener('change', async function () {

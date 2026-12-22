@@ -1014,6 +1014,27 @@ function patchPanes(anyPage) {
         assert(installed.includes(kstToday(40).slice(5)), '다른 사람이 바꾼 목표일이 되돌려짐: ' + installed);
     });
 
+    await step('새 작업 — 시작을 바꾼 직후 종료를 직접 적으면, 늦게 온 자동 종료일이 덮어쓰지 않음', async () => {
+        await page.click('#add-work');
+        await page.waitForSelector(SHEET);
+        await page.waitForTimeout(500);
+        let answered = 0;
+        await page.route(/handler=WorkEnd/, async (route) => {
+            await new Promise((ok) => setTimeout(ok, 800));
+            await route.continue();
+            answered++;
+        });
+        const day = kstWorkday(20);
+        await page.fill(SHEET + ' input[name=planStart]', day);
+        await page.fill(SHEET + ' input[name=planEnd]', day);
+        await page.locator(SHEET + ' input[name=title]').focus();
+        await page.waitForTimeout(1500);
+        await page.unroute(/handler=WorkEnd/);
+        assert(answered > 0, '자동 종료일을 묻지 않아 점검이 되지 않음');
+        assert((await page.inputValue(SHEET + ' input[name=planEnd]')) === day, '직접 적은 종료일이 바뀜: ' + await page.inputValue(SHEET + ' input[name=planEnd]'));
+        await discardSheet(page);
+    });
+
     await step('동시 수정 — 작업 시트를 연 뒤 다른 화면이 새 작업을 선행으로 걸어도, 목록을 다시 그려 다시 저장하면 그 연결이 남음', async () => {
         const W = '안전 인증 서류 준비', X = '동시 추가 선행 작업';
         await workRow(page, W).locator('.g-name').click();

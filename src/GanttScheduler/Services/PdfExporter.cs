@@ -43,13 +43,13 @@ public class PdfExporter
             : $"{KoreaClock.ToKst(p.BaselineAt.Value):yyyy-MM-dd} 확정" + (p.SlipDays == null ? "" : $" · 목표 종료 {ExcelExporter.Signed(p.SlipDays.Value)}일");
         var info = sec.AddTable();
         info.Format.Font.Size = 9;
-        foreach (var w in new[] { 2.0, 6.9, 2.0, 6.9, 2.0, 6.9 }) info.AddColumn(Unit.FromCentimeter(w));
+        foreach (var w in new[] { 2.0, 6.9, 2.0, 6.9, 2.6, 6.3 }) info.AddColumn(Unit.FromCentimeter(w));
         InfoRow(info, "유형", p.Category, "위치", p.Corporation + (p.LocationPath.Length > 0 ? " · " + p.LocationPath : ""),
             "담당", p.Owner + (p.OwnerOrg == null ? "" : $" ({p.OwnerOrg})"));
         InfoRow(info, "상태", p.Chip.Text,
             "기간", $"{p.StartDate:yyyy-MM-dd} ~ {(p.EndTarget == null ? "미정" : p.EndTarget.Value.ToString("yyyy-MM-dd"))}",
             "진행률", p.Progress + "%");
-        InfoRow(info, "계획 일정", baseline, "목표일 변경", p.TargetChanges + "회", "임계 작업", p.CriticalCount + "건");
+        InfoRow(info, "계획 일정", baseline, "목표일 변경", p.TargetChanges + "회", "여유 없는 작업", p.CriticalCount + "건");
         sec.AddParagraph().Format.SpaceAfter = Unit.FromPoint(6);
 
         var t = NewTable(sec, 8,
@@ -75,7 +75,7 @@ public class PdfExporter
             {
                 var wr = t.AddRow();
                 Cell(wr, 0, "작업", center: true, color: Muted);
-                Cell(wr, 1, "  " + w.Title + (w.Critical ? "  [임계]" : ""));
+                Cell(wr, 1, "  " + w.Title + (w.Critical ? "  [여유 없음]" : ""));
                 Cell(wr, 2, string.Join(", ", new[] { w.Owner, w.CoOwner }.Where(x => !string.IsNullOrEmpty(x))));
                 Cell(wr, 3, w.Chip.Text, center: true, color: StateColor(w.Chip.Text));
                 Cell(wr, 4, w.Progress + "%", right: true);

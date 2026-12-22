@@ -91,7 +91,7 @@ public class ExcelExporter
         Pair(ws, 4, 8, "진행률", p.Progress + "%");
         Pair(ws, 5, 1, "계획 일정", baseline);
         Pair(ws, 5, 4, "목표일 변경", p.TargetChanges + "회");
-        Pair(ws, 5, 8, "임계 작업", p.CriticalCount + "건");
+        Pair(ws, 5, 8, "여유 없는 작업", p.CriticalCount + "건");
 
         const int head = 7;
         Header(ws, head, ("구분", 7), ("단계 · 작업", 34), ("담당", 16), ("상태", 10), ("진행률", 8),
@@ -141,7 +141,7 @@ public class ExcelExporter
                 Date(ws.Cell(r, 11), w.ActualStart);
                 Date(ws.Cell(r, 12), w.ActualEnd);
                 Slip(ws.Cell(r, 13), w.SlipDays);
-                ws.Cell(r, 14).Value = string.Join(", ", w.Predecessors.Select(id => Pre(w.Id, id))) + (w.Critical ? (w.Predecessors.Count > 0 ? " · " : "") + "임계" : "");
+                ws.Cell(r, 14).Value = string.Join(", ", w.Predecessors.Select(id => Pre(w.Id, id))) + (w.Critical ? (w.Predecessors.Count > 0 ? " · " : "") + "여유 없음" : "");
                 ws.Cell(r, 15).Value = w.Note ?? "";
                 r++;
             }
