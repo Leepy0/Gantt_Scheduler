@@ -7,7 +7,8 @@
 
     var esc = App.esc, icon = App.icon;
     var ctx = null;
-    var rows = [];          // { k:'s'|'w', key, id, version, name, end, par | owner, start, pred, predKept, predCount, progress, sug }
+    var rows = [];          // { k:'s'|'w', key, id, version, name, end, par | owner, start, links, fitBase, progress, sug }
+    //                         links: 선행 [{ id: 줄 key, type, lag }], fitBase: 선행을 고르기 전 일정 { start, end } — 있는 동안 서버가 선행에 맞춘 날짜를 채운다
     var base = {};          // key → 연 때의 값 (바뀐 칸 표시·저장할 줄 고르기)
     var deleted = { stages: [], works: [] };
     var calc = {};          // key → 서버 미리보기 줄 { workDays, target, auto, gap, from, issues, suggestStart, suggestEnd }
@@ -36,17 +37,18 @@
             s.works.forEach(function (w) {
                 var inc = incoming[w.id] || [];
                 rows.push({ k: 'w', key: 'w' + w.id, id: w.id, version: w.version, name: w.title, owner: w.owner || '',
-                    start: w.planStart, end: w.planEnd, pred: inc.length === 1 ? 'w' + inc[0].from : null,
-                    predKept: inc.length > 1, predCount: inc.length, progress: w.progress, started: !!w.actualStart });
+                    start: w.planStart, end: w.planEnd, links: inc.map(function (l) { return { id: 'w' + l.from, type: l.type || 'fs', lag: l.lag || 0 }; }), progress: w.progress, started: !!w.actualStart });
                 calc['w' + w.id] = { workDays: w.planWorkDays, issues: [] };
             });
         });
         rows.forEach(function (r, i) { base[r.key] = values(r, i); });
     }
 
+    // 연결 묶음을 견줄 수 있는 글로 (고른 순서는 상관없다)
+    function linksKey(links) { return (links || []).map(function (l) { return l.id + ':' + l.type + ':' + l.lag; }).sort().join(','); }
     function values(r, i) {
         return r.k === 's' ? { name: r.name, end: r.end, par: !!r.par }
-            : { name: r.name, owner: r.owner, start: r.start, end: r.end, pred: r.pred || null, stage: stageKeyAt(i) };
+            : { name: r.name, owner: r.owner, start: r.start, end: r.end, links: linksKey(r.links), stage: stageKeyAt(i) };
     }
     function differs(r, i, field) {
         var b = base[r.key];
@@ -68,26 +70,48 @@
     function dirty() { return changeCount() > 0; }
 
     // ── 표 → 서버 ──
-    function payload() {
+    // forPreview: 선행을 고른 줄은 고르기 전 일정을 보내 서버가 맞춘 일정을 다시 받는다. 저장은 화면에 채워진 날짜 그대로
+    function payload(forPreview) {
         var stages = [], works = [];
         rows.forEach(function (r, i) {
             if (r.k === 's') stages.push({ key: r.key, id: r.id || null, version: r.version || null, name: r.name, targetDate: r.end || null, parallel: !!r.par, changed: !r.id || differs(r, i) });
-            else works.push({ key: r.key, id: r.id || null, version: r.version || null, stageKey: stageKeyAt(i), title: r.name, owner: r.owner,
-                planStart: r.start || null, planEnd: r.end || null, pred: r.pred || null, predKept: !!r.predKept, changed: !r.id || differs(r, i) });
+            else {
+                var fit = forPreview && r.fitBase;
+                works.push({ key: r.key, id: r.id || null, version: r.version || null, stageKey: stageKeyAt(i), title: r.name, owner: r.owner,
+                planStart: (fit ? fit.start : r.start) || null, planEnd: (fit ? fit.end : r.end) || null, fit: !!fit,
+                links: r.links.map(function (l) { return { key: l.id, type: l.type, lagDays: l.lag }; }), changed: !r.id || differs(r, i) });
+            }
         });
         return { projectId: ctx.project().id, stages: stages, works: works, deletedStages: deleted.stages, deletedWorks: deleted.works };
     }
 
     // ── 그리기 ──
-    function predOptions(r) {
-        if (r.predKept) return '<option value="">선행 ' + r.predCount + '개 (시트에서 수정)</option>';
-        var html = '<option value="">없음</option>', stage = null;
+    function nameOf(key) { var x = byKey(key); return x ? x.name || '(이름 없음)' : ''; }
+    function linkCell(r) { return LinkPicker.chips(r.links, nameOf, true) + icon('down'); }
+    function linkTitle(r) { return r.links.length ? '선행: ' + LinkPicker.text(r.links, nameOf) : '선행 선택'; }
+    // 선행 칸을 누르면 선택기를 연다. 이 표의 작업(새 줄 포함)이 후보다
+    function openLinks(btn, r) {
+        var items = [], stage = null;
         rows.forEach(function (x) {
             if (x.k === 's') { stage = x; return; }
-            if (x.key === r.key) return;
-            html += '<option value="' + x.key + '"' + (r.pred === x.key ? ' selected' : '') + '>' + esc((stage ? stage.name + ' › ' : '') + (x.name || '(이름 없음)')) + ' 뒤</option>';
+            if (x.key !== r.key) items.push({ id: x.key, title: x.name || '(이름 없음)', group: stage ? stage.name || '(단계명 없음)' : '', dates: x.start && x.end ? md(x.start) + '~' + md(x.end) : '' });
         });
-        return html;
+        var home = byKey(stageKeyAt(indexOf(r.key)));
+        LinkPicker.open(btn, { items: items, group: home ? home.name || '(단계명 없음)' : '', links: r.links, onChange: function (links) {
+            r.links = links;
+            // 이름만 적은 새 줄은 처음 일정을 다시 제안받고, 날짜가 있는 줄은 선행과 겹칠 때만 뒤로 옮긴다
+            if (r.sug) { r.start = ''; r.end = ''; }
+            else if (!r.fitBase && r.start && r.end) r.fitBase = { start: r.start, end: r.end };
+            updateCalc();
+            changed();
+        } });
+    }
+    // 선행에 맞춰 옮긴 줄 안내 (서버 계산: fitted, 단계 목표일을 넘는 일수 overStage)
+    function fitHtml(r) {
+        var c = calc[r.key];
+        if (!r.fitBase || !c || !c.fitted) return '';
+        return '<tr class="tree-fit" data-fit-for="' + r.key + '"><td colspan="7"><p class="fit-note">' + icon('link') + '<span>선행에 맞춰 ' + md(r.fitBase.start) + '~' + md(r.fitBase.end) +
+            ' → <b>' + md(r.start) + '~' + md(r.end) + '</b> 이동</span>' + (c.overStage > 0 ? '<span class="chip warn">단계 목표일보다 ' + c.overStage + '일 늦음</span>' : '') + '</p></td></tr>';
     }
     function cls(r, i, field) { return !r.id ? ' class="new"' : differs(r, i, field) ? ' class="chg"' : ''; }
     function issuesHtml(r) {
@@ -111,6 +135,7 @@
 
     function render() {
         if (!ctx) return;
+        LinkPicker.close();
         var html = '';
         rows.forEach(function (r, i) {
             var c = calc[r.key] || {};
@@ -132,10 +157,10 @@
                     '<td><input type="date" data-f="start" data-range-start="plan"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
                     '<td><input type="date" data-f="end" data-range-end="plan"' + cls(r, i, 'end') + ' value="' + esc(r.end || '') + '" aria-label="목표 종료" /></td>' +
                     '<td class="num"><input type="number" data-f="days" min="1" max="999" inputmode="numeric" value="' + (c.workDays != null ? c.workDays : '') + '" aria-label="근무일" /></td>' +
-                    '<td><select data-f="pred"' + cls(r, i, 'pred') + ' aria-label="선행 작업"' + (r.predKept ? ' disabled' : '') + '>' + predOptions(r) + '</select></td>' +
+                    '<td><button type="button" data-links class="lp-cell' + (!r.id ? ' new' : differs(r, i, 'links') ? ' chg' : '') + '" aria-haspopup="dialog" aria-label="선행 작업" title="' + esc(linkTitle(r)) + '">' + linkCell(r) + '</button></td>' +
                     actions(r, i) + '</tr>';
             }
-            html += issuesHtml(r);
+            html += issuesHtml(r) + (r.k === 'w' ? fitHtml(r) : '');
             // 단계 묶음 끝: 이름만 적어 작업을 더하는 줄
             var next = rows[i + 1];
             if (!next || next.k === 's') {
@@ -159,7 +184,9 @@
             tr.classList.toggle('row-bad', !!(c.issues && c.issues.length));
             var old = els.body.querySelector('tr[data-issue-for="' + r.key + '"]');
             if (old) old.remove();
-            var issue = issuesHtml(r);
+            var oldFit = els.body.querySelector('tr[data-fit-for="' + r.key + '"]');
+            if (oldFit) oldFit.remove();
+            var issue = issuesHtml(r) + (r.k === 'w' ? fitHtml(r) : '');
             if (issue) tr.insertAdjacentHTML('afterend', issue);
             if (r.k === 'w') {
                 var days = tr.querySelector('[data-f=days]');
@@ -168,6 +195,10 @@
                     var el = tr.querySelector('[data-f=' + f + ']');
                     if (document.activeElement !== el && el.value !== (r[f] || '')) el.value = r[f] || '';
                 });
+                var lp = tr.querySelector('[data-links]');
+                lp.innerHTML = linkCell(r);
+                lp.title = linkTitle(r);
+                lp.classList.toggle('chg', !!r.id && differs(r, i, 'links'));
             } else {
                 var endCell = tr.children[3];
                 var hint = endCell.querySelector('.tree-calc');
@@ -235,7 +266,7 @@
             onBarDrag: function (x, bar, range) {
                 var r = byKey(x.data.key);
                 if (!r) return;
-                if (r.k === 'w') { r.start = range.from; r.end = range.to; r.sug = false; } else r.end = range.to;
+                if (r.k === 'w') { r.start = range.from; r.end = range.to; r.sug = false; r.fitBase = null; } else r.end = range.to;
                 render();
                 changed();
             }
@@ -250,7 +281,7 @@
         if (!ctx || !rows.length) return;
         var my = ++previewSeq;
         try {
-            var r = await App.post(ctx.url('TablePreview'), payload());
+            var r = await App.post(ctx.url('TablePreview'), payload(true));
             if (my !== previewSeq) return;
             summary = r.preview;
             calc = {};
@@ -260,6 +291,7 @@
                 // 이름만 적은 새 작업: 서버가 제안한 일정을 채운다(선행·순서를 바꾸면 다시 받는다)
                 var row = byKey(x.key);
                 if (row && row.k === 'w' && !row.start && !row.end && x.suggestStart) { row.start = x.suggestStart; row.end = x.suggestEnd; row.sug = true; refill = true; }
+                else if (row && row.k === 'w' && row.fitBase && x.suggestStart) { row.start = x.suggestStart; row.end = x.suggestEnd; }
             });
             updateCalc();
             if (refill) preview();
@@ -277,7 +309,7 @@
     function newWork(after, stageKey) {
         // 이어서 적는 작업: 바로 위 작업이 끝나면 시작, 담당은 위 작업과 같게 — 날짜는 서버가 제안한다
         return { k: 'w', key: 'n' + (seq++), name: '', owner: after && after.k === 'w' ? after.owner : ctx.me, start: '', end: '',
-            pred: after && after.k === 'w' ? after.key : null, sug: true, stageKey: stageKey };
+            links: after && after.k === 'w' ? [{ id: after.key, type: 'fs', lag: 0 }] : [], sug: true, stageKey: stageKey };
     }
     function addWorkAt(index, after) {
         var w = newWork(after);
@@ -360,7 +392,7 @@
     }
     function dropPreds(gone) {
         var keys = gone.map(function (x) { return x.key; });
-        rows.forEach(function (x) { if (x.pred && keys.indexOf(x.pred) >= 0) x.pred = null; });
+        rows.forEach(function (x) { if (x.links) x.links = x.links.filter(function (l) { return keys.indexOf(l.id) < 0; }); });
     }
 
     async function workEnd(start, days) {
@@ -382,10 +414,9 @@
             if (!tr) return;
             var r = byKey(tr.dataset.key), f = e.target.dataset.f, c = calc[r.key] || {};
             if (f === 'par') r.par = e.target.checked;
-            else if (f === 'pred') { r.pred = e.target.value || null; if (r.sug) { r.start = ''; r.end = ''; } }
-            else if (f === 'end') { r.end = e.target.value; r.sug = false; }
+            else if (f === 'end') { r.end = e.target.value; r.sug = false; r.fitBase = null; }
             else if (f === 'start') {
-                r.start = e.target.value; r.sug = false;
+                r.start = e.target.value; r.sug = false; r.fitBase = null;
                 // 시작을 옮기면 근무일 기간을 지켜 종료를 서버가 다시 정한다 (기간 달력으로 시작·종료를 함께 고른 때는 고른 종료 그대로)
                 if (r.k === 'w' && r.start && c.workDays && !e.dpRange) {
                     try { r.end = await workEnd(r.start, c.workDays); } catch (err) { /* 미리보기가 문제를 알린다 */ }
@@ -393,7 +424,7 @@
             } else if (f === 'days') {
                 var days = +e.target.value;
                 if (!r.start || !(days >= 1)) return;
-                try { r.end = await workEnd(r.start, days); r.sug = false; } catch (err) { App.toast(err.message, 'error'); return; }
+                try { r.end = await workEnd(r.start, days); r.sug = false; r.fitBase = null; } catch (err) { App.toast(err.message, 'error'); return; }
             } else return;
             updateCalc();
             changed();
@@ -408,6 +439,8 @@
             }
         });
         els.body.addEventListener('click', function (e) {
+            var lp = e.target.closest('[data-links]');
+            if (lp) { openLinks(lp, byKey(lp.closest('tr[data-key]').dataset.key)); return; }
             var add = e.target.closest('[data-add-end]');
             if (add) { addWorkEnd(add.dataset.addEnd); return; }
             var b = e.target.closest('[data-act]');
@@ -460,6 +493,12 @@
 
     // ── 저장·되돌리기 ──
     async function save() {
+        LinkPicker.close();
+        if (saving) return;
+        if (rows.some(function (r) { return r.fitBase || r.sug; })) {      // 선행을 고르자마자 저장해도 맞춘 일정으로
+            saving = true;
+            try { await preview(); } finally { saving = false; }
+        }
         if (summary && summary.errorCount) {
             var bad = els.body.querySelector('.row-bad');
             if (bad) bad.scrollIntoView({ block: 'center' });
@@ -503,11 +542,12 @@
             var nr = byKey(or.key);
             if (!nr) { lost.push(or.name); return; }
             var ob = old.base[or.key];
-            var v = or.k === 's' ? { name: or.name, end: or.end, par: !!or.par } : { name: or.name, owner: or.owner, start: or.start, end: or.end, pred: or.pred || null };
+            var v = or.k === 's' ? { name: or.name, end: or.end, par: !!or.par } : { name: or.name, owner: or.owner, start: or.start, end: or.end, links: linksKey(or.links) };
             var mine = Object.keys(v).some(function (f) { return String(v[f] == null ? '' : v[f]) !== String(ob[f] == null ? '' : ob[f]); });
             if (!mine) return;
             if (nr.version !== or.version) { lost.push(or.name); return; }
-            Object.keys(v).forEach(function (f) { nr[f] = v[f]; });
+            Object.keys(v).forEach(function (f) { nr[f] = or[f]; });
+            nr.fitBase = or.fitBase;
         });
         // 새 줄: 옛 표에서 바로 위에 있던 줄 뒤에 다시 넣는다
         old.rows.forEach(function (or, oi) {
@@ -516,6 +556,8 @@
             for (var j = oi - 1; j >= 0 && at < 0; j--) at = indexOf(old.rows[j].key);
             rows.splice(at < 0 ? rows.length : at + 1, 0, or);
         });
+        // 그사이 없어진 작업을 가리키는 선행은 뺀다
+        rows.forEach(function (r) { if (r.links) r.links = r.links.filter(function (l) { return !!byKey(l.id); }); });
         var P = ctx.project();
         var versions = {};
         P.stages.forEach(function (s) { versions['s' + s.id] = s.version; s.works.forEach(function (w) { versions['w' + w.id] = w.version; }); });

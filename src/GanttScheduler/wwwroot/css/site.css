@@ -761,6 +761,7 @@ dialog.sheet { overflow: hidden; }
 .g-links path { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
 .g-links path.crit { stroke: var(--warn-mid); }
 .g-links path.bad { stroke: var(--alarm); stroke-dasharray: 4 3; }
+.g-links path.hover { stroke: var(--accent); stroke-width: 2.5; }
 .g-links marker path { fill: var(--text-3); stroke: none; }
 .g-links marker.crit path { fill: var(--warn-mid); }
 .g-links marker.bad path { fill: var(--alarm); }
@@ -1042,12 +1043,6 @@ dialog.sheet:focus { outline: none; }
 .lg.ghost { background: transparent; border: 1px dashed var(--line-strong); }
 .lg.ghost.fc { border-color: var(--warn-mid); }
 /* 작업 시트의 선행 작업: 고른 줄에만 유형·간격 */
-.pick-list .pre-row { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; padding: 2px 0; border-bottom: 1px solid var(--line); }
-.pick-list .pre-row:last-child { border-bottom: 0; }
-.pick-list .pre-row .check { flex: 1 1 220px; min-width: 0; border-bottom: 0; }
-.pre-opts { display: flex; align-items: center; gap: 8px; padding: 0 0 4px 24px; }
-.pre-opts select { width: auto; min-height: 32px; padding: 4px 8px; }
-.pre-opts input[type=number] { width: 72px; min-height: 32px; padding: 4px 8px; }
 /* 과제 간 단계 연결 */
 .cross-list > li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
 .cross-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
@@ -1058,8 +1053,6 @@ dialog.sheet:focus { outline: none; }
 .stage-cross { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 8px; }
 a.chip:hover { text-decoration: none; filter: brightness(.96); }
 @media (max-width: 767px) {
-    .pre-opts { padding-left: 0; width: 100%; }
-    .pre-opts select, .pre-opts input[type=number] { min-height: var(--tap); }
     /* 옮겨지는 작업 표: 좁은 화면에서는 줄마다 작업명 한 줄, 그 아래 지금 → 바뀐 뒤 · 이동 (작업명이 글자 단위로 꺾이지 않게) */
     .preview-table thead { display: none; }
     .preview-table, .preview-table tbody { display: block; }
@@ -1825,3 +1818,60 @@ input[type=file]::file-selector-button { min-height: 32px; margin-right: 12px; p
 /* 표 편집의 '완료 단계': 단계명 글자와 같은 줄에서 시작 */
 .table-edit .tree-stage .tree-name > .tree-calc { display: flex; align-items: center; gap: 4px; padding: 2px 0 0 33px; color: var(--ok); }
 .table-edit .tree-calc .ic { width: 12px; height: 12px; }
+
+/* ── 선행 작업: 선택기(link-picker.js)와 간트 끌어 연결(gantt.js) ───────────────── */
+.lp-cell {
+    display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: var(--tap); padding: 4px 8px;
+    border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text);
+    font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.lp-cell:hover { border-color: var(--accent-mid); }
+.lp-cell[aria-expanded=true] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.lp-cell.wrap { flex-wrap: wrap; }
+.lp-cell > .ic { margin-left: auto; flex: none; width: 16px; height: 16px; color: var(--text-3); }
+.tree-table .lp-cell { min-height: 32px; height: 32px; max-width: 240px; padding: 0 6px; overflow: hidden; }
+.lp-cell.chg { background: var(--accent-weak); border-color: var(--accent-mid); }
+.lp-cell.new { border-style: dashed; border-color: var(--accent-mid); }
+.lp-chip { display: inline-flex; min-width: 0; max-width: 100%; padding: 2px 8px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
+.lp-cell.chg .lp-chip { background: var(--surface); }
+.lp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-more { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+.lp-none { color: var(--text-3); }
+.lp {
+    position: fixed; inset: auto; margin: 0; z-index: 60; padding: 8px; width: 440px; max-width: calc(100vw - 16px);
+    background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); font-size: var(--fs-sm);
+}
+.lp input, .lp select { min-height: 32px; height: 32px; padding: 0 8px; font-size: var(--fs-sm); }
+.lp .lp-q { width: 100%; }
+.lp-picked { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.lp-picked[hidden] { display: none; }
+.lp-list { max-height: 260px; margin-top: 4px; overflow: auto; }
+.lp-group { padding: 8px 8px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+.lp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; }
+button.lp-row { cursor: pointer; }
+button.lp-row:hover, button.lp-row.at { background: var(--surface-2); }
+.lp-row.on { background: var(--accent-weak); }
+.lp-row.on select { width: 116px; flex: none; }
+.lp-row.on input { width: 60px; flex: none; text-align: right; }
+.lp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-row.on .lp-title { font-weight: 600; color: var(--accent); }
+.lp-dates, .lp-unit { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.lp-empty { padding: 12px 8px; color: var(--text-3); }
+.tree-table tr.tree-fit > td { padding-top: 0; }
+.fit-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: var(--fs-xs); color: var(--text-2); }
+.fit-note[hidden] { display: none; }
+.link-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.link-pair .ic { width: 16px; height: 16px; color: var(--text-3); }
+
+.g-dot { position: absolute; z-index: 3; width: 14px; height: 14px; margin-top: -7px; border: 3px solid var(--surface); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); cursor: crosshair; opacity: 0; touch-action: none; }
+.g-row:hover .g-dot, .g-row.link-from .g-dot { opacity: 1; }
+.linking .g-row:not(.link-from) .g-dot { opacity: 0; }
+.linking, .linking * { cursor: crosshair !important; user-select: none; }
+.g-row.link-to > .g-track, .g-row.link-to > .g-name { background: var(--accent-weak); }
+.g-link-drag { position: absolute; z-index: 4; inset: 0; pointer-events: none; }
+.g-link-drag svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.g-link-drag path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+.g-link-hits { position: absolute; z-index: 0; top: 0; left: var(--g-left); pointer-events: none; }
+.g-link-hits svg { display: block; overflow: visible; }
+.g-link-hits path { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+@media print { .g-dot { display: none; } }

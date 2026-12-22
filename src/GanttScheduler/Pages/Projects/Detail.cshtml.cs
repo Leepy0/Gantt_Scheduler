@@ -154,19 +154,21 @@ public class DetailModel : PageModel
     // 저장 전 미리보기(저장·활동 없음). kind:
     //  work   — 작업 목표 일정 from~to (id 없으면 stageId 단계의 새 작업, stageId 가 있으면 그 단계로 옮김, links 는 'id:유형:간격' 을 쉼표로 — '-' 는 연결 없음, 없으면 지금 그대로).
     //           작업 시트는 실적도 보낸다: progress 가 오면 actualStart·actualEnd(없으면 비운 것)·clientToday 를 저장과 같이 본다
+    //           fit 이면 선행과 겹치는 일정을 뒤로 옮겨 보고 옮긴 일정을 fit 으로 돌려준다
     //  stage — 단계(id) 목표일 date (cascade: 이후 미완료 단계 연쇄 이동, works: 이후 단계의 미착수 작업 포함)
     //  replan — 과제(id)를 오늘 기준 예측대로 재계획하면 옮겨질 작업
     //  day    — 날짜(date) 하나의 휴일 안내 (새 단계 목표일)
     public async Task<IActionResult> OnGetPreviewAsync(string? kind, int? id, DateOnly? from, DateOnly? to, int? stageId, string? links,
                                                        DateOnly? date, bool cascade, bool works,
-                                                       DateOnly? actualStart = null, DateOnly? actualEnd = null, int? progress = null, DateOnly? clientToday = null)
+                                                       DateOnly? actualStart = null, DateOnly? actualEnd = null, int? progress = null, DateOnly? clientToday = null,
+                                                       bool fit = false)
     {
         try
         {
             var actuals = progress is int pr ? new PreviewActuals(actualStart, actualEnd, pr, clientToday) : null;
             var preview = kind switch
             {
-                "work" when from != null && to != null => await _projects.PreviewWorkPlanAsync(id, from.Value, to.Value, stageId, ParseLinks(links), actuals),
+                "work" when from != null && to != null => await _projects.PreviewWorkPlanAsync(id, from.Value, to.Value, stageId, ParseLinks(links), actuals, fit),
                 "work" => throw new RuleException("목표 시작일과 종료일 입력", "planStart"),
                 "stage" when id != null => await _projects.PreviewStageTargetAsync(id.Value, date, cascade, works),
                 "replan" when id != null => await _projects.ReplanPreviewAsync(id.Value),
@@ -259,12 +261,12 @@ public class DetailModel : PageModel
     public Task<IActionResult> OnPostSaveTableAsync([FromBody] TableInput input) =>
         Run(input.ProjectId, () => _projects.SaveTableAsync(input));
 
-    // 새 작업 팝업의 처음 일정(선행 다음 근무일부터 기본 기간)
-    public async Task<IActionResult> OnGetSuggestWorkAsync(int stageId, int? predId, int? days)
+    // 새 작업 팝업의 처음 일정(선행 다음 근무일부터 기본 기간). links: 미리보기와 같은 'id:유형:간격,…'
+    public async Task<IActionResult> OnGetSuggestWorkAsync(int stageId, string? links, int? days)
     {
         try
         {
-            var (start, end) = await _projects.SuggestWorkAsync(stageId, predId, days);
+            var (start, end) = await _projects.SuggestWorkAsync(stageId, ParseLinks(links), days);
             return new JsonResult(new { ok = true, start, end, days = days ?? ProjectService.DefaultWorkDays });
         }
         catch (RuleException ex)

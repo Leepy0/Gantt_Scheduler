@@ -11,6 +11,8 @@
 //   goals: [{ date, label }]: 세로 목표선(프로젝트의 완료 목표일 — 그날이 끝나는 자리),
 //   막대의 anchor 에 문자열을 주면 그 이름으로 의존선 끝점을 등록한다(한 행에 여러 끝점 — 접힌 과제 행의 단계 막대). true 면 행 key
 //   onRowClick(row), onBarClick(row, bar) — 막대를 눌렀을 때(true 를 돌려주면 onRowClick 생략), onToggle(row), onBarDrag(row, bar, {from, to}), keepScroll,
+//   onLink(fromRow, toRow): 막대 오른쪽 바깥의 점을 끌어 다른 행에 놓았을 때(선행 연결). 점은 r.linkFrom, 놓을 수 있는 행은 r.linkTo,
+//   onLinkClick(link): 의존선을 눌렀을 때,
 //   onReorder(row, target, after): 행(r.reorder = true)의 손잡이를 끌어 다른 reorder 행의 앞(after=false)·뒤(true)에 놓았을 때,
 //   fit: 전체 폭(px) — 인쇄처럼 가로 스크롤 없이 모든 일정을 한 폭에 담아야 할 때. 하루 폭을 배율 값 이하로 줄여 맞춘다
 // })
@@ -248,6 +250,10 @@ window.Gantt = (function () {
                 t += '<div class="g-mark ' + (mk.cls || '') + '" style="left:' + left + 'px;top:' + mk.top + 'px"' +
                     (mk.title ? ' title="' + esc(mk.title) + '"' : '') + '></div>';
             });
+            // 선행 연결 점: 막대 끝의 기간 조절 영역(바깥 2px)과 겹치지 않게 떼어 둔다. 행에 마우스를 올렸을 때만 보인다
+            if (r.linkFrom && opts.onLink && geometry[r.key]) {
+                t += '<span class="g-dot" data-row="' + ri + '" title="끌어서 선행 연결" style="left:' + (geometry[r.key].x2 + 8) + 'px;top:' + (geometry[r.key].y - top) + 'px"></span>';
+            }
             track.innerHTML = t;
             row.appendChild(track);
 
@@ -276,8 +282,8 @@ window.Gantt = (function () {
         });
 
         // ── 의존선: 선행 막대에서 후행 막대로 꺾은선. 유형에 따라 잇는 쪽이 다르다 ──
-        var paths = '';
-        (opts.links || []).forEach(function (l) {
+        var paths = '', hits = '';
+        (opts.links || []).forEach(function (l, li) {
             var a = geometry[l.from], b = geometry[l.to];
             if (!a || !b) return;      // 접힌 단계의 작업은 행이 없다
             var y1 = a.y, y2 = b.y;
@@ -302,7 +308,28 @@ window.Gantt = (function () {
             }
             var cls = l.cls || '';
             paths += '<path class="' + cls + '" data-link-type="' + (l.type || 'fs') + '" d="' + d + '" marker-end="url(#g-arrow' + (cls ? '-' + cls : '') + ')"/>';
+            if (opts.onLinkClick) hits += '<path data-link="' + li + '" d="' + d + '"><title>' + esc(l.title || '') + '</title></path>';
         });
+        // 의존선 누르기: 넓은 투명 선을 막대 아래 층에 따로 둔다 — 선이 지나는 자리에서도 막대 끌기·기간 조절·연결 점이 먼저 잡히게
+        if (hits) {
+            var hit = el('div', 'g-link-hits');
+            hit.innerHTML = '<svg width="' + width + '" height="' + top + '" aria-hidden="true">' + hits + '</svg>';
+            hit.addEventListener('click', function (e) {
+                var ph = e.target.closest('[data-link]');
+                if (ph) opts.onLinkClick(opts.links[+ph.dataset.link]);
+            });
+            // 가리킨 선을 진하게
+            var shine = function (e, on) {
+                var ph = e.target.closest('[data-link]');
+                if (!ph) return;
+                var i = Array.prototype.indexOf.call(ph.parentNode.children, ph);
+                var line = body.querySelectorAll('.g-links svg > path')[i];
+                if (line) line.classList.toggle('hover', on);
+            };
+            hit.addEventListener('mouseover', function (e) { shine(e, true); });
+            hit.addEventListener('mouseout', function (e) { shine(e, false); });
+            body.appendChild(hit);
+        }
         if (paths) {
             var svg = el('div', 'g-links');
             svg.innerHTML = '<svg width="' + width + '" height="' + top + '" aria-hidden="true"><defs>' +
@@ -311,6 +338,85 @@ window.Gantt = (function () {
                         '<path d="M0 0L8 4L0 8z"/></marker>';
                 }).join('') + '</defs>' + paths + '</svg>';
             body.appendChild(svg);
+        }
+
+        // ── 선행 연결: 점을 끌어 뒤 작업의 행(막대·이름 어디든)에 놓는다. 막대는 움직이지 않고 연결선만 따라온다 ──
+        if (opts.onLink) {
+            var ld = null;
+            var linkTip = el('div', 'g-tip');
+            linkTip.hidden = true;
+            var linkOver = function (e) {
+                var hitEl = document.elementFromPoint(e.clientX, e.clientY);
+                var rowEl = hitEl && hitEl.closest('.g-row');
+                var i = rowEl ? rowEls.indexOf(rowEl) : -1;
+                return i >= 0 && i !== ld.ri && rows[i].linkTo ? i : -1;
+            };
+            var linkMove = function () {
+                var e = ld.e, box = body.getBoundingClientRect();
+                var i = linkOver(e);
+                if (ld.to !== i) {
+                    rowEls.forEach(function (r2, n) { r2.classList.toggle('link-to', n === i); });
+                    ld.to = i;
+                }
+                var x1 = ld.x, y1 = ld.y, x2 = e.clientX - box.left, y2 = e.clientY - box.top;
+                ld.path.setAttribute('d', 'M' + x1 + ' ' + y1 + 'C' + (x1 + 40) + ' ' + y1 + ' ' + (x2 + 40) + ' ' + y2 + ' ' + x2 + ' ' + y2);
+                linkTip.textContent = i >= 0 ? rows[ld.ri].title + ' → ' + rows[i].title : '뒤에 올 작업에 놓기';
+                linkTip.style.left = (e.clientX + 14) + 'px';
+                linkTip.style.top = (e.clientY + 14) + 'px';
+                linkTip.hidden = false;
+            };
+            // 화면 밖의 작업에도 이을 수 있게, 위아래 가장자리로 끌면 간트(더 밀 곳이 없으면 화면)를 민다
+            var linkScroll = function () {
+                if (!ld) return;
+                var r = scroll.getBoundingClientRect(), y = ld.e.clientY;
+                var topEdge = Math.max(r.top, 0) + 60, botEdge = Math.min(r.bottom, window.innerHeight) - 40;
+                var dy = ld.moved ? (y < topEdge ? -8 : y > botEdge ? 8 : 0) : 0;
+                if (dy) {
+                    var was = scroll.scrollTop;
+                    scroll.scrollTop += dy;
+                    if (scroll.scrollTop === was) window.scrollBy(0, dy);
+                    linkMove();
+                }
+                ld.raf = requestAnimationFrame(linkScroll);
+            };
+            var linkEnd = function (commit) {
+                if (!ld) return;
+                var g = ld;
+                ld = null;
+                cancelAnimationFrame(g.raf);
+                g.svg.remove();
+                linkTip.hidden = true;
+                body.classList.remove('linking');
+                rowEls.forEach(function (r2) { r2.classList.remove('link-to', 'link-from'); });
+                document.removeEventListener('keydown', linkKey, true);
+                // 점을 누른 채 뗀 자리의 클릭이 행을 열지 않게
+                suppressClick = true;
+                setTimeout(function () { suppressClick = false; }, 0);
+                if (commit && g.moved && g.to >= 0) opts.onLink(rows[g.ri], rows[g.to]);
+            };
+            var linkKey = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); linkEnd(false); } };
+            body.addEventListener('pointerdown', function (e) {
+                var dot = e.button === 0 && e.target.closest('.g-dot');
+                if (!dot) return;
+                e.preventDefault();
+                var ri = +dot.dataset.row, g = geometry[rows[ri].key];
+                var svg = el('div', 'g-link-drag', '<svg><path/></svg>');
+                body.appendChild(svg);
+                ld = { ri: ri, x: leftW + g.x2 + 8, y: g.y, to: -1, e: e, x0: e.clientX, y0: e.clientY, moved: false, svg: svg, path: svg.querySelector('path') };
+                body.classList.add('linking');
+                rowEls[ri].classList.add('link-from');
+                dot.setPointerCapture(e.pointerId);
+                document.addEventListener('keydown', linkKey, true);
+                ld.raf = requestAnimationFrame(linkScroll);
+            });
+            body.addEventListener('pointermove', function (e) {
+                if (!ld) return;
+                ld.e = e;
+                if (Math.abs(e.clientX - ld.x0) + Math.abs(e.clientY - ld.y0) > 3) ld.moved = true;
+                if (ld.moved) linkMove();
+            });
+            body.addEventListener('pointerup', function () { linkEnd(true); });
+            body.addEventListener('pointercancel', function () { linkEnd(false); });
         }
 
         // ── 드래그 편집 (마우스·펜만 — 터치는 스크롤과 겹치므로 시트에서 고친다) ──
@@ -381,6 +487,7 @@ window.Gantt = (function () {
         host.innerHTML = '';
         host.appendChild(scroll);
         if (tipEl) host.appendChild(tipEl);
+        if (linkTip) host.appendChild(linkTip);
 
         function scrollToToday() {
             scroll.scrollLeft = Math.max(0, x(today) - Math.max(40, (scroll.clientWidth - leftW) * 0.3));

@@ -31,7 +31,7 @@ public class TableEditTests : IClassFixture<TestDb>
     {
         var stages = p.Stages.Select(s => new TableStageRow("s" + s.Id, s.Id, s.Version, s.Name, s.AutoTarget && s.Works.Count > 0 ? null : s.TargetDate, s.Parallel, false)).ToList();
         var works = p.Stages.SelectMany(s => s.Works.Select(w => new TableWorkRow("w" + w.Id, w.Id, w.Version, "s" + s.Id, w.Title, w.Owner,
-            w.PlanStart, w.PlanEnd, w.Predecessors.Count == 1 ? "w" + w.Predecessors[0] : null, w.Predecessors.Count > 1, false))).ToList();
+            w.PlanStart, w.PlanEnd, p.Links.Where(l => l.To == w.Id).Select(l => new TableLink("w" + l.From, l.Type, l.Lag)).ToList(), false))).ToList();
         return (stages, works);
     }
 
@@ -42,8 +42,8 @@ public class TableEditTests : IClassFixture<TestDb>
         var p = await ViewAsync(id);
         var (stages, works) = Table(p);
         var first = stages[0];
-        works.Add(new TableWorkRow("n1", null, null, first.Key, "현장 실사", "김물류", null, null, null, false, true));
-        works.Add(new TableWorkRow("n2", null, null, first.Key, "사양 검토", null, null, null, "n1", false, true));
+        works.Add(new TableWorkRow("n1", null, null, first.Key, "현장 실사", "김물류", null, null, null, true));
+        works.Add(new TableWorkRow("n2", null, null, first.Key, "사양 검토", null, null, null, new() { new TableLink("n1") }, true));
         stages[1] = stages[1] with { Name = stages[1].Name + " (수정)", Changed = true };
         stages.Add(new TableStageRow("n3", null, null, "추가 단계", null, false, true));
 
@@ -87,7 +87,7 @@ public class TableEditTests : IClassFixture<TestDb>
         stages[0] = stages[0] with { Name = "바뀌면 안 됨", Changed = true };
         stages.Add(new TableStageRow("n9", null, null, "생기면 안 되는 단계", null, false, true));
         // 시작이 종료보다 늦은 작업 — 작업 저장에서 거절된다(단계 저장 뒤)
-        works.Add(new TableWorkRow("n1", null, null, stages[0].Key, "잘못된 작업", null, Day(12, 10), Day(12, 1), null, false, true));
+        works.Add(new TableWorkRow("n1", null, null, stages[0].Key, "잘못된 작업", null, Day(12, 10), Day(12, 1), null, true));
 
         using (var s = _db.NewScope())
             await Assert.ThrowsAsync<RuleException>(() => s.Projects.SaveTableAsync(new TableInput(id, stages, works, null, null)));
@@ -131,8 +131,8 @@ public class TableEditTests : IClassFixture<TestDb>
         // 둘째 단계에 작업 둘을 만들어 둔다
         TablePreview pv;
         var second = stages[1];
-        works.Add(new TableWorkRow("n1", null, null, second.Key, "남길 작업", null, null, null, null, false, true));
-        works.Add(new TableWorkRow("n2", null, null, second.Key, "지울 작업", null, null, null, "n1", false, true));
+        works.Add(new TableWorkRow("n1", null, null, second.Key, "남길 작업", null, null, null, null, true));
+        works.Add(new TableWorkRow("n2", null, null, second.Key, "지울 작업", null, null, null, new() { new TableLink("n1") }, true));
         using (var s = _db.NewScope()) pv = await s.Projects.PreviewTableAsync(new TableInput(id, stages, works, null, null));
         works = works.Select(w => pv.Rows.Single(r => r.Key == w.Key) is { SuggestStart: { } st } r ? w with { PlanStart = st, PlanEnd = r.SuggestEnd } : w).ToList();
         using (var s = _db.NewScope()) await s.Projects.SaveTableAsync(new TableInput(id, stages, works, null, null));
@@ -154,5 +154,85 @@ public class TableEditTests : IClassFixture<TestDb>
         var all = after.Stages.SelectMany(s => s.Works).ToList();
         Assert.DoesNotContain(all, w => w.Title == "지울 작업");
         Assert.Equal(third.Id, all.Single(w => w.Title == "남길 작업").StageId);
+    }
+
+    // 앞 작업(10/12~10/16)·겹치는 뒤 작업(10/14~10/15)·그 뒤 작업(10/19~10/20)
+    private async Task<(int Id, int A, int B, int C)> ThreeWorksAsync(string title)
+    {
+        var id = await NewProjectAsync(title);
+        var stage = (await ViewAsync(id)).Stages[0].Id;
+        async Task<int> Add(string name, DateOnly from, DateOnly to)
+        {
+            using var s = _db.NewScope();
+            await s.Projects.SaveWorkAsync(new WorkInput(null, stage, name, null, null, from, to, null, null, 0, null, null));
+            return (await ViewAsync(id)).Stages[0].Works.Single(w => w.Title == name).Id;
+        }
+        return (id, await Add("앞", Day(10, 12), Day(10, 16)), await Add("뒤", Day(10, 14), Day(10, 15)), await Add("끝", Day(10, 19), Day(10, 20)));
+    }
+
+    [Fact]
+    public async Task 선행을_고른_줄은_겹치면_기간을_지킨_채_뒤로_옮긴_일정을_받고_그대로_저장된다()
+    {
+        var (id, a, b, c) = await ThreeWorksAsync("표 선행 자동 맞춤");
+        var (stages, works) = Table(await ViewAsync(id));
+        // 이어진 줄(앞 → 뒤 → 끝)은 앞 줄이 옮겨진 일정에 맞춘다
+        works = works.Select(w => w.Id == b ? w with { Links = new() { new TableLink("w" + a, "fs", 1) }, Changed = true, Fit = true }
+            : w.Id == c ? w with { Links = new() { new TableLink("w" + b), new TableLink("w" + a, "ss") }, Changed = true, Fit = true } : w).ToList();
+        TablePreview pv;
+        using (var s = _db.NewScope()) pv = await s.Projects.PreviewTableAsync(new TableInput(id, stages, works, null, null));
+        Assert.Equal(0, pv.ErrorCount);
+        var rb = pv.Rows.Single(r => r.Key == "w" + b);
+        var rc = pv.Rows.Single(r => r.Key == "w" + c);
+        Assert.True(rb.Fitted && rc.Fitted);
+        Assert.Equal((Day(10, 20), Day(10, 21)), (rb.SuggestStart!.Value, rb.SuggestEnd!.Value));     // 10/16 종료 + 간격 1근무일
+        Assert.Equal((Day(10, 22), Day(10, 23)), (rc.SuggestStart!.Value, rc.SuggestEnd!.Value));
+
+        works = works.Select(w => pv.Rows.Single(r => r.Key == w.Key) is { SuggestStart: not null } r ? w with { PlanStart = r.SuggestStart, PlanEnd = r.SuggestEnd, Fit = false } : w).ToList();
+        using (var s = _db.NewScope()) await s.Projects.SaveTableAsync(new TableInput(id, stages, works, null, null));
+        var after = await ViewAsync(id);
+        Assert.Equal(new[] { (a, b, "fs", 1), (a, c, "ss", 0), (b, c, "fs", 0) }.OrderBy(x => x), after.Links.Select(l => (l.From, l.To, l.Type, l.Lag)).OrderBy(x => x));
+        Assert.Equal(Day(10, 22), after.Stages[0].Works.Single(w => w.Id == c).PlanStart);
+        Assert.DoesNotContain(after.Stages[0].Works, w => w.DepViolation);
+    }
+
+    [Fact]
+    public async Task 앞뒤를_바꿔_이어도_선행_줄부터_저장해_순환으로_거절되지_않는다()
+    {
+        var (id, a, b, _) = await ThreeWorksAsync("표 선행 뒤집기");
+        var (stages, works) = Table(await ViewAsync(id));
+        var linked = works.Select(w => w.Id == b ? w with { Links = new() { new TableLink("w" + a) }, PlanStart = Day(10, 19), PlanEnd = Day(10, 20), Changed = true } : w).ToList();
+        using (var s = _db.NewScope()) await s.Projects.SaveTableAsync(new TableInput(id, stages, linked, null, null));
+
+        (stages, works) = Table(await ViewAsync(id));
+        works = works.Select(w => w.Id == a ? w with { Links = new() { new TableLink("w" + b) }, PlanStart = Day(10, 21), PlanEnd = Day(10, 27), Changed = true }
+            : w.Id == b ? w with { Links = null, Changed = true } : w).ToList();
+        using (var s = _db.NewScope()) Assert.Equal(0, (await s.Projects.PreviewTableAsync(new TableInput(id, stages, works, null, null))).ErrorCount);
+        using (var s = _db.NewScope()) await s.Projects.SaveTableAsync(new TableInput(id, stages, works, null, null));
+        var link = Assert.Single((await ViewAsync(id)).Links);
+        Assert.Equal((b, a), (link.From, link.To));
+    }
+
+    [Fact]
+    public async Task 작업_미리보기의_fit_은_겹칠_때만_옮기고_시작한_작업과_막히는_이유는_그대로_둔다()
+    {
+        var (id, a, b, c) = await ThreeWorksAsync("시트 선행 자동 맞춤");
+        using var s = _db.NewScope();
+        var on = new List<LinkInput> { new(a) };
+        var moved = await s.Projects.PreviewWorkPlanAsync(b, Day(10, 14), Day(10, 15), links: on, fit: true);
+        Assert.Empty(moved.Violations);
+        Assert.Equal(new PlanFit(Day(10, 19), Day(10, 20), true), moved.Fit);
+        Assert.Equal(2, moved.WorkDays);
+        // 겹치지 않으면 그대로(앞으로 당기지 않는다), 선행을 풀면 보낸 일정 그대로
+        Assert.Equal(new PlanFit(Day(10, 19), Day(10, 20), false), (await s.Projects.PreviewWorkPlanAsync(c, Day(10, 19), Day(10, 20), links: on, fit: true)).Fit);
+        Assert.Equal(new PlanFit(Day(10, 14), Day(10, 15), false), (await s.Projects.PreviewWorkPlanAsync(b, Day(10, 14), Day(10, 15), links: new(), fit: true)).Fit);
+        // 이미 시작한 작업은 옮기지 않는다
+        Assert.False((await s.Projects.PreviewWorkPlanAsync(b, Day(10, 14), Day(10, 15), links: on, actuals: new PreviewActuals(Day(10, 14), null, 0), fit: true)).Fit!.Moved);
+        // fit 이 없으면 예전처럼 막히는 이유를 알린다
+        Assert.True(Assert.Single((await s.Projects.PreviewWorkPlanAsync(b, Day(10, 14), Day(10, 15), links: on)).Violations).Blocking);
+        // 자기 자신을 선행으로 두면 이유를 알린다
+        Assert.True(Assert.Single((await s.Projects.PreviewWorkPlanAsync(b, Day(10, 14), Day(10, 15), links: new() { new LinkInput(b) }, fit: true)).Violations).Blocking);
+        // 새 작업의 처음 일정은 고른 선행 모두를 지킨다
+        var stage = (await ViewAsync(id)).Stages[0].Id;
+        Assert.Equal(Day(10, 22), (await s.Projects.SuggestWorkAsync(stage, new() { new LinkInput(a), new LinkInput(c, 1) }, 2)).Start);
     }
 }

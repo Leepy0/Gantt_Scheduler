@@ -75,7 +75,8 @@ window.PlanPreview = (function () {
     // el 에 미리보기를 붙인다. opts: html 옵션 + url(): 지금 입력으로 만든 주소(null 이면 지운다), onResult(preview|null, err)
     // update() 는 0.3초 디바운스, now() 는 바로. 빠르게 여러 번 바뀌면 마지막 요청의 결과만 그린다
     function attach(el, opts) {
-        var seq = 0, timer = null, last = null;
+        var seq = 0, timer = null, last = null, waiters = [];
+        function done() { var w = waiters; waiters = []; w.forEach(function (f) { f(); }); }
         el.classList.add('preview');
         function run(delay) {
             clearTimeout(timer);
@@ -86,6 +87,7 @@ window.PlanPreview = (function () {
                 el.innerHTML = '';
                 el.removeAttribute('aria-busy');
                 if (opts.onResult) opts.onResult(null);
+                done();
                 return;
             }
             // 새 결과를 받기 전까지 지난 결과를 흐리게 보인다 (바꾼 입력과 맞지 않는 값을 그대로 믿지 않게)
@@ -98,12 +100,14 @@ window.PlanPreview = (function () {
                     el.removeAttribute('aria-busy');
                     el.innerHTML = html(last, opts);
                     if (opts.onResult) opts.onResult(last);
+                    done();
                 }, function (err) {
                     if (my !== seq || !el.isConnected) return;
                     last = null;
                     el.removeAttribute('aria-busy');
                     el.innerHTML = '<p class="hint preview-note">' + icon('alert') + '<span>' + esc(err.message) + '</span></p>';
                     if (opts.onResult) opts.onResult(null, err);
+                    done();
                 });
             }, delay);
         }
@@ -111,7 +115,9 @@ window.PlanPreview = (function () {
             update: function () { run(DELAY); },
             now: function () { run(0); },
             result: function () { return last; },
-            stop: function () { clearTimeout(timer); seq++; }
+            // 지금 입력의 결과까지 기다린다 — 결과의 일정(fit)을 저장에 쓰는 화면이 옛 값으로 저장하지 않게
+            settled: function () { return el.hasAttribute('aria-busy') ? new Promise(function (f) { waiters.push(f); }) : Promise.resolve(); },
+            stop: function () { clearTimeout(timer); seq++; done(); }
         };
     }
 

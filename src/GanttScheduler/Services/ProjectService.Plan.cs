@@ -33,7 +33,11 @@ public record PlanPreview
     public int ForecastOver { get; init; }              // 그 단계의 예상 종료가 (바뀐) 목표일을 넘는 일수
     public List<PreviewIssue> Violations { get; init; } = new();
     public List<string> Notes { get; init; } = new();   // 휴일 안내 (서버 달력 기준)
+    public PlanFit? Fit { get; init; }                  // fit 으로 물었을 때: 선행에 맞춘 이 작업의 일정(다른 값은 모두 이 일정 기준)
 }
+
+// 선행에 맞춘 일정. Moved: 화면이 보낸 일정이 선행과 겹쳐 뒤로 옮겼는가
+public record PlanFit(DateOnly Start, DateOnly End, bool Moved);
 
 // 작업 시트의 실적 입력. 미리보기가 저장(SaveWorkAsync)과 같은 실적 시작으로 밀기 대상 여부·선행 검사·예상 종료를 정하게 한다 —
 // 진행률만 올리면 접속자의 오늘(ClientToday) 시작, 실적 종료가 있으면 완료. 비운 실적 시작은 null 로 온다
@@ -56,8 +60,9 @@ public partial class ProjectService
     // workId 가 없으면 stageId 단계에 새로 넣는 작업으로 본다. links 가 null 이면 지금 연결 그대로.
     // actuals 가 null 이면 실적은 저장된 값으로 본다(끌기처럼 일정만 바꾸는 시트). 작업 시트는 고친 실적을 보낸다 —
     // 실적 시작이 있으면 밀지도 선행 날짜를 검사하지도 않으므로, 저장된 값으로 보면 미리보기와 저장 결과가 어긋난다
+    // fit: from~to 가 links 의 선행과 겹치면 기간을 지킨 채 뒤로 옮긴 일정(결과의 Fit)으로 본다 — 선행을 고르는 화면이 쓴다
     public async Task<PlanPreview> PreviewWorkPlanAsync(int? workId, DateOnly from, DateOnly to, int? stageId = null, List<LinkInput>? links = null,
-                                                        PreviewActuals? actuals = null)
+                                                        PreviewActuals? actuals = null, bool fit = false)
     {
         var targetStageId = stageId;
         if (workId != null)
@@ -79,11 +84,6 @@ public partial class ProjectService
         else if (!all.TryGetValue(workId.Value, out w!)) throw new RuleException("작업을 찾을 수 없음. 화면 새로고침");
         var isNew = workId == null;
 
-        var notes = new List<string>();
-        if (await DayNoteAsync(from, "시작일") is { } n1) notes.Add(n1);
-        if (await DayNoteAsync(to, "종료일") is { } n2) notes.Add(n2);
-        var result = new PlanPreview { WorkDays = from <= to ? cal.WorkingDays(from, to) : null, Notes = notes };
-
         // 실적: 저장과 같은 식으로 정한다(종료가 있으면 100%, 진행률만 올렸으면 오늘 시작)
         var actualStart = w.ActualStart;
         var actualEnd = w.ActualEnd;
@@ -93,6 +93,24 @@ public partial class ProjectService
             actualEnd = actuals.ActualEnd;
             (progress, actualStart) = Rules.WorkActuals(actuals.Progress, actuals.ActualStart, actuals.ActualEnd, actuals.ClientToday, today);
         }
+
+        PlanFit? fitted = null;
+        if (fit && from <= to)
+        {
+            // 없는 작업·순환은 아래 검사가 이유를 알린다. 이미 시작했거나 완료된 단계의 작업은 밀기와 같이 옮기지 않는다
+            var preds = links == null
+                ? p.Links.Where(l => l.SuccessorId == w.Id && all.ContainsKey(l.PredecessorId)).Select(l => (l, all[l.PredecessorId]))
+                : WantedLinks(p, isNew ? null : w, links, null).Where(x => all.ContainsKey(x.PredecessorId) && x.PredecessorId != w.Id)
+                    .Select(x => (new WorkLink { Type = x.Type, LagDays = x.LagDays }, all[x.PredecessorId]));
+            var placed = Rules.IsMovable(actualStart, stage) ? Rules.FitAfter(preds, from, to, cal) : null;
+            if (placed is { } moved) (from, to) = moved;
+            fitted = new PlanFit(from, to, placed != null);
+        }
+
+        var notes = new List<string>();
+        if (await DayNoteAsync(from, "시작일") is { } n1) notes.Add(n1);
+        if (await DayNoteAsync(to, "종료일") is { } n2) notes.Add(n2);
+        var result = new PlanPreview { WorkDays = from <= to ? cal.WorkingDays(from, to) : null, Notes = notes, Fit = fitted };
 
         // 저장(SaveWorkAsync)과 같은 순서로 검사한다 — 저장이 거절할 내용이면 막는 문제로 알린다
         List<LinkSpec> wanted;

@@ -632,8 +632,12 @@ function patchPanes(anyPage) {
         await page.waitForSelector(SHEET);
         await page.fill(SHEET + ' input[name=title]', '안전 인증 서류 준비');
         // 기본 선행은 단계에서 가장 늦게 끝나는 작업 — 이 작업은 선행 없이 둔다(아래 '의존 관계' 단계가 선행을 직접 건다)
-        assert((await page.inputValue(SHEET + ' select[name=quickPre]')) !== '', '새 작업의 기본 선행이 없음');
-        await page.selectOption(SHEET + ' select[name=quickPre]', '');
+        assert((await page.inputValue(SHEET + ' input[name=links]')) !== '', '새 작업의 기본 선행이 없음');
+        await page.click(SHEET + ' [data-links]');
+        await page.click('.lp [data-lp-remove]');
+        await page.keyboard.press('Escape');
+        assert(await page.locator(SHEET).isVisible() && await page.locator('.lp').count() === 0, 'Esc 가 선택기만 닫지 않음');
+        assert((await page.inputValue(SHEET + ' input[name=links]')) === '', '선행이 해제되지 않음');
         await openMore(page);
         await page.fill(SHEET + ' input[name=coOwner]', '신규담당');
         // 목록에 없는 이름은 새 담당자로 등록된다고 알린다 (막지는 않는다)
@@ -720,21 +724,79 @@ function patchPanes(anyPage) {
         await page.click('#zoom [data-zoom=week]');
     });
 
-    await step('의존 관계 — 선행보다 이르면 거절, 일정을 맞추면 연결', async () => {
+    await step('선행 연결 — 간트에서 점을 끌어 놓으면 겹치는 일정이 뒤로 맞춰지고, 의존선을 눌러 해제, 작업 시트에서 검색해 다시 연결', async () => {
         const links = await page.locator('#gantt .g-links svg > path').count();
-        await workRow(page, '안전 인증 서류 준비').locator('.g-name').click();
-        await page.waitForSelector(SHEET);
-        await page.locator(SHEET + ' .pick-list label', { hasText: '검수 문서 검토' }).locator('input').check();
-        await page.locator(SHEET + ' button[type=submit]').click();
-        assert((await sheetError(page)).includes('이후에 시작해야'), '선행 관계 거절 메시지가 아님');
-        await shot(page, 'd07-work-sheet-predecessor', false);
-        const linkStart = kstWorkday(25);
-        await page.fill(SHEET + ' input[name=planStart]', linkStart);
-        await page.fill(SHEET + ' input[name=planEnd]', kstWorkday(2, linkStart));
+        const byTitle = async (t) => worksOf(await projectData(page)).find((w) => w.title === t);
+        const pred = await byTitle('검수 문서 검토'), was = await byTitle('안전 인증 서류 준비');
+        const from = workRow(page, '검수 문서 검토'), to = workRow(page, '안전 인증 서류 준비');
+        await to.scrollIntoViewIfNeeded();
+        await from.locator('.g-name').hover();
+        // 점은 막대 끝의 기간 조절 영역과 겹치지 않는다
+        const dot = await from.locator('.g-dot').boundingBox(), grip = await from.locator('.g-rz.r').boundingBox(), drop = await to.locator('.g-name').boundingBox();
+        assert(dot.x > grip.x + grip.width, '연결 점이 기간 조절 영역과 겹침');
+        const barBefore = await from.locator('.g-bar.draggable').getAttribute('style');
+        const drag = async (x, y) => {
+            const d = await from.locator('.g-dot').boundingBox();
+            await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(x, y, { steps: 8 });
+        };
+        // 단계 행(놓을 수 없는 곳)에 놓으면 아무 일도 없다
+        const stageBox = await page.locator('#gantt .g-row.stage').nth(4).locator('.g-name').boundingBox();
+        await drag(stageBox.x + 150, stageBox.y + 10);
+        await page.mouse.up();
+        assert(await page.locator(SHEET).count() === 0, '단계 행에 놓았는데 창이 뜸');
+        await from.locator('.g-name').hover();
+        await drag(drop.x + 120, drop.y + drop.height / 2);
+        assert(await to.evaluate((el) => el.classList.contains('link-to')), '놓을 행이 강조되지 않음');
+        assert(await from.locator('.g-bar.draggable').getAttribute('style') === barBefore, '연결하는 동안 막대가 움직임');
+        await shot(page, 'd07-link-drag', false);
+        await page.mouse.up();
+        await page.waitForSelector(SHEET + ' [data-link-pair]');
+        await page.waitForFunction(() => document.querySelector('dialog.sheet[open] [data-fit-note]').textContent.includes('선행에 맞춰'));
+        await shot(page, 'd07b-link-sheet', false);
         await page.fill(SHEET + ' textarea[name=reason]', '선행 작업 종료 이후로 조정');
         await submitSheet(page);
+        const now = await byTitle('안전 인증 서류 준비');
+        assert(now.predecessors.includes(pred.id) && now.planStart > pred.planEnd, '연결·일정 맞춤이 저장되지 않음: ' + JSON.stringify(now));
+        assert(now.planWorkDays === was.planWorkDays, '근무일 기간이 바뀜');
         assert((await page.locator('#gantt .g-links svg > path').count()) === links + 1, '의존선이 추가되지 않음');
         await shot(page, 'd08-detail-gantt-links');
+        // 의존선을 누르면 수정 창 → 연결 해제
+        const at = await page.evaluate((title) => {
+            const hit = Array.from(document.querySelectorAll('#gantt .g-link-hits path')).find((q) => q.textContent.includes('→ ' + title));
+            const m = hit.getScreenCTM(), len = hit.getTotalLength();
+            for (let k = 1; k < 20; k++) {
+                const pt = hit.getPointAtLength(len * k / 20), c = new DOMPoint(pt.x, pt.y).matrixTransform(m);
+                if (document.elementFromPoint(c.x, c.y) === hit) return { x: c.x, y: c.y };
+            }
+            return null;
+        }, '안전 인증 서류 준비');
+        assert(at, '의존선을 누를 자리가 없음');
+        await page.mouse.click(at.x, at.y);
+        await page.waitForSelector(SHEET + ' [data-link-pair]');
+        await page.click(SHEET + ' [data-danger]');
+        await page.waitForSelector(SHEET, { state: 'detached' });
+        assert(!(await byTitle('안전 인증 서류 준비')).predecessors.includes(pred.id), '연결이 해제되지 않음');
+        // 작업 시트: 날짜를 앞당겨 두고 선행을 고르면 날짜 칸이 맞춰지고, 풀면 되돌아온다
+        await to.locator('.g-name').click();
+        await page.waitForSelector(SHEET);
+        await page.fill(SHEET + ' input[name=planEnd]', was.planEnd);
+        await page.fill(SHEET + ' input[name=planStart]', was.planStart);
+        await page.click(SHEET + ' [data-links]');
+        await page.keyboard.type('문서 검토');
+        await page.keyboard.press('Enter');
+        const startIs = (v) => page.waitForFunction((x) => document.querySelector('dialog.sheet[open] input[name=planStart]').value === x, v);
+        await startIs(now.planStart);
+        await shot(page, 'd07c-link-picker', false);
+        await page.click('.lp [data-lp-remove]');
+        await startIs(was.planStart);
+        await page.keyboard.type('문서 검토');
+        await page.keyboard.press('Enter');
+        await startIs(now.planStart);
+        await page.keyboard.press('Escape');
+        await submitSheet(page);
+        assert((await byTitle('안전 인증 서류 준비')).predecessors.includes(pred.id), '작업 시트에서 고른 선행이 저장되지 않음');
     });
 
     await step('저장 전 미리보기 — 막대를 끌면 함께 밀리는 후행 작업과 단계 예상 종료를 표로 보이고, 저장 결과가 미리보기와 같음', async () => {
@@ -766,25 +828,24 @@ function patchPanes(anyPage) {
         await page.click('#zoom [data-zoom=week]');
     });
 
-    await step('의존 유형·간격 — 작업 시트에서 선행마다 유형·간격을 고르면 막히는 이유를 저장 전에 보이고, 저장하면 유형별 의존선·연결 변경 이력', async () => {
+    await step('의존 유형·간격 — 작업 시트에서 선행마다 유형·간격을 고르면 일정이 맞춰지고, 저장하면 유형별 의존선·연결 변경 이력', async () => {
         const pred = worksOf(await projectData(page)).find((w) => w.title === '검수 문서 검토');
         await workRow(page, '안전 인증 서류 준비').locator('.g-name').click();
         await page.waitForSelector(SHEET);
-        const opts = page.locator(SHEET + ' [data-pre-row="' + pred.id + '"] .pre-opts');
+        await page.click(SHEET + ' [data-links]');
+        const opts = page.locator('.lp [data-lp-link="' + pred.id + '"]');
         assert(await opts.isVisible(), '고른 선행에 유형·간격 칸이 없음');
-        assert(await page.locator(SHEET + ' .pre-row .pre-opts[hidden]').count() >= 1, '고르지 않은 선행에도 유형·간격 칸이 보임');
-        // 간격을 크게 주면 저장하기 전에 막히는 이유를 보인다
-        await page.fill(SHEET + ' input[name="preLag.' + pred.id + '"]', '30');
-        await page.waitForSelector(SHEET + ' [data-work-preview] [data-preview-issue=block]');
-        // 같이 시작 +2근무일이면 통과
-        await page.selectOption(SHEET + ' select[name="preType.' + pred.id + '"]', 'ss');
-        await page.fill(SHEET + ' input[name="preLag.' + pred.id + '"]', '2');
-        await page.waitForFunction(() => {
-            const el = document.querySelector('dialog.sheet[open] [data-work-preview]');
-            return el && !el.hasAttribute('aria-busy') && !el.querySelector('[data-preview-issue=block]');
-        });
-        await opts.scrollIntoViewIfNeeded();
+        // 간격을 크게 주면 그만큼 뒤로 맞추고, 줄이면 되돌아온다. 같이 시작 +2근무일
+        const start = () => page.inputValue(SHEET + ' input[name=planStart]');
+        const first = await start();
+        await opts.locator('[data-lp-lag]').fill('30');
+        await page.waitForFunction((v) => document.querySelector('dialog.sheet[open] input[name=planStart]').value > v, first);
+        await opts.locator('[data-lp-type]').selectOption('ss');
+        await opts.locator('[data-lp-lag]').fill('2');
+        await page.waitForFunction((v) => document.querySelector('dialog.sheet[open] input[name=planStart]').value === v
+            && !document.querySelector('dialog.sheet[open] [data-work-preview]').hasAttribute('aria-busy'), first);
         await shot(page, 'd08c-link-type', false);
+        await page.keyboard.press('Escape');
         await submitSheet(page);
         assert((await page.locator('#gantt .g-links svg > path[data-link-type=ss]').count()) === 1, '같이 시작 의존선이 없음');
         const P = await projectData(page);
@@ -794,8 +855,7 @@ function patchPanes(anyPage) {
         // 다시 열면 고른 유형·간격이 남아 있다
         await workRow(page, '안전 인증 서류 준비').locator('.g-name').click();
         await page.waitForSelector(SHEET);
-        assert((await page.inputValue(SHEET + ' select[name="preType.' + pred.id + '"]')) === 'ss', '유형이 남지 않음');
-        assert((await page.inputValue(SHEET + ' input[name="preLag.' + pred.id + '"]')) === '2', '간격이 남지 않음');
+        assert((await page.inputValue(SHEET + ' input[name=links]')).includes(pred.id + ':ss:2'), '유형·간격이 남지 않음');
         await closeSheet(page);
     });
 
@@ -1057,17 +1117,24 @@ function patchPanes(anyPage) {
         await submitSheet(other);
         await workRow(other, W).locator('.g-name').click();
         await other.waitForSelector(SHEET);
-        await other.locator(SHEET + ' .pick-list label', { hasText: X }).locator('input').check();
+        await other.click(SHEET + ' [data-links]');
+        await other.locator('.lp .lp-q').fill(X);
+        await other.keyboard.press('Enter');
+        await other.keyboard.press('Escape');
         await submitSheet(other);
         await other.close();
         active = page;
 
         // 시트를 연 뒤 생긴 작업이라 처음 목록에는 없다. 메모만 고쳐 저장 → 409 → 최신 과제로 목록을 다시 그린다
-        assert((await page.locator(SHEET + ' .pick-list label', { hasText: X }).count()) === 0, '시트를 연 뒤 생긴 작업이 처음부터 목록에 있음');
+        const xId = worksOf(await projectData(page)).find((w) => w.title === X).id;
+        const linked = async () => (await page.inputValue(SHEET + ' input[name=links]')).split(',').some((v) => v.startsWith(xId + ':'));
+        await page.click(SHEET + ' [data-links]');
+        assert((await page.locator('.lp .lp-row', { hasText: X }).count()) === 0, '시트를 연 뒤 생긴 작업이 처음부터 목록에 있음');
+        await page.keyboard.press('Escape');
         await page.fill(SHEET + ' textarea[name=note]', '동시 수정 확인');
         await page.locator(SHEET + ' button[type=submit]').click();
         assert((await sheetError(page)).includes('다른 사용자가 먼저'), '동시 수정 안내가 아님');
-        assert(await page.locator(SHEET + ' .pick-list label', { hasText: X }).locator('input').isChecked(), '다른 화면이 건 선행 작업이 목록에 없거나 체크되지 않음');
+        assert(await linked(), '다른 화면이 건 선행 작업이 선행 칸에 없음');
         const note = await page.locator(SHEET + ' [data-field=predecessors] [data-conflict-note]').innerText();
         assert(note.includes(X) && note.includes('그 값으로 바꿈'), '선행 작업 안내가 다름: ' + note);
         assert((await page.inputValue(SHEET + ' select[name=stageId]')) === wStage, '단계 선택이 비었거나 바뀜');
@@ -1078,7 +1145,7 @@ function patchPanes(anyPage) {
         // 다시 열면 연결과 내 메모가 모두 남아 있다
         await workRow(page, W).locator('.g-name').click();
         await page.waitForSelector(SHEET);
-        assert(await page.locator(SHEET + ' .pick-list label', { hasText: X }).locator('input').isChecked(), '다시 저장한 뒤 선행 연결이 지워짐');
+        assert(await linked(), '다시 저장한 뒤 선행 연결이 지워짐');
         assert((await page.inputValue(SHEET + ' textarea[name=note]')) === '동시 수정 확인', '내 메모가 저장되지 않음');
         await closeSheet(page);
 
@@ -2851,21 +2918,18 @@ function patchPanes(anyPage) {
         assert((await page.inputValue(SHEET + ' input[name=progress]')) === '75', '칩이 진행률을 바꾸지 않음');
         assert((await page.locator(SHEET + ' [data-quick-progress="75"]').getAttribute('aria-pressed')) === 'true', '누른 칩이 눌림 표시가 아님');
         await page.fill(SHEET + ' [data-quick-note]', '시운전 준비 중');
-        // 일정 칸: 선행 후보는 같은 단계만, '다른 단계 표시'를 켜면 다른 단계만
+        // 일정 칸: 선행 선택기는 같은 단계 작업을 먼저, 다른 단계 작업도 함께 보인다
         await page.click(SHEET + ' [data-pane-tab=plan]');
         st = await panes();
         assert(st.on === 'plan' && st.hidden === 'info,progress', '일정 탭을 눌렀는데 일정 칸만 보이지 않음: ' + JSON.stringify(st));
-        const shown = () => page.evaluate(() => Array.from(document.querySelectorAll('dialog.sheet[open] .pre-row')).filter((r) => !r.hidden)
-            .map((r) => r.dataset.preStage));
-        const stageNow = await page.inputValue(SHEET + ' select[name=stageId]');
-        const total = await page.locator(SHEET + ' .pre-row').count();
-        const same = await shown();
-        assert(same.length > 0 && same.every((x) => x === stageNow), '선행 후보가 같은 단계 작업만이 아님');
-        await page.check(SHEET + ' [data-pre-other]');
-        const other = await shown();
-        assert(other.every((x) => x !== stageNow), '다른 단계 표시에 같은 단계 작업이 섞여 있음');
-        assert(same.length + other.length === total, '같은 단계 + 다른 단계 후보가 전체와 다름');
-        assert((await page.locator(SHEET + ' [data-pre-empty]').isHidden()) === (other.length > 0), '후보가 없을 때만 없음 안내가 보여야 함');
+        const pd = await projectData(page);
+        const stageNow = pd.stages.find((x) => x.id === +open.stageId || x.works.some((w) => w.id === open.id));
+        await page.click(SHEET + ' [data-links]');
+        const cands = await page.locator('.lp [data-lp-add], .lp [data-lp-link]').count();
+        assert(cands === worksOf(pd).length - 1, '선행 후보가 이 작업을 뺀 전체와 다름: ' + cands);
+        const groups = await page.locator('.lp .lp-group').allInnerTexts();
+        assert(!groups.includes(stageNow.name) || groups[0] === stageNow.name, '같은 단계가 먼저가 아님: ' + groups.join(','));
+        await page.keyboard.press('Escape');
         await shot(page, 'd58-work-sheet-quick', false);
         await page.click(SHEET + ' [data-pane-tab=progress]');
         await submitSheet(page);
@@ -2876,7 +2940,7 @@ function patchPanes(anyPage) {
         // 새 작업은 탭 없이 정보·일정을 한 화면에서 입력, 기본 날짜는 고른 단계의 일정 안
         await page.click('.tabs [data-tab=schedule]');
         await page.click('#add-work');
-        await page.waitForSelector(SHEET + ' [data-quick-pre]');
+        await page.waitForSelector(SHEET + ' [data-links]');
         assert(await page.locator(SHEET + ' [data-pane-tab]').count() === 0, '새 작업 시트에 탭이 있음');
         assert(await page.locator(SHEET + ' input[name=title]').isVisible() && await page.locator(SHEET + ' input[name=planStart]').isVisible(), '새 작업 시트에 작업명·일정이 함께 보이지 않음');
         const nd = await projectData(page);
@@ -2889,7 +2953,7 @@ function patchPanes(anyPage) {
         assert(ps && pe && ps <= pe, '새 작업 기본 날짜가 없음: ' + ps + '~' + pe);
         assert(ps >= stg.workMin, '새 작업 기본 시작이 단계 시작일보다 이름');
         if (lastWork) {
-            assert((await page.inputValue(SHEET + ' select[name=quickPre]')) === String(lastWork.id), '기본 선행이 단계의 마지막 작업이 아님');
+            assert((await page.inputValue(SHEET + ' input[name=links]')) === lastWork.id + ':fs:0', '기본 선행이 단계의 마지막 작업이 아님');
             assert(ps > lastWork.planEnd, '기본 시작이 선행 종료 뒤가 아님: ' + ps + ' / ' + lastWork.planEnd);
         }
         // 근무일을 바꾸면 종료를 서버가 다시 정한다
@@ -3007,7 +3071,9 @@ function patchPanes(anyPage) {
         assert((await page.inputValue(SHEET + ' input[name=planStart]')) === kstToday(60), '목표 시작이 유지되지 않음');
         assert((await page.inputValue(SHEET + ' input[name=owner]')) === '', '담당이 유지되지 않음');
         assert(await page.evaluate(() => document.activeElement && document.activeElement.name === 'title'), '포커스가 작업명이 아님');
-        assert((await page.locator(SHEET + ' .pick-list label', { hasText: '연속 추가 1' }).count()) === 1, '방금 만든 작업이 선행 후보에 없음');
+        await page.click(SHEET + ' [data-links]');
+        assert((await page.locator('.lp .lp-row', { hasText: '연속 추가 1' }).count()) === 1, '방금 만든 작업이 선행 후보에 없음');
+        await page.keyboard.press('Escape');
         await shot(page, 'd61-work-continue', false);
         await page.fill(SHEET + ' input[name=title]', '연속 추가 2');
         await submitSheet(page);
@@ -3037,6 +3103,14 @@ function patchPanes(anyPage) {
             .map((tr) => ({ start: tr.querySelector('[data-f=start]').value, end: tr.querySelector('[data-f=end]').value, days: tr.querySelector('[data-f=days]').value })));
         assert(rowsNew[0].start > last.planEnd && rowsNew[1].start > rowsNew[0].end, '새 작업이 앞 작업 뒤로 이어지지 않음: ' + JSON.stringify(rowsNew));
         await page.waitForFunction(() => document.querySelector('[data-table-count]').textContent.includes('3건'));
+        // 선행 칸: 둘째 새 작업에 선행을 하나 더 — 칸은 한 줄(첫 선행 +n), 날짜는 서버가 다시 제안한다
+        const second = page.locator('[data-table-body] tr.tree-work').filter({ has: page.locator('[data-links][title*="표 추가 1"]') });
+        await second.locator('[data-links]').click();
+        await page.locator('.lp .lp-q').fill(last.title);
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        assert((await second.locator('[data-links]').innerText()).includes('+1'), '선행이 둘인데 +1 표시가 없음');
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-table-body] tr.tree-work [data-f=start]')).every((x) => x.value));
         assert(await page.locator('[data-table-gantt-box] .g-bar.done').count() >= 2, '간트 미리보기에 바뀐 막대가 없음');
         await shot(page, 'd62-table-edit');
         // 저장하지 않고 다른 보기로 가면 묻는다(취소하면 그대로)
@@ -3050,7 +3124,7 @@ function patchPanes(anyPage) {
         const works = worksOf(after);
         const a = works.find((w) => w.title === '표 추가 1'), b = works.find((w) => w.title === '표 추가 2');
         assert(a && b, '표에서 추가한 작업이 없음');
-        assert(b.predecessors.includes(a.id) && a.predecessors.includes(last.id), '이어 붙인 작업의 선행이 걸리지 않음');
+        assert(b.predecessors.includes(a.id) && a.predecessors.includes(last.id) && b.predecessors.includes(last.id), '이어 붙인 작업의 선행이 걸리지 않음');
         assert(works.some((w) => w.title === last.title + ' (수정)'), '고친 작업명이 저장되지 않음');
         assert((await page.locator('[data-table-count]').innerText()).includes('0건'), '저장 뒤 변경 수가 0 이 아님');
         await page.click('#view-mode [data-view=gantt]');
@@ -3401,13 +3475,9 @@ function patchPanes(anyPage) {
         assert((await item.innerText()).includes('85%'), '진행률이 저장되지 않음');
     });
 
-    await step('모바일 작업 시트 — 선행마다 유형·간격 칸(터치 크기), 근무일 수는 서버 미리보기', async () => {
+    await step('모바일 작업 시트 — 근무일 수는 서버 미리보기', async () => {
         await m.locator('#schedule-list .work-item', { has: m.locator('.work-title', { hasText: '출하 검사' }) }).click();
         await m.waitForSelector(SHEET);
-        const sel = m.locator(SHEET + ' .pre-row .pre-opts:not([hidden]) select').first();
-        await sel.scrollIntoViewIfNeeded();
-        const h = await sel.evaluate((el) => el.getBoundingClientRect().height);
-        assert(h >= 44, '유형 선택이 터치하기에 작음: ' + h);
         await m.waitForFunction(() => /근무일 \d+일/.test(document.querySelector('dialog.sheet[open] [data-plan-hint]').textContent));
         const over = await m.evaluate(() => { const b = document.querySelector('dialog.sheet[open] .sheet-body'); return b.scrollWidth - b.clientWidth; });
         assert(over <= 0, '작업 시트가 가로로 넘침 ' + over);

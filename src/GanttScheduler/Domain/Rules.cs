@@ -337,6 +337,20 @@ public static class Rules
     // (Place 와 같은 기준 — 토요일 시작으로 적힌 작업은 월요일부터 일하므로 금요일에 끝난 선행과 어긋나지 않는다)
     public static bool StartsBefore(DateOnly start, DateOnly earliest, WorkCalendar cal) => cal.NextWorkingDay(start) < earliest;
 
+    // 선행을 지정한 작업의 일정 맞춤(사용자 요청 — 겹치면 저장을 거절하지 않고 옮긴다): 선행들이 허용하는 날보다 이르면
+    // 근무일 기간을 지킨 채 그날로 미룬 일정, 어긋나지 않으면 null. 밀기(Reschedule)와 같이 앞으로 당기지는 않는다
+    public static (DateOnly Start, DateOnly End)? FitAfter(IEnumerable<(WorkLink Link, WorkItem Pred)> preds, DateOnly start, DateOnly end, WorkCalendar cal)
+    {
+        var days = Math.Max(1, cal.WorkingDays(start, end));
+        DateOnly? earliest = null;
+        foreach (var (link, pred) in preds)
+        {
+            var e = EarliestStart(link, pred.PlanStart, pred.PlanEnd, days, cal);
+            if (earliest == null || e > earliest.Value) earliest = e;
+        }
+        return earliest != null && StartsBefore(start, earliest.Value, cal) ? Place(earliest.Value, days, cal) : null;
+    }
+
     // 후행 작업이 선행 작업이 허용하는 날보다 먼저 시작하는가
     public static bool Violates(WorkLink link, WorkItem predecessor, WorkItem successor, WorkCalendar cal) =>
         StartsBefore(successor.PlanStart, EarliestStart(link, predecessor, successor, cal), cal);

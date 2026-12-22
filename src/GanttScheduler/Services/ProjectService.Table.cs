@@ -9,9 +9,13 @@ namespace GanttScheduler.Services;
 // 중간에 규칙으로 거절되면 아무것도 바꾸지 않는다. 검사·활동 이력·알림·후행 밀기는 시트에서 하나씩 저장할 때와 같다
 public record TableStageRow(string Key, int? Id, int? Version, string? Name, DateOnly? TargetDate, bool Parallel, bool Changed);
 
-// Pred: 선행 줄의 Key(없으면 선행 없음). PredKept: 선행이 2개 이상이라 표에서 고치지 않는 작업 — 지금 연결을 그대로 둔다
+// 선행 하나: 선행 줄의 Key, 유형('fs'·'ss'·'ff'), 간격(근무일)
+public record TableLink(string Key, string? Type = null, int LagDays = 0);
+
+// Links: 선행 목록(비우면 선행 없음). Fit: 선행을 고른 뒤 사람이 날짜를 고치지 않은 줄 — 미리보기가 PlanStart~PlanEnd(고르기 전 일정)를
+// 선행 뒤로 옮긴 일정을 돌려주고 화면이 그 줄에 채운다. 저장은 화면에 채워진 날짜 그대로 한다
 public record TableWorkRow(string Key, int? Id, int? Version, string StageKey, string? Title, string? Owner,
-                           DateOnly? PlanStart, DateOnly? PlanEnd, string? Pred, bool PredKept, bool Changed);
+                           DateOnly? PlanStart, DateOnly? PlanEnd, List<TableLink>? Links, bool Changed, bool Fit = false);
 
 public record TableDelete(int Id, int? Version);
 
@@ -19,9 +23,10 @@ public record TableInput(int ProjectId, List<TableStageRow>? Stages, List<TableW
                          List<TableDelete>? DeletedStages, List<TableDelete>? DeletedWorks, string? Reason = null, int? ReasonCode = null);
 
 // 표 미리보기의 한 줄: 근무일(작업), 작업 기준 목표일·간격·단계 시작 기준일(단계), 저장하면 거절될 문제
-// SuggestStart·SuggestEnd: 날짜를 비운 새 작업 줄에 넣을 일정(선행 다음 근무일 또는 단계 시작일부터 기본 기간) — 화면이 그 줄에 채운다
+// SuggestStart·SuggestEnd: 날짜를 비운 새 작업 줄에 넣을 일정(선행 다음 근무일 또는 단계 시작일부터 기본 기간), Fit 줄은 선행에 맞춘 일정 — 화면이 그 줄에 채운다
+// Fitted: Fit 줄이 선행과 겹쳐 뒤로 옮겨짐. OverStage: 그 결과 단계 목표일을 넘는 달력 일수(안 넘으면 0)
 public record TableRowCalc(string Key, int? WorkDays, DateOnly? Target, bool Auto, int? Gap, DateOnly? From, List<RowIssue> Issues,
-                           DateOnly? SuggestStart = null, DateOnly? SuggestEnd = null);
+                           DateOnly? SuggestStart = null, DateOnly? SuggestEnd = null, bool Fitted = false, int OverStage = 0);
 
 // NeedsReason: 이미 정한 목표일·목표 일정을 바꾸는 줄이 있고 계획 일정이 확정돼 있어 사유가 필요함.
 // Pushed: 저장하면 함께 밀리는(표에서 고치지 않은) 후행 작업 이름
@@ -96,18 +101,22 @@ public partial class ProjectService
         }
         var ids = works.Values.Select(w => w.Id).ToHashSet();
         p.Links.RemoveAll(l => !ids.Contains(l.PredecessorId) || !ids.Contains(l.SuccessorId));
-        foreach (var r in workRows.Where(r => !r.PredKept && works.ContainsKey(r.Key)))
+        foreach (var r in workRows.Where(r => works.ContainsKey(r.Key)))
         {
             var w = works[r.Key];
-            var kept = p.Links.FirstOrDefault(l => l.SuccessorId == w.Id);
             p.Links.RemoveAll(l => l.SuccessorId == w.Id);
-            if (r.Pred != null && works.TryGetValue(r.Pred, out var pred) && pred != w)
+            foreach (var l in LinksOf(r))
             {
-                var same = kept != null && kept.PredecessorId == pred.Id;
-                p.Links.Add(new WorkLink { PredecessorId = pred.Id, SuccessorId = w.Id, Type = same ? kept!.Type : LinkType.FS, LagDays = same ? kept!.LagDays : 0 });
+                if (!works.TryGetValue(l.Key, out var pred) || pred == w) continue;
+                Catch(IssuesOf(r.Key), WorkColumns.Predecessor, () =>
+                {
+                    Rules.ValidateLag(l.LagDays);
+                    p.Links.Add(new WorkLink { PredecessorId = pred.Id, SuccessorId = w.Id, Type = Rules.ParseLinkType(l.Type), LagDays = l.LagDays });
+                });
             }
         }
 
+        var byId = works.Values.ToDictionary(w => w.Id);
         // 날짜를 비운 작업 줄: 선행이 끝난 다음 근무일(선행이 없으면 단계 시작일)부터 기본 기간으로 잡는다. 표 순서대로 하므로
         // 이어 붙인 새 작업들은 앞 줄의 제안 일정 뒤로 차례로 놓인다
         var suggested = new Dictionary<string, (DateOnly Start, DateOnly End)>();
@@ -115,16 +124,29 @@ public partial class ProjectService
         {
             var w = works[r.Key];
             var stage = stages[r.StageKey];
-            var link = p.Links.FirstOrDefault(l => l.SuccessorId == w.Id);
-            var pred = link == null ? null : works.Values.FirstOrDefault(x => x.Id == link.PredecessorId);
-            var (start, end) = SuggestDates(p, stage, pred, DefaultWorkDays, cal);
+            var preds = p.Links.Where(l => l.SuccessorId == w.Id).Select(l => (l, byId[l.PredecessorId]));
+            var (start, end) = SuggestDates(p, stage, preds, DefaultWorkDays, cal);
             w.PlanStart = start;
             w.PlanEnd = end;
             suggested[r.Key] = (start, end);
         }
 
+        // 선행을 고른 줄: 겹치면 뒤로 옮긴다. 밀기와 같은 계산이라 이어진 줄(가 → 나 → 다)도 앞 줄이 옮겨진 일정에 맞춘다.
+        // 이미 시작했거나 완료된 단계의 작업은 옮기지 않는다
+        var fitRows = workRows.Where(r => r.Fit && r.PlanStart != null && r.PlanEnd != null && r.PlanStart <= r.PlanEnd && works.ContainsKey(r.Key)).ToList();
+        var fitted = new HashSet<string>();
+        if (fitRows.Count > 0)
+        {
+            var moves = Rules.Reschedule(p, cal, fitRows.Select(r => works[r.Key]).ToList()).ToDictionary(m => m.Work);
+            foreach (var r in fitRows)
+            {
+                if (!moves.TryGetValue(works[r.Key], out var m)) continue;
+                (m.Work.PlanStart, m.Work.PlanEnd) = (m.NewStart, m.NewEnd);
+                fitted.Add(r.Key);
+            }
+        }
+
         // 작업 줄 검사
-        var byId = works.Values.ToDictionary(w => w.Id);
         foreach (var r in workRows)
         {
             if (!works.TryGetValue(r.Key, out var w)) { IssuesOf(r.Key).Add(new("단계", "단계를 다시 선택")); continue; }
@@ -192,8 +214,10 @@ public partial class ProjectService
         {
             int? days = works.TryGetValue(r.Key, out var w) && w.PlanStart <= w.PlanEnd && (suggested.ContainsKey(r.Key) || (r.PlanStart != null && r.PlanEnd != null))
                 ? cal.WorkingDays(w.PlanStart, w.PlanEnd) : null;
-            var sug = suggested.TryGetValue(r.Key, out var x) ? x : ((DateOnly, DateOnly)?)null;
-            rows.Add(new TableRowCalc(r.Key, days, null, false, null, null, IssuesOf(r.Key), sug?.Item1, sug?.Item2));
+            var sug = suggested.TryGetValue(r.Key, out var x) ? x : r.Fit && w != null ? (w.PlanStart, w.PlanEnd) : ((DateOnly, DateOnly)?)null;
+            var target = stages.TryGetValue(r.StageKey, out var home) && !home.AutoTarget ? home.TargetDate : null;
+            var over = fitted.Contains(r.Key) && target is { } t ? Math.Max(0, w!.PlanEnd.DayNumber - t.DayNumber) : 0;
+            rows.Add(new TableRowCalc(r.Key, days, null, false, null, null, IssuesOf(r.Key), sug?.Item1, sug?.Item2, fitted.Contains(r.Key), over));
         }
         var newOwners = workRows.Select(r => (r.Owner ?? "").Trim()).Where(n => n.Length > 0 && n.Length <= Limits.UserName && !users.ContainsKey(n))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList();
@@ -210,22 +234,24 @@ public partial class ProjectService
     // 새 작업의 기본 기간(근무일) — 표에서 이름만 적은 줄, 새 작업 팝업의 처음 값
     public const int DefaultWorkDays = 5;
 
-    // 선행(끝나면 시작)이 끝난 다음 근무일, 선행이 없으면 단계 시작일부터 days 근무일. 단계 시작일(작업 시작 하한)보다 앞서지 않는다
-    private static (DateOnly Start, DateOnly End) SuggestDates(Project p, Stage stage, WorkItem? pred, int days, WorkCalendar cal)
+    // 단계 시작일(작업 시작 하한)부터 days 근무일. 선행이 있으면 선행들이 허용하는 날(끝나면 시작이면 종료 다음 근무일)부터
+    private static (DateOnly Start, DateOnly End) SuggestDates(Project p, Stage stage, IEnumerable<(WorkLink Link, WorkItem Pred)> preds, int days, WorkCalendar cal)
     {
-        var min = Rules.StageStart(p, stage);
-        var start = pred == null ? min : cal.EarliestStartAfter(pred.PlanEnd, 0);
-        if (start < min) start = min;
-        return Rules.Place(cal.NextWorkingDay(start), Math.Clamp(days, 1, 999), cal);
+        var (start, end) = Rules.Place(cal.NextWorkingDay(Rules.StageStart(p, stage)), Math.Clamp(days, 1, 999), cal);
+        return Rules.FitAfter(preds, start, end, cal) ?? (start, end);
     }
 
+    private static List<TableLink> LinksOf(TableWorkRow r) => (r.Links ?? new()).DistinctBy(l => l.Key).ToList();
+
     // 새 작업 팝업의 처음 일정: 고른 선행·기간으로 서버가 정한다(화면은 근무일을 계산하지 않는다)
-    public async Task<(DateOnly Start, DateOnly End)> SuggestWorkAsync(int stageId, int? predecessorId, int? days)
+    public async Task<(DateOnly Start, DateOnly End)> SuggestWorkAsync(int stageId, List<LinkInput>? links, int? days)
     {
         var p = await PlanGraphAsync(await ProjectOfStageAsync(stageId));
         var stage = p.Stages.First(s => s.Id == stageId);
-        var pred = predecessorId == null ? null : p.Stages.SelectMany(s => s.Works).FirstOrDefault(w => w.Id == predecessorId);
-        return SuggestDates(p, stage, pred, days ?? DefaultWorkDays, await CalendarAsync());
+        var all = Rules.AllWorks(p).ToDictionary(w => w.Id);
+        var preds = WantedLinks(p, null, links ?? new(), null).Where(x => all.ContainsKey(x.PredecessorId))
+            .Select(x => (new WorkLink { Type = x.Type, LagDays = x.LagDays }, all[x.PredecessorId]));
+        return SuggestDates(p, stage, preds, days ?? DefaultWorkDays, await CalendarAsync());
     }
 
     // ── 저장 ─────────────────────────────────────────────────────────────
@@ -318,13 +344,15 @@ public partial class ProjectService
             await _db.SaveChangesAsync();
         }
 
-        // 5. 작업: 새 작업과 고친 작업을 표 순서대로 저장한다. 선행이 아직 만들지 않은 새 줄이면 그 줄을 먼저 한다
+        // 5. 작업: 새 작업과 고친 작업을 표 순서대로 저장하되 이번에 함께 저장할 선행 줄을 먼저 한다 —
+        //    선행의 바뀐 일정·연결이 들어간 뒤라야 그 일정에 맞춘 후행이 거절되지 않는다(앞뒤를 바꿔 이은 줄 포함)
         var workIds = workRows.Where(r => r.Id != null).ToDictionary(r => r.Key, r => r.Id!.Value);
         var pending = workRows.Where(r => r.Id == null || r.Changed).ToList();
         while (pending.Count > 0)
         {
-            var next = pending.FirstOrDefault(r => r.PredKept || r.Pred == null || workIds.ContainsKey(r.Pred) || workRows.All(x => x.Key != r.Pred));
-            if (next == null) throw new RuleException("새 작업끼리 선행이 순환함. 선행 다시 선택", "predecessors");
+            var waiting = pending.Select(r => r.Key).ToHashSet();
+            var next = pending.FirstOrDefault(r => LinksOf(r).All(l => l.Key == r.Key || !waiting.Contains(l.Key)));
+            if (next == null) throw new RuleException("선행이 순환함. 선행 다시 선택", "predecessors");
             pending.Remove(next);
             if (!keyOfStage.ContainsKey(next.StageKey) || !stageIds.TryGetValue(next.StageKey, out var stageId))
                 throw new RuleException($"'{next.Title}' 의 단계를 다시 선택");
@@ -332,12 +360,12 @@ public partial class ProjectService
             var now = next.Id is { } id ? (await RequireAsync(input.ProjectId)).Stages.SelectMany(s => s.Works).First(w => w.Id == id) : null;
             // 표에 없는 칸(부담당·실적·진행률·메모)은 지금 값 그대로 보낸다
             var coOwner = now?.CoOwnerId is { } co ? await _db.Users.Where(u => u.Id == co).Select(u => u.Name).FirstOrDefaultAsync() : null;
-            List<int>? preds = next.PredKept ? null
-                : next.Pred != null && workIds.TryGetValue(next.Pred, out var predId) ? new List<int> { predId } : new List<int>();
+            var links = LinksOf(next).Where(l => l.Key != next.Key && workIds.ContainsKey(l.Key))
+                .Select(l => new LinkInput(workIds[l.Key], l.LagDays, l.Type)).ToList();
             var (_, saved) = await SaveWorkCoreAsync(new WorkInput(
                 next.Id, stageId, next.Title, next.Owner, coOwner,
                 next.PlanStart, next.PlanEnd, now?.ActualStart, now?.ActualEnd, now?.Progress ?? 0, now?.Note,
-                now == null ? null : reason, now?.Version, preds, null, null, input.ReasonCode));
+                now == null ? null : reason, now?.Version, null, null, links, input.ReasonCode));
             workIds[next.Key] = saved.Id;
         }
 
