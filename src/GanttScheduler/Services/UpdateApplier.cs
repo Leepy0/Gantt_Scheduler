@@ -337,7 +337,7 @@ public static class UpdateApplier
         var incoming = Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories)
             .Select(f => Rel(sourceDir, f)).Where(r => !Protected(r)).ToList();
         if (!incoming.Any(r => r.Equals(EntryDll, StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("새 버전 폴더에 실행 파일이 없음");
+            throw new IOException("새 버전 폴더에 실행 파일 없음");
 
         // 지금 깔려 있는 파일: 설치 때의 목록이 있으면 그것, 없으면(목록 도입 전 설치) 새 버전과 이름이 겹치는 파일만
         var installed = (ReadList(appDir) ?? incoming).Where(r => !Protected(r)).ToList();
@@ -495,7 +495,7 @@ public static class UpdateApplier
     {
         public Dictionary<string, string> Values { get; } = new();
         public List<string> Rest { get; } = new();
-        public string Get(string key) => Values.TryGetValue(key, out var v) ? v : throw new ArgumentException(key + " 값이 없음");
+        public string Get(string key) => Values.TryGetValue(key, out var v) ? v : throw new ArgumentException(key + " 값 없음");
         public string Get(string key, string fallback) => Values.TryGetValue(key, out var v) ? v : fallback;
     }
 

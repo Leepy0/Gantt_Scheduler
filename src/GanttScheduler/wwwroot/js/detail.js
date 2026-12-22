@@ -158,22 +158,29 @@
         var beyond = P.stages.reduce(function (n, s) { return n + (s.beyondWorks || 0); }, 0);
         if (beyond > 0) chips += chip('warn', 'alert', '단계 넘는 작업 ' + beyond);
 
+        var baselineBtn = '<button type="button" class="btn small" id="btn-baseline">' + icon('pin') + (P.baselineAt ? '계획 일정 다시 확정' : '계획 일정 확정') + '</button>';
+
         $('summary').innerHTML =
             '<div class="summary-top">' +
             '<div class="summary-chips">' + chips + '</div>' +
             '<div class="summary-actions">' +
             '<a class="btn small" href="' + App.url('/Projects/Edit?id=' + P.id) + '">' + icon('edit') + '수정</a>' +
-            '<button type="button" class="btn small" id="btn-clone">' + icon('copy') + '복제</button>' +
+            (P.state === 'done' ? '' : '<button type="button" class="btn small" id="btn-state">' + icon('flag') + '상태 변경</button>') +
+            // 처음 확정은 꼭 거칠 일이라 밖에 두고, 다시 확정은 가끔 하는 일이라 모바일에서는 '더 보기' 안에 둔다
+            (P.baselineAt ? '' : baselineBtn) +
+            // 데스크톱에서는 한 줄에 다 보이고(display: contents), 좁은 화면에서만 '더 보기'로 접는다 — 단추가 네 줄을 차지하던 것을 줄인다
+            '<div class="more"><button type="button" class="btn small more-btn" id="btn-more" aria-expanded="false" aria-controls="more-list">' + icon('more') + '더 보기</button>' +
+            '<div class="more-list" id="more-list">' +
             // 계획 일정 다시 확정은 담당자·관리자만 (서버가 canRebaseline 으로 알려 준다)
-            (P.baselineAt && !P.canRebaseline ? ''
-                : '<button type="button" class="btn small" id="btn-baseline">' + icon('pin') + (P.baselineAt ? '계획 일정 다시 확정' : '계획 일정 확정') + '</button>') +
+            (P.baselineAt && P.canRebaseline ? baselineBtn : '') +
+            '<button type="button" class="btn small" id="btn-clone">' + icon('copy') + '복제</button>' +
             '<a class="btn small" href="' + detailUrl('Excel') + '&id=' + P.id + '">' + icon('download') + 'Excel</a>' +
             '<a class="btn small" href="' + detailUrl('Pdf') + '&id=' + P.id + '">' + icon('download') + 'PDF</a>' +
-            // 인쇄는 데스크톱에서 쓴다 — 모바일에서는 단추 줄만 늘리므로 숨긴다
+            // 인쇄는 데스크톱에서 쓴다
             '<button type="button" class="btn small hide-sm" data-print>' + icon('print') + '인쇄</button>' +
-            (P.state === 'done' ? '' : '<button type="button" class="btn small" id="btn-state">' + icon('flag') + '상태 변경</button>') +
             // 삭제는 '정보' 탭 맨 아래에만 있으면 찾기 어려워 머리 단추 줄에도 둔다 — 같은 시트(휴지통으로 보내기)를 연다
             (P.canDelete ? '<button type="button" class="btn small danger" id="btn-delete-top">' + icon('trash') + '삭제</button>' : '') +
+            '</div></div>' +
             '</div></div>' +
             '<div class="summary-meta">' +
             meta('위치', P.corporation + (P.locationPath ? ' · ' + P.locationPath : '')) +
@@ -186,6 +193,7 @@
     }
 
     // ── 단계 진행 표시 ──────────────────────────────────────────────
+    var stepperPlaced = false;
     function renderStepper() {
         $('stepper').innerHTML = P.stages.map(function (s) {
             var ic = s.status === 'done' ? icon('check') : s.status === 'late' ? icon('alert') : s.status === 'current' ? icon('dot') : '';
@@ -197,6 +205,11 @@
                 '<span class="step-name">' + ic + esc(s.name) + '</span><span class="step-date">' + date + '</span>' +
                 (extra.length ? '<span class="step-date">' + extra.join(' · ') + '</span>' : '') + '</button>';
         }).join('');
+        // 좁은 화면에서는 단계 줄이 넘치므로 지금 단계가 보이게 민다. 저장할 때마다 다시 그려도 사용자가 민 자리는 지킨다
+        if (!stepperPlaced) {
+            stepperPlaced = true;
+            App.showInRow($('stepper'), $('stepper').querySelector('.step.late, .step.current'));
+        }
     }
 
     // ── 일정: 간트 ──────────────────────────────────────────────────
@@ -226,7 +239,7 @@
             if (w.actualEnd) {
                 bars.push({
                     from: w.actualStart, to: w.actualEnd, top: top, h: h, cls: w.doneLate ? 'over' : 'done',
-                    title: '실적 ' + w.actualStart + ' ~ ' + w.actualEnd + (w.doneLate ? ' (목표 초과)' : '')
+                    title: '실적 ' + w.actualStart + ' ~ ' + w.actualEnd + (w.doneLate ? ' (초과 완료)' : '')
                 });
             } else {
                 var end = D.max(today, w.actualStart);
@@ -264,7 +277,7 @@
                 : s.beyondWorks > 0 ? '<span class="warn" title="단계 목표일 넘는 작업 ' + s.beyondWorks + '개">' + icon('alert') + '</span>' : '';
             // 다른 과제 단계와의 연결이 어긋나면 (서버 판정). 자동으로 밀지 않는 위험 경고라 노랑 — 빨강은 지연 전용(단계 자체가 늦으면 위의 지연 표시)
             var crossBad = (s.crossLinks || []).filter(function (x) { return x.violated; });
-            if (crossBad.length) sideIcon = '<span class="warn" title="' + esc(crossBad.map(function (x) { return crossLinkText(x) + ' — ' + crossViolationText(x); }).join('\n')) + '">' + icon('link') + '</span>' + sideIcon;
+            if (crossBad.length) sideIcon = '<span class="warn" title="' + esc(crossBad.map(function (x) { return crossLinkText(x) + ' · ' + crossViolationText(x); }).join('\n')) + '">' + icon('link') + '</span>' + sideIcon;
             var sub = s.completedDate ? '완료 ' + D.md(s.completedDate) : s.targetDate ? '목표 ' + D.md(s.targetDate) : '목표일 미정';
             if (s.autoTarget) sub += ' (작업 기준)';
             if (s.parallel) sub += ' · 앞 단계와 동시';
@@ -359,7 +372,7 @@
         api('ReorderStages', {
             projectId: P.id,
             order: next.map(function (x) { return { id: x, version: stageById(x).version }; })
-        }).then(function () { App.toast('단계 순서를 바꿈'); },
+        }).then(function () { App.toast('단계 순서 변경 완료'); },
             function (err) { App.toast(err.message, 'error'); });
     }
 
@@ -415,8 +428,9 @@
                 (s.checkTotal ? chip(s.checkDone === s.checkTotal ? 'ok' : '', 'tasks', '체크 ' + s.checkDone + '/' + s.checkTotal) : '') +
                 '<span class="stage-dates">' + dates + '</span></button></div>' + warn + cross +
                 (works ? '<ul class="work-list">' + works + '</ul>' : '') +
-                '<div class="stage-foot"><button type="button" class="btn small" data-add-work="' + s.id + '">' + icon('plus') + '작업</button>' +
-                '<button type="button" class="btn small" data-add-works="' + s.id + '">' + icon('tasks') + '여러 개 추가</button></div>' +
+                // 끝난 단계에는 작업을 더할 일이 드물어 단추를 두지 않는다(위 '작업' 단추와 단계 창에서는 여전히 넣을 수 있다)
+                (s.completedDate ? '' : '<div class="stage-foot"><button type="button" class="btn small" data-add-work="' + s.id + '">' + icon('plus') + '작업</button>' +
+                '<button type="button" class="btn small" data-add-works="' + s.id + '">' + icon('tasks') + '여러 개 추가</button></div>') +
                 '</section>';
         }).join('');
         $('schedule-list').innerHTML = html || '<div class="card"><p class="empty">단계 없음</p></div>';
@@ -619,10 +633,10 @@
             ? '<div class="feed-mentions">' + a.mentions.map(function (m) { return '<span class="chip accent mention-chip">@' + esc(m.name) + '</span>'; }).join('') + '</div>'
             : '';
         var target = a.ref ? ' · <a href="#a' + a.ref + '" data-goto="' + a.ref + '">해당 댓글 보기</a>' : '';
-        var edited = a.editedAt && !a.deleted ? ' · <span class="edited" title="' + esc(App.timeFull(a.editedAt)) + ' 에 고침">(수정됨)</span>' : '';
+        var edited = a.editedAt && !a.deleted ? ' · <span class="edited" title="' + esc(App.timeFull(a.editedAt)) + ' 에 수정">(수정됨)</span>' : '';
         var actions = a.canEdit
-            ? '<span class="feed-actions no-print"><button type="button" class="btn small ghost" data-edit-comment="' + a.id + '">' + icon('edit') + '고치기</button>' +
-              '<button type="button" class="btn small ghost" data-delete-comment="' + a.id + '">' + icon('trash') + '지우기</button></span>'
+            ? '<span class="feed-actions no-print"><button type="button" class="btn small ghost" data-edit-comment="' + a.id + '">' + icon('edit') + '수정</button>' +
+              '<button type="button" class="btn small ghost" data-delete-comment="' + a.id + '">' + icon('trash') + '삭제</button></span>'
             : '';
         return '<li id="a' + a.id + '"' + (newIds[a.id] ? ' class="new"' : '') + '><span class="feed-ic ' + ic[1] + '">' + icon(ic[0]) + '</span><div>' +
             text + mentions +
@@ -825,7 +839,7 @@
         $('feed-q').value = '';
     }
 
-    // ── 댓글 고치기·지우기 (작성자만, 정해진 시간 안 — 단추는 서버가 정한 a.canEdit 일 때만 보인다) ──
+    // ── 댓글 수정·지우기 (작성자만, 정해진 시간 안 — 단추는 서버가 정한 a.canEdit 일 때만 보인다) ──
     function activityById(id) {
         return feedItems.concat(filtered.items).filter(function (a) { return a.id === id; })[0] || null;
     }
@@ -833,27 +847,27 @@
     function openCommentEdit(a) {
         var picker = null;
         App.sheet({
-            title: '댓글 고치기',
+            title: '댓글 수정',
             html: field('text', '내용', '<textarea name="text" rows="4" maxlength="' + LIM.text + '" required>' + esc(a.text) + '</textarea>') +
                 '<div data-mentions data-field="mentions"></div>' +
-                '<p class="hint">처음 남긴 글은 기록으로 남고, 목록에는 \'(수정됨)\'이 붙음. 새로 고른 사람에게만 알림이 감</p>',
+                '<p class="hint">처음 남긴 글은 기록으로 남고, 목록에는 \'(수정됨)\'이 붙음. 새로 고른 사람에게만 알림</p>',
             primary: '저장',
             onOpen: function (form) {
                 picker = Collab.mentions(form.querySelector('[data-mentions]'), form.elements.text, people, a.mentions || []);
             },
             onSubmit: async function (form) {
                 await api('EditComment', { id: a.id, text: form.elements.text.value, mentions: picker ? picker.ids() : [] });
-                App.toast('댓글을 고침');
+                App.toast('댓글 수정 완료');
             }
         });
     }
 
     async function deleteComment(a) {
-        var ok = await App.confirm({ title: '댓글 지우기', message: '이 댓글의 내용을 삭제. 목록에는 \'삭제된 댓글\'로 자리만 남음', verb: '지우기' });
+        var ok = await App.confirm({ title: '댓글 삭제', message: '이 댓글의 내용을 삭제. 목록에는 \'삭제된 댓글\'로 자리만 남음', verb: '삭제' });
         if (!ok) return;
         try {
             await api('DeleteComment', { id: a.id });
-            App.toast('댓글을 삭제함');
+            App.toast('댓글 삭제 완료');
         } catch (err) { App.toast(err.message, 'error'); }
     }
 
@@ -904,7 +918,7 @@
             try {
                 var r = await change(App.upload(App.url('/Projects/Files?handler=Upload') + compareQuery(), form));
                 if (r.attachmentId) insertAt('[이미지:' + r.attachmentId + ']');
-                App.toast('이미지 추가됨');
+                App.toast('이미지 추가 완료');
             } catch (err) { onError(err.message); }
             finally { button.disabled = false; }
         }
@@ -941,7 +955,7 @@
     // 일정 변경 사유 칸: 계획 일정을 확정한 뒤에만 받는다(서버 Rules.NeedsChangeReason 과 같은 기준). 확정 전에는 칸을 그리지 않는다
     function needsReason() { return !!P.baselineAt; }
     function reasonFieldsHtml() {
-        if (!needsReason()) return '<p class="hint" data-no-reason>계획 일정 확정 전 — 사유 없이 변경</p>';
+        if (!needsReason()) return '<p class="hint" data-no-reason>계획 일정 확정 전: 사유 없이 변경</p>';
         return field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
             reasonCodeHtml();
     }
@@ -981,7 +995,7 @@
                 '<span>' + esc(c.text) + '</span></label>' +
                 (c.done && c.doneBy ? '<span class="muted check-by">' + esc(c.doneBy) + '</span>' : '') +
                 // 완료한 단계의 완료 조건은 문구를 고치거나 지울 수 없다(서버도 거절한다)
-                (s.completedDate ? '' : '<button type="button" class="btn icon small ghost" data-edit-check="' + c.id + '" aria-label="항목 문구 고치기" title="문구 고치기">' + icon('edit') + '</button>' +
+                (s.completedDate ? '' : '<button type="button" class="btn icon small ghost" data-edit-check="' + c.id + '" aria-label="항목 문구 수정" title="문구 수정">' + icon('edit') + '</button>' +
                     '<button type="button" class="btn icon small ghost" data-del-check="' + c.id + '" aria-label="항목 삭제">' + icon('x') + '</button>') + '</li>';
         }).join('');
     }
@@ -1010,7 +1024,7 @@
     function crossChips(s) {
         return (s.crossLinks || []).map(function (x) {
             return '<a class="chip ' + (x.violated ? 'warn' : '') + '" href="' + App.url('/Projects/Detail?id=' + x.projectId) + '" title="' +
-                esc(crossLinkText(x) + (x.violated ? ' — ' + crossViolationText(x) : '')) + '" data-cross-chip>' +
+                esc(crossLinkText(x) + (x.violated ? ' · ' + crossViolationText(x) : '')) + '" data-cross-chip>' +
                 icon(x.violated ? 'alert' : 'link') + esc((x.role === 'pred' ? '선행 ' : '후행 ') + x.projectTitle + ' · ' + x.stageName) + '</a>';
         }).join('');
     }
@@ -1171,8 +1185,8 @@
             infoPane += '<div class="field"><span class="label">작업</span><div class="inline-btns">' +
                 '<button type="button" class="btn small" data-stage-add-works>' + icon('tasks') + '여러 개 추가</button></div></div>';
         }
-        var html = '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div>' +
-            (isNew ? '' : '<div data-pane="progress">' + progressPane + '</div>');
+        var html = isNew ? '<div class="form">' + infoPane + planPane + '</div>'
+            : '<div data-pane="info">' + infoPane + '</div><div data-pane="plan">' + planPane + '</div><div data-pane="progress">' + progressPane + '</div>';
 
         function stageConflict(form, sheet) {
             var cur = stageById(sid);
@@ -1206,9 +1220,10 @@
         App.sheet({
             title: isNew ? '단계 추가' : '단계 · ' + s.name,
             html: html,
-            tabs: isNew ? [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }]
+            // 새 단계는 이름과 일정뿐이라 칸을 나누지 않고 한 화면에 보인다
+            tabs: isNew ? null
                 : [{ key: 'info', label: '정보' }, { key: 'plan', label: '일정' }, { key: 'progress', label: '진행' }],
-            tab: 'info',
+            tab: isNew ? null : 'info',
             forceTab: isNew ? null : tab,
             tabKey: isNew ? null : 'sheet.tab.stage',
             primary: isNew ? '추가' : '저장',
@@ -1360,7 +1375,7 @@
                         var edit = e.target.closest('[data-edit-check]');
                         if (edit) editCheck(+edit.dataset.editCheck);
                     });
-                    // 문구 고치기: 그 줄을 입력칸으로 바꾸고 Enter·저장으로 보낸다(Esc·취소는 되돌림). 서버가 '옛 → 새' 이력을 남긴다
+                    // 문구 수정: 그 줄을 입력칸으로 바꾸고 Enter·저장으로 보낸다(Esc·취소는 되돌림). 서버가 '옛 → 새' 이력을 남긴다
                     var editCheck = function (id) {
                         var row = checksEl.querySelector('[data-check-row="' + id + '"]');
                         var cur = stageById(sid);
@@ -1475,7 +1490,7 @@
                     reason: f.reason ? f.reason.value : null, reasonCode: f.reason ? reasonCodeOf(form) : null, cascade: f.cascade ? f.cascade.checked : false,
                     cascadeWorks: f.cascadeWorks ? f.cascadeWorks.checked : false, version: s.version
                 });
-                App.toast('목표일을 변경함');
+                App.toast('목표일 변경 완료');
             }
         });
     }
@@ -1541,7 +1556,7 @@
                 var f = form.elements;
                 await api('SaveWork', workPayload(w, { planStart: f.planStart.value || null, planEnd: f.planEnd.value || null,
                     reason: f.reason ? f.reason.value : null, reasonCode: f.reason ? reasonCodeOf(form) : null }));
-                App.toast('목표 일정을 변경함');
+                App.toast('목표 일정 변경 완료');
             }
         });
     }
@@ -1556,7 +1571,7 @@
             wide: true,
             draftKey: 'replan.' + P.id,
             html: '<p class="hint">예측이 목표보다 늦은 미착수 작업을 예측대로 옮김. ' +
-                '진행 중·완료 작업은 그대로.</p>' +
+                '진행 중·완료 작업은 그대로</p>' +
                 '<div data-replan-preview></div>' +
                 field('reason', '재계획 사유', '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유" required></textarea>') +
                 reasonCodeHtml(),
@@ -1577,12 +1592,12 @@
             onClose: function () { if (preview) preview.stop(); },
             onSubmit: async function (form) {
                 var r = preview && preview.result();
-                if (!r || !r.moved.length) { App.toast('옮길 작업이 없음'); return false; }
+                if (!r || !r.moved.length) { App.toast('옮길 작업 없음'); return false; }
                 await api('Replan', {
                     projectId: P.id, reason: form.elements.reason.value, reasonCode: reasonCodeOf(form), version: P.version,
                     rows: r.moved.map(function (m) { return { workId: m.id, version: m.version, planStart: m.newStart, planEnd: m.newEnd }; })
                 });
-                App.toast('작업 ' + r.moved.length + '건 옮김');
+                App.toast('작업 ' + r.moved.length + '건 이동 완료');
             }
         });
     }
@@ -1751,7 +1766,7 @@
             '</div><span class="hint" data-plan-hint></span>' +
             (isNew ? '' : '<div data-reason hidden>' +
                 field('reason', '변경 사유' + helpQ('reason', '목표일 변경 사유'), '<textarea name="reason" rows="2" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>') + reasonCodeHtml() + '</div>') +
-            '<div class="field" data-field="predecessors"><span class="label">선행 <span class="opt">선택</span>' + helpQ('links', '의존 관계 — 유형과 간격') + '</span>' +
+            '<div class="field" data-field="predecessors"><span class="label">선행 <span class="opt">선택</span>' + helpQ('links', '의존 관계: 유형과 간격') + '</span>' +
             '<label class="check pre-other"><input type="checkbox" data-pre-other />다른 단계 표시</label>' +
             preHtml + '<span class="hint" data-pre-picked hidden></span></div>' +
             // 저장 전 미리보기: 근무일 수·휴일 안내, 함께 밀리는 후행 작업, 단계 예상 종료, 저장이 막히는 이유 (서버 계산)
@@ -1787,11 +1802,11 @@
                 field('planEnd', '목표 종료', '<input type="date" name="planEnd" data-range-end="plan" required value="' + planEnd + '" />') +
                 '</div><span class="hint" data-plan-hint></span> <span class="hint" data-stage-window></span>' +
                 '<div data-work-preview></div>' +
-                '<details class="more-fields" data-more><summary>' + icon('plus') + '자세히 — 단계 · 부담당 · 메모 · 선행 여러 개</summary><div class="form">' +
+                '<details class="more-fields" data-more><summary>' + icon('plus') + '자세히: 단계 · 부담당 · 메모 · 선행 여러 개</summary><div class="form">' +
                 field('stageId', '단계', '<select name="stageId">' + stageOptions + '</select>') +
                 field('coOwner', '부담당', '<input name="coOwner" maxlength="' + LIM.userName + '" list="dl-users" autocomplete="off" />', true) +
                 field('note', '메모', '<textarea name="note" rows="2" maxlength="' + LIM.workNote + '"></textarea>', true) +
-                '<div class="field" data-field="predecessors"><span class="label">선행 여러 개 <span class="opt">선택</span>' + helpQ('links', '의존 관계 — 유형과 간격') + '</span>' +
+                '<div class="field" data-field="predecessors"><span class="label">선행 여러 개 <span class="opt">선택</span>' + helpQ('links', '의존 관계: 유형과 간격') + '</span>' +
                 '<label class="check pre-other"><input type="checkbox" data-pre-other />다른 단계 표시</label>' +
                 preHtml + '<span class="hint" data-pre-picked hidden></span></div>' +
                 '</div></details></div>' +
@@ -1816,9 +1831,9 @@
         }
         function quickPreHtml(stageId, selected) {
             var list = stageWorksOf(stageId);
-            return '<option value="">없음 — 단계 시작일부터</option>' + list.map(function (x) {
+            return '<option value="">없음(단계 시작일부터)</option>' + list.map(function (x) {
                 return '<option value="' + x.id + '"' + (x.id === selected ? ' selected' : '') + '>' + esc(x.title) + ' 뒤 (' + D.md(x.planEnd) + ' 종료)</option>';
-            }).join('') + '<option value="many" hidden>여러 개 — 자세히에서 고름</option>';
+            }).join('') + '<option value="many" hidden>여러 개(자세히에서 선택)</option>';
         }
         function bindNewWork(form, sheet, f) {
             var sel = f.quickPre;
@@ -2185,7 +2200,7 @@
             options.map(function (o, i) {
                 return '<label class="choice"><input type="radio" name="state" value="' + o[0] + '"' + ((preset ? o[0] === preset : i === 0) ? ' checked' : '') + ' /><span>' + o[1] + '</span></label>';
             }).join('') + '</div></div>' +
-            field('reason', '사유', '<textarea name="reason" rows="3" maxlength="' + LIM.reason + '" placeholder="사유 (보류·중단 필수)"></textarea>');
+            field('reason', '사유 <span class="opt">보류·중단 필수</span>', '<textarea name="reason" rows="3" maxlength="' + LIM.reason + '" placeholder="사유"></textarea>');
 
         var opened = P.state;
         App.sheet({
@@ -2202,7 +2217,7 @@
             },
             onSubmit: async function (form) {
                 await api('State', { projectId: P.id, state: form.elements.state.value, reason: form.elements.reason.value, version: P.version });
-                App.toast('상태를 변경함');
+                App.toast('상태 변경 완료');
             }
         });
     }
@@ -2284,7 +2299,7 @@
             },
             onSubmit: async function (form) {
                 await api('Baseline', { id: P.id, reason: form.elements.reason.value, version: opened });
-                App.toast('계획 일정을 다시 확정 완료');
+                App.toast('계획 일정 재확정 완료');
             }
         });
     }
@@ -2430,7 +2445,7 @@
         if (typeof saved !== 'string' || !saved.trim()) return;
         var note = document.createElement('div');
         note.className = 'form-note draft-note';
-        note.innerHTML = icon('edit') + '<span>저장하지 않은 진행 내용이 있음</span><span class="spacer"></span>' +
+        note.innerHTML = icon('edit') + '<span>저장하지 않은 진행 내용 있음</span><span class="spacer"></span>' +
             '<button type="button" class="btn small" data-draft-restore>복원</button>' +
             '<button type="button" class="btn small ghost" data-draft-drop>버리기</button>';
         $('comment-form').insertBefore(note, $('comment-form').firstChild);
@@ -2470,7 +2485,7 @@
         }, 300);
     });
 
-    // 활동 목록 안의 단추: 댓글 고치기·지우기, '해당 댓글 보기'
+    // 활동 목록 안의 단추: 댓글 수정·지우기, '해당 댓글 보기'
     $('feed').addEventListener('click', function (e) {
         var t;
         if ((t = e.target.closest('[data-edit-comment]'))) { var a = activityById(+t.dataset.editComment); if (a) openCommentEdit(a); }
@@ -2520,7 +2535,7 @@
             form.append('file', file);
             await change(App.upload(App.url('/Projects/Files?handler=Upload') + compareQuery(), form));
             input.value = '';
-            App.toast('올림');
+            App.toast('업로드 완료');
         } catch (err) {
             App.toast(err.message, 'error');
         } finally {
@@ -2568,7 +2583,7 @@
         el.classList.toggle('alarm', kind === 'deleted');
         if (kind === 'changed') {
             el.innerHTML = icon('refresh') + '<span>다른 사용자가 이 과제를 바꿈</span>' +
-                '<button type="button" class="btn small" data-banner-refresh>새로 고침</button>';
+                '<button type="button" class="btn small" data-banner-refresh>새로고침</button>';
             el.querySelector('[data-banner-refresh]').addEventListener('click', function () {
                 reload().catch(function (err) {
                     if (err.status === 404) showBanner('deleted'); else App.toast(err.message, 'error');

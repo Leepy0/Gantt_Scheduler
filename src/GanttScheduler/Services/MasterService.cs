@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GanttScheduler.Services;
 
 // 관리 화면 공통 노드 — 종류(kind)마다 쓰는 부가 필드만 채운다.
-// DefaultWorkDays·Lead: 단계 템플릿의 기본 기간과 그 옆에 보이는 과거 리드타임 힌트(Reporting.StageLeadHints — 표본이 적으면 null)
+// DefaultWorkDays·Lead: 기본 단계의 기본 기간과 그 옆에 보이는 과거 리드타임 힌트(Reporting.StageLeadHints — 표본이 적으면 null)
 public record MasterNode(
     int Id, int? ParentId, int Level, string Name, bool Active, int Sort,
     string? Country = null, int? OceanLeadDays = null, string? Kind = null,
@@ -37,8 +37,8 @@ public record MasterSave(
 // ToId: 끌어 놓기 — 그 항목의 자리로 옮긴다(없으면 Dir 로 한 칸)
 public record MasterRef(string Kind, int Level, int Id, int Dir, bool? Active = null, int? ToId = null);
 
-// 기준 정보(계층·유형·단계 템플릿·체크리스트·기기·용기·협력사·조직·사용자·공휴일) 관리.
-// 유형 트리는 1 유형 → 2 단계 템플릿 → 3 체크 항목이고, 단계 템플릿 아래의 기본 작업은 4 로 둔다(관리 화면은 단계 아래 따로 그린다)
+// 기준 정보(계층·유형·기본 단계·체크리스트·기기·용기·협력사·조직·사용자·공휴일) 관리.
+// 유형 트리는 1 유형 → 2 기본 단계 → 3 체크 항목이고, 기본 단계 아래의 기본 작업은 4 로 둔다(관리 화면은 단계 아래 따로 그린다)
 public partial class MasterService
 {
     public const int LocationDepth = 4;
@@ -363,7 +363,7 @@ public partial class MasterService
                 if (input.Id == null)
                 {
                     if (input.ParentId == null) throw new RuleException("단계를 먼저 선택");
-                    // 다른 화면에서 지운 단계 템플릿에 더하면 FK 오류(500)가 난다 — 먼저 있는지 본다
+                    // 다른 화면에서 지운 기본 단계에 더하면 FK 오류(500)가 난다 — 먼저 있는지 본다
                     await RequireParentAsync(_db.StageTemplates.Where(t => t.Id == input.ParentId.Value), "단계");
                     var siblings = await _db.TemplateCheckItems.Where(t => t.StageTemplateId == input.ParentId.Value).ToListAsync();
                     e = new TemplateCheckItem { StageTemplateId = input.ParentId.Value, SortOrder = NextSort(siblings.Select(s => s.SortOrder)) };
@@ -401,7 +401,7 @@ public partial class MasterService
                 e.Kind = stageKind;
                 e.DefaultWorkDays = input.DefaultWorkDays;
                 e.Parallel = parallel;
-                LogSave("stage", e, () => e.Id, "단계 템플릿", name);
+                LogSave("stage", e, () => e.Id, "기본 단계", name);
                 break;
             }
 
@@ -590,7 +590,7 @@ public partial class MasterService
         await _db.SaveChangesAsync();
     }
 
-    // 사용 중지/다시 사용: 요청에 실린 원하는 상태(Active)로 맞춘다. 단계 템플릿·체크 항목·공휴일은 과제가 참조하지 않으므로 바로 삭제한다
+    // 사용 중지/다시 사용: 요청에 실린 원하는 상태(Active)로 맞춘다. 기본 단계·체크 항목·공휴일은 과제가 참조하지 않으므로 바로 삭제한다
     public async Task ToggleAsync(MasterRef r)
     {
         RequireAdmin();
@@ -641,7 +641,7 @@ public partial class MasterService
                 foreach (var w in e.Works) w.PredecessorTemplateWorkId = null;
                 _db.TemplateWorks.RemoveRange(e.Works);
                 _db.StageTemplates.Remove(e);
-                LogToggle("stage", e.Id, "단계 템플릿", e.Name, null, null);
+                LogToggle("stage", e.Id, "기본 단계", e.Name, null, null);
                 break;
             }
             case "org":
@@ -738,7 +738,7 @@ public partial class MasterService
     {
         RequireAdmin();
         var lines = (text ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 한 줄에 '2028-01-01 신정'처럼 날짜와 이름 하나씩", "text");
+        if (lines.Count == 0) throw new RuleException("붙여넣을 내용 입력. 한 줄에 '2028-01-01 신정'처럼 날짜와 이름 하나씩", "text");
         if (lines.Count > MaxPasteLines) throw new RuleException($"한 번에 {MaxPasteLines}줄까지 넣을 수 있음", "text");
 
         var parsed = new List<(DateOnly Date, string Name)>();
@@ -792,10 +792,10 @@ public partial class MasterService
             violations += broken;
         }
         LastImpact = (titles.Count, violations);
-        if (titles.Count == 0) return "일정에 걸리는 진행 과제가 없음";
+        if (titles.Count == 0) return "일정에 걸리는 진행 과제 없음";
         var names = string.Join(", ", titles.Take(3)) + (titles.Count > 3 ? $" 외 {titles.Count - 3}건" : "");
         return $"영향받는 진행 과제 {titles.Count}건({names})" +
-            (violations > 0 ? $" · 선행 관계를 어기게 된 작업 {violations}건 — 과제 상세에서 일정 확인" : " — 근무일 기간과 지연 일수가 바뀔 수 있음");
+            (violations > 0 ? $" · 선행 관계를 어기게 된 작업 {violations}건, 과제 상세에서 일정 확인" : " (근무일 기간·지연 일수가 바뀔 수 있음)");
     }
 
     // 마지막 공휴일 변경의 영향 (진행 과제 수, 새 의존 위반 작업 수) — 시험용
@@ -817,7 +817,7 @@ public partial class MasterService
         if (addr == null)
         {
             _db.UserAddresses.Add(new UserAddress { Ip = ip, UserId = user.Id, LastSeenAt = _clock.UtcNow });
-            _changes.Add("ip", user.Id, $"IP 연결: {user.Name} — {ip}", null, ip);
+            _changes.Add("ip", user.Id, $"IP 연결: {user.Name} · {ip}", null, ip);
         }
         else addr.LastSeenAt = _clock.UtcNow;
         await _db.SaveChangesAsync();
@@ -831,7 +831,7 @@ public partial class MasterService
         // 자기 기기의 연결을 끊으면 관리자 이름으로 다시 연결할 수 없어 스스로 잠긴다
         if (addr.Ip == _me.Ip) throw new RuleException("지금 쓰고 있는 기기의 IP 는 해제할 수 없음", "ip");
         _db.UserAddresses.Remove(addr);
-        _changes.Add("ip", addr.UserId, $"IP 연결 해제: {addr.User?.Name} — {addr.Ip}", addr.Ip, null);
+        _changes.Add("ip", addr.UserId, $"IP 연결 해제: {addr.User?.Name} · {addr.Ip}", addr.Ip, null);
         await _db.SaveChangesAsync();
     }
 
@@ -883,7 +883,7 @@ public partial class MasterService
             {
                 var e = await _db.StageTemplates.FirstOrDefaultAsync(x => x.Id == r.Id) ?? throw NotFound();
                 var siblings = await _db.StageTemplates.Where(x => x.CategoryId == e.CategoryId).ToListAsync();
-                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("stage", e.Id, "단계 템플릿", e.Name, r.Dir);
+                if (Swap(siblings.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList(), e, r.Dir, (x, v) => x.SortOrder = v, x => x.Id == r.ToId)) LogMove("stage", e.Id, "기본 단계", e.Name, r.Dir);
                 break;
             }
             case "org":
@@ -948,7 +948,7 @@ public partial class MasterService
         return true;
     }
 
-    // 단계 템플릿 아래 기본 작업 추가·수정. 선행은 같은 단계 템플릿의 다른 작업만 — 순환은 막는다
+    // 기본 단계 아래 기본 작업 추가·수정. 선행은 같은 기본 단계의 다른 작업만 — 순환은 막는다
     private async Task SaveTemplateWorkAsync(MasterSave input, string title)
     {
         var offset = input.OffsetWorkDays ?? 0;
@@ -993,7 +993,7 @@ public partial class MasterService
         LogSave("templateWork", e, () => e.Id, "기본 작업", title);
     }
 
-    // 단계 템플릿 기본 기간 옆의 참고값 — 완료된 과제의 같은 유형·같은 이름 단계 리드타임(근무일). 완료 과제만 읽는다
+    // 기본 단계 기본 기간 옆의 참고값 — 완료된 과제의 같은 유형·같은 이름 단계 리드타임(근무일). 완료 과제만 읽는다
     private async Task<Dictionary<(int CategoryId, string Stage), StageLeadHint>> LeadHintsAsync()
     {
         var done = await _db.LiveProjects.AsNoTracking().Include(p => p.Stages).Where(p => p.State == ProjectState.Done).ToListAsync();
@@ -1036,7 +1036,7 @@ public partial class MasterService
         _diff.Clear();
     }
 
-    // 순서 이동 한 줄 — 단계 템플릿 순서는 새 과제의 단계 순서가 된다
+    // 순서 이동 한 줄 — 기본 단계 순서는 새 과제의 단계 순서가 된다
     private void LogMove(string kind, int id, string what, string name, int dir) =>
         _changes.Add(kind, id, $"{what} 순서 {(dir < 0 ? "위로" : "아래로")}: {name}");
 
@@ -1052,7 +1052,7 @@ public partial class MasterService
     private static async Task RequireParentAsync<T>(IQueryable<T> parent, string what)
     {
         if (!await parent.AnyAsync())
-            throw new RuleException($"{what}을(를) 찾을 수 없음. 다른 화면에서 지웠을 수 있으니 새로고침");
+            throw new RuleException($"{what}을(를) 찾을 수 없음. 다른 화면에서 삭제했을 수 있음. 새로고침");
     }
 
     private static TEnum ParseEnum<TEnum>(string? value, TEnum fallback) where TEnum : struct, Enum =>

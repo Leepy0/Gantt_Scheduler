@@ -161,7 +161,7 @@ window.Gantt = (function () {
         body.appendChild(pad);
 
         // ── 행 ──
-        if (rows.length === 0) body.appendChild(el('div', 'g-empty', esc(opts.empty || '표시할 일정이 없음')));
+        if (rows.length === 0) body.appendChild(el('div', 'g-empty', esc(opts.empty || '표시할 일정 없음')));
 
         var suppressClick = false;     // 드래그 직후의 클릭은 행 클릭으로 치지 않는다
         var geometry = {};             // 행 key → { top, anchor: {x1, x2, y} } (의존선용)

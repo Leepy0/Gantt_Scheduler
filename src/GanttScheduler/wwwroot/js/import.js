@@ -57,7 +57,7 @@
         }
         if (pv.newUsers.length) {
             html += '<p class="form-warn" data-import-new-users>' + icon('user') + '<span>새로 만들 담당자 ' + pv.newUsers.length + '명: ' + esc(pv.newUsers.join(', ')) +
-                ' — 사용자 목록에 없는 이름. 오타가 아닌지 확인</span></p>';
+                ' · 사용자 목록에 없는 이름, 오타 확인</span></p>';
         }
 
         if (pv.projects.length) {
@@ -139,7 +139,7 @@
         App.busy(runBtn, async function () {
             try {
                 var r = await App.upload(url('Import'), body(last.file, { confirmNewUsers: confirmBox.checked ? 'true' : 'false' }));
-                App.toast('과제 ' + r.result.projects + '건' + (r.result.works ? ', 작업 ' + r.result.works + '건' : '') + '을 가져옴');
+                App.toast('과제 ' + r.result.projects + '건' + (r.result.works ? ', 작업 ' + r.result.works + '건' : '') + ' 가져오기 완료');
                 window.location.href = r.redirect;
             } catch (err) {
                 previewEl.insertAdjacentHTML('afterbegin', '<p class="form-error" role="alert">' + icon('alert') + '<span>' + esc(err.message) + '</span></p>');

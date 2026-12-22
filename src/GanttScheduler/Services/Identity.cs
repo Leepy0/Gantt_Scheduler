@@ -226,7 +226,7 @@ public class UserService
         if (firstAdmin) Changes.Add("user", () => user.Id, $"관리자 지정(첫 관리자): {name}", "일반", "관리자", actor: user);
         // 이 IP 가 처음이거나 다른 사람에게서 넘어왔다 — 기존 사용자에 새 IP 를 붙인 경우만(새 사용자는 등록 줄에 IP 가 있다)
         if (user.Id != 0 && addr?.UserId != user.Id)
-            Changes.Add("ip", user.Id, $"IP 연결(이름 등록 화면): {name} — {ip}" + (linkedTo == null ? "" : $" ({linkedTo} 님에게서 옮김)"), linkedTo, name, actor: user);
+            Changes.Add("ip", user.Id, $"IP 연결(이름 등록 화면): {name} · {ip}" + (linkedTo == null ? "" : $" ({linkedTo} 님에게서 옮김)"), linkedTo, name, actor: user);
 
         // 새 사용자는 아직 Id 가 없으므로 내비게이션으로 연결해 한 번에 저장한다
         if (addr == null)
@@ -248,10 +248,10 @@ public class UserService
         if (addr?.User is not { IsAdmin: true, IsActive: true } admin) return null;
         var otherAdmin = await _db.Users.AnyAsync(u => u.IsAdmin && u.IsActive && u.Id != admin.Id);
         var otherDevice = await _db.UserAddresses.AnyAsync(a => a.UserId == admin.Id && a.Ip != ip);
-        var back = otherAdmin ? "되돌리려면 다른 관리자가 관리 > 사용자에서 이 IP 를 다시 연결해야 함"
-            : otherDevice ? $"되돌리려면 {admin.Name} 님이 연결된 다른 기기에서 관리 > 사용자로 이 IP 를 다시 연결해야 함"
-            : "관리자가 혼자이고 연결된 다른 기기도 없어 서버 콘솔의 admin 명령으로만 되돌릴 수 있음";
-        return $"이 기기는 관리자 {admin.Name} 님에 연결돼 있음. 다른 이름으로 바꾸면 {admin.Name} 님은 이 기기에서 다시 관리자로 돌아올 수 없음. {back}";
+        var back = otherAdmin ? "복구: 다른 관리자가 관리 > 사용자에서 이 IP 다시 연결"
+            : otherDevice ? $"복구: {admin.Name} 의 다른 기기에서 관리 > 사용자로 이 IP 다시 연결"
+            : "복구: 서버 콘솔의 admin 명령만 가능(다른 관리자·기기 없음)";
+        return $"관리자 {admin.Name} 연결 기기. 이름을 바꾸면 이 기기에서 관리자 복귀 불가. {back}";
     }
 
     // 'OOO 님이 맞습니까?'에 맞다고 답한 경우 — 이 IP 연결을 다시 쓰는 것으로 기록한다.

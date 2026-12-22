@@ -53,10 +53,10 @@
                 '<div class="embed-actions">' +
                 '<button type="button" class="btn primary" data-copy="tag">' + App.icon('copy') + '태그 복사</button>' +
                 '<button type="button" class="btn" data-copy="url">' + App.icon('link') + '주소 복사</button>' +
-                '<span class="muted">태그는 사이트 본문 HTML 에 붙여 넣음. 높이는 내용에 맞춰 자동으로 바뀜</span></div>' +
+                '<span class="muted">태그는 사이트 본문 HTML 에 붙여넣기. 높이 자동 맞춤</span></div>' +
                 // 클립보드가 막힌 환경(http 사내망의 일부 브라우저)에서만 글을 보여 직접 복사하게 한다
                 '<div class="field" data-copy-fallback hidden><span class="label">복사가 막혀 있음. 아래 글을 Ctrl+C 로 복사</span><textarea readonly rows="4"></textarea></div>' +
-                '<p class="form-note">' + App.icon('alert') + '<span>사내 사이트 어디에나 넣을 수 있음(관리자가 넣을 수 있는 사이트를 제한했다면 그 사이트만). 읽기 전용이며 바뀐 내용은 30초 안에 반영됨</span></p>' +
+                '<p class="form-note">' + App.icon('alert') + '<span>사내 사이트에 삽입 가능(관리자 제한 시 허용 사이트만) · 읽기 전용 · 30초마다 반영</span></p>' +
                 '</div>',
             onOpen: function (f, sh) { form = f; sheet = sh; wire(); },
         });

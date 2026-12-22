@@ -48,7 +48,7 @@
                     </label>
                 }
             </div>
-            <span class="hint">유형별 기본 단계 생성. 등록 후 변경 불가.</span>
+            <span class="hint">유형별 기본 단계 생성. 등록 후 변경 불가</span>
         }
         else
         {
@@ -65,7 +65,7 @@
             <select data-level="3" aria-label="라인"></select>
             <select data-level="4" aria-label="층"></select>
         </div>
-        <span class="hint">법인은 필수, 나머지는 아는 데까지 선택함</span>
+        <span class="hint">법인 필수, 나머지 선택</span>
         <partial name="_ConflictNote" model="@(Model.Changed.GetValueOrDefault("locationId") ?? "")" />
     </div>
 

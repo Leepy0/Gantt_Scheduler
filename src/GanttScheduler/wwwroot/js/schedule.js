@@ -48,7 +48,7 @@
             if (s.works.length) meta.push('작업 ' + s.works.length);
             // 목표일을 작업 일정에 맞추는 단계는 서버가 정하므로 칸을 잠근다(단계 창에서 풀 수 있다)
             var locked = s.autoTarget && s.works.length > 0;
-            var auto = locked ? ' disabled title="작업 일정에 맞춤 — 단계 창에서 끄면 직접 정함"' : '';
+            var auto = locked ? ' disabled title="작업 일정에 맞춤(단계 창에서 해제)"' : '';
             if (locked) meta.push('작업 기준');
             return '<div class="sched-row" data-stage="' + s.id + '">' +
                 '<div class="sched-name"><span class="sched-title">' + label + '</span>' +
@@ -224,7 +224,7 @@
             },
             onSubmit: async function (f) {
                 var rows = changedRows();
-                if (!rows.length) { App.toast('바꾼 날짜가 없음'); return; }
+                if (!rows.length) { App.toast('바꾼 날짜 없음'); return; }
                 await ctx.api('SaveSchedule', { projectId: P.id, rows: rows, reason: f.elements.reason.value,
                     reasonCode: f.elements.reasonCode && f.elements.reasonCode.value && f.elements.reason.value ? +f.elements.reasonCode.value : null });
                 App.toast('단계 일정 ' + rows.length + '개 저장 완료');

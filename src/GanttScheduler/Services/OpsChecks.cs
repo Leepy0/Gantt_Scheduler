@@ -123,18 +123,18 @@ public class OpsChecks
         const string name = "메일 요약";
         var o = NotifyOptions.From(_cfg);
         if (!o.Enabled)
-            return new CheckResult("mail", name, CheckLevel.Ok, "꺼짐 — 알림은 화면의 종에서만 봄" + (o.Smtp.Configured ? " (메일 서버는 설정됨)" : ""));
+            return new CheckResult("mail", name, CheckLevel.Ok, "꺼짐. 알림은 화면의 종에서만 봄" + (o.Smtp.Configured ? " (메일 서버는 설정됨)" : ""));
         if (!o.Smtp.Configured)
             return new CheckResult("mail", name, CheckLevel.Warn, "Notify:Enabled 가 켜져 있는데 메일 서버(Notify:Smtp:Host·From)가 비어 있음",
                 "appsettings 의 Notify:Smtp 를 채우고 서버를 다시 시작");
         var last = NotifyState.Load(AppPaths.Notify(_cfg, Root));
         var where = $"{o.Smtp.Host}:{o.Smtp.Port} · 근무일 {o.DailyHour}시(한국 시간)";
-        if (last == null) return new CheckResult("mail", name, CheckLevel.Ok, where + " — 아직 보낸 적 없음", null, "/Admin");
+        if (last == null) return new CheckResult("mail", name, CheckLevel.Ok, where + " · 아직 보낸 적 없음", null, "/Admin");
         if (last.Failed > 0)
             return new CheckResult("mail", name, CheckLevel.Warn,
                 $"{last.Date:MM-dd} 요약에서 {last.Failed}명에게 보내지 못함: " + Redact.Secrets(last.Error ?? ""),
                 "관리 > 사용자에서 시험 메일로 메일 서버 설정 확인", "/Admin");
-        return new CheckResult("mail", name, CheckLevel.Ok, $"{where} — 마지막 {last.Date:MM-dd} {last.Sent}명에게 보냄");
+        return new CheckResult("mail", name, CheckLevel.Ok, $"{where} · 마지막 {last.Date:MM-dd} {last.Sent}명에게 보냄");
     }
     public async Task<CheckResult> DbRoundTripAsync(CancellationToken ct)
     {
@@ -315,14 +315,14 @@ public class OpsChecks
         return regular == null
             ? new CheckResult("pdf", "PDF 한글 글꼴", CheckLevel.Warn, "PDF 에 쓸 한글 글꼴(TTF)을 찾지 못함. PDF 내보내기가 실패함",
                 "설정 Pdf:Font(굵게: Pdf:FontBold)에 글꼴 파일 경로 지정. Windows 는 맑은 고딕(malgun.ttf), Linux 는 나눔고딕(fonts-nanum)을 자동 탐색")
-            : new CheckResult("pdf", "PDF 한글 글꼴", CheckLevel.Ok, regular + (bold == null ? " (굵은 글꼴 없음 — 보통 글꼴을 굵게 흉내 냄)" : ""));
+            : new CheckResult("pdf", "PDF 한글 글꼴", CheckLevel.Ok, regular + (bold == null ? " (굵은 글꼴 없음, 보통 글꼴을 굵게 흉내 냄)" : ""));
     }
 
     public CheckResult UpdateSource()
     {
         const string name = "업데이트 확인";
         var st = UpdateStatus;
-        if (st.Channel is not ("release" or "dev")) return new CheckResult("update", name, CheckLevel.Ok, $"{st.ChannelName} — 스스로 교체하지 않음. 받아 오는 곳: {st.Source}");
+        if (st.Channel is not ("release" or "dev")) return new CheckResult("update", name, CheckLevel.Ok, $"{st.ChannelName} · 스스로 교체하지 않음. 받아 오는 곳: {st.Source}");
         if (!_updates.SourceConfigured)
             return new CheckResult("update", name, CheckLevel.Warn, "Update:Source 가 비어 있어 새 버전을 확인하지 않음", "배포 파일을 직접 올려 적용하거나 Update:Source 지정", "/Admin/Update");
         if (st.CheckError != null)
@@ -332,8 +332,8 @@ public class OpsChecks
                 $"{st.Source}: {st.CheckError}" + (since == null ? "" : $" ({KoreaClock.ToKst(since.Value):MM-dd HH:mm} 부터 실패)"), st.CheckFix, "/Admin/Update");
         }
         return st.CheckedAt == null
-            ? new CheckResult("update", name, CheckLevel.Ok, $"{st.Source} — 아직 확인하지 않음", null, "/Admin/Update")
-            : new CheckResult("update", name, CheckLevel.Ok, $"{st.Source} — 마지막 확인 {KoreaClock.ToKst(st.CheckedAt.Value):MM-dd HH:mm} (한국 시간) 성공", null, "/Admin/Update");
+            ? new CheckResult("update", name, CheckLevel.Ok, $"{st.Source} · 아직 확인하지 않음", null, "/Admin/Update")
+            : new CheckResult("update", name, CheckLevel.Ok, $"{st.Source} · 마지막 확인 {KoreaClock.ToKst(st.CheckedAt.Value):MM-dd HH:mm} (한국 시간) 성공", null, "/Admin/Update");
     }
 
     public CheckResult Signature()
@@ -341,7 +341,7 @@ public class OpsChecks
         var st = UpdateStatus;
         return st.SignatureCheck
             ? new CheckResult("signature", "배포 파일 서명 확인", CheckLevel.Ok, "켜짐 · 공개키 " + st.KeyId)
-            : new CheckResult("signature", "배포 파일 서명 확인", CheckLevel.Warn, "꺼짐 — 이 빌드에는 공개키가 없어 배포 파일의 출처를 확인하지 않고 SHA-256 으로 손상만 확인함",
+            : new CheckResult("signature", "배포 파일 서명 확인", CheckLevel.Warn, "꺼짐. 공개키 없는 빌드라 출처 확인 없이 SHA-256 손상 확인만 함",
                 "README 의 '서명 키' 절차로 키를 만들어 정식 배포하면 켜짐");
     }
 
@@ -350,11 +350,11 @@ public class OpsChecks
         const string name = "첨부 파일";
         var summary = $"{a.Count}개 · {Size(a.DbBytes)} (디스크 {a.DiskFiles}개 · {Size(a.DiskBytes)})";
         if (a.MissingCount > 0)
-            return new CheckResult("attachments", name, CheckLevel.Warn, $"{summary} — 파일이 없는 첨부 {a.MissingCount}개(내려받기가 안 됨)" + (a.OrphanCount > 0 ? $", 기록 없는 파일 {a.OrphanCount}개" : ""),
+            return new CheckResult("attachments", name, CheckLevel.Warn, $"{summary} · 파일이 없는 첨부 {a.MissingCount}개(내려받기가 안 됨)" + (a.OrphanCount > 0 ? $", 기록 없는 파일 {a.OrphanCount}개" : ""),
                 "첨부 저장소(Storage:Path)를 옮겼거나 DB 만 복원했다면, 백업의 파일 묶음(uploads)을 함께 복원(docs/OPERATIONS.md)");
         if (a.OrphanCount > 0)
-            return new CheckResult("attachments", name, CheckLevel.Warn, $"{summary} — 기록 없는 파일 {a.OrphanCount}개({Size(a.OrphanBytes)})",
-                "아래 '고아 파일 정리'로 지울 수 있음");
+            return new CheckResult("attachments", name, CheckLevel.Warn, $"{summary} · 기록 없는 파일 {a.OrphanCount}개({Size(a.OrphanBytes)})",
+                "아래 '연결 없는 파일 정리'로 삭제");
         return new CheckResult("attachments", name, CheckLevel.Ok, summary);
     }
 
@@ -369,9 +369,9 @@ public class OpsChecks
         var (thisYear, nextYear) = await HolidayCountsAsync(ct);
         var y = _clock.Today.Year;
         if (thisYear == 0)
-            return new CheckResult("holidays", name, CheckLevel.Warn, $"{y}년 공휴일이 없음", "관리 > 공휴일에서 올해 공휴일 등록", "/Admin#holiday");
+            return new CheckResult("holidays", name, CheckLevel.Warn, $"{y}년 공휴일 없음", "관리 > 공휴일에서 올해 공휴일 등록", "/Admin#holiday");
         if (_clock.Today.Month >= 10 && nextYear == 0)
-            return new CheckResult("holidays", name, CheckLevel.Warn, $"{y + 1}년 공휴일이 없음. 내년 일정의 근무일 계산이 틀림", "관리 > 공휴일에서 내년 공휴일 등록", "/Admin#holiday");
+            return new CheckResult("holidays", name, CheckLevel.Warn, $"{y + 1}년 공휴일 없음. 내년 일정의 근무일 계산이 틀림", "관리 > 공휴일에서 내년 공휴일 등록", "/Admin#holiday");
         return new CheckResult("holidays", name, CheckLevel.Ok, $"{y}년 {thisYear}일 · {y + 1}년 {nextYear}일");
     }
 
@@ -394,13 +394,13 @@ public class OpsChecks
                 "업데이트 화면의 백업 목록에서 이유를 확인하고 '지금 백업'으로 다시 시도", "/Admin/Update#backup");
         if (last == null)
             return new CheckResult("backup", name, o.Nightly ? CheckLevel.Warn : CheckLevel.Ok,
-                o.Nightly ? "야간 백업이 켜져 있지만 아직 백업이 없음" : "앱으로 만든 백업이 없음(야간 백업 꺼짐 — DBA 가 따로 백업하면 괜찮음)",
+                o.Nightly ? "야간 백업 켜짐, 만든 백업 없음" : "앱 백업 없음(야간 백업 꺼짐). DBA 가 별도 백업하면 무시",
                 "업데이트 화면의 '지금 백업'으로 만들 수 있음. DB 구조가 바뀌는 업데이트는 적용 전에 자동으로 백업함", "/Admin/Update#backup");
         var age = _clock.UtcNow - last.At;
         var limit = TimeSpan.FromDays(o.Nightly ? 2 : 7);
         var text = $"{last.Name} · {KoreaClock.ToKst(last.At):yyyy-MM-dd HH:mm} (한국 시간, {(int)age.TotalDays}일 전)";
         return age > limit
-            ? new CheckResult("backup", name, CheckLevel.Warn, text + " — 오래됨", o.Nightly ? "야간 백업(Backup:Nightly)이 돌고 있는지 서버 로그 확인" : "'지금 백업'으로 새로 만들 수 있음", "/Admin/Update#backup")
+            ? new CheckResult("backup", name, CheckLevel.Warn, text + " · 오래됨", o.Nightly ? "야간 백업(Backup:Nightly)이 돌고 있는지 서버 로그 확인" : "'지금 백업'으로 새로 만들 수 있음", "/Admin/Update#backup")
             : new CheckResult("backup", name, CheckLevel.Ok, text, null, "/Admin/Update#backup");
     }
 
@@ -427,19 +427,19 @@ public class OpsChecks
         var items = new List<SetupItem>
         {
             new("corp", "법인·위치", corp > 0, $"법인 {corp}개 · 하위 위치 {locations.Count - corp}개",
-                "관리 > 계층에서 법인(해상 운송 소요일 포함)과 제품군·라인·층을 등록함. 법인이 없으면 과제를 등록할 수 없음", "/Admin#location"),
-            new("org", "조직", orgs > 0, $"{orgs}개", "관리 > 조직에서 그룹과 파트를 등록함. 이름 등록 화면의 소속 선택에 쓰임", "/Admin#org"),
-            new("category", "유형·단계", categories > 0, $"{categories}개", "관리 > 유형·단계에서 과제 유형과 기본 단계를 확인함", "/Admin#category"),
-            new("holiday-this", $"{y}년 공휴일", thisYear > 0, $"{thisYear}일", "관리 > 공휴일에서 올해 공휴일(대체·임시 공휴일 포함)을 등록함", "/Admin#holiday"),
+                "관리 > 계층에서 법인(해상 운송 소요일 포함)과 제품군·라인·층 등록. 법인이 없으면 과제를 등록할 수 없음", "/Admin#location"),
+            new("org", "조직", orgs > 0, $"{orgs}개", "관리 > 조직에서 그룹·파트 등록. 이름 등록 화면의 소속 선택에 쓰임", "/Admin#org"),
+            new("category", "유형·단계", categories > 0, $"{categories}개", "관리 > 유형·단계에서 과제 유형·기본 단계 확인", "/Admin#category"),
+            new("holiday-this", $"{y}년 공휴일", thisYear > 0, $"{thisYear}일", "관리 > 공휴일에서 올해 공휴일(대체·임시 공휴일 포함) 등록", "/Admin#holiday"),
         };
         // 내년 공휴일은 정부 발표 뒤(대개 하반기)에 넣으므로 10월부터 점검한다
         if (_clock.Today.Month >= 10)
-            items.Add(new("holiday-next", $"{y + 1}년 공휴일", nextYear > 0, $"{nextYear}일", "관리 > 공휴일에서 내년 공휴일을 미리 등록함. 내년 일정의 근무일 계산에 쓰임", "/Admin#holiday"));
+            items.Add(new("holiday-next", $"{y + 1}년 공휴일", nextYear > 0, $"{nextYear}일", "관리 > 공휴일에서 내년 공휴일 미리 등록. 내년 일정의 근무일 계산에 쓰임", "/Admin#holiday"));
         items.Add(new("pdf", "PDF 한글 글꼴", font != null, font ?? "찾지 못함",
             "서버에 맑은 고딕(Windows) 또는 나눔고딕(Linux)이 있어야 함. 다른 글꼴은 설정 Pdf:Font 에 파일 경로를 기록", null));
         var backupDone = !_backups.Target.SqlServer || _backups.Options.DbPath.Length > 0;
         items.Add(new("backup", "백업 경로", backupDone, _backups.DbLocation,
-            "appsettings.Production.json 의 Backup:Path 에 SQL Server 가 쓸 수 있는 폴더를 지정함(DB 가 다른 컴퓨터면 UNC 경로 \\\\서버\\공유)", "/Admin/Update#backup"));
+            "appsettings.Production.json 의 Backup:Path 에 SQL Server 가 쓸 수 있는 폴더 지정(DB 가 다른 컴퓨터면 UNC 경로 \\\\서버\\공유)", "/Admin/Update#backup"));
         return items;
     }
 

@@ -12,15 +12,15 @@ public class HelpModel : PageModel
     public static readonly (string Id, string Title)[] Sections =
     {
         ("concepts", "과제 · 단계 · 작업"),
-        ("groups", "프로젝트 — 여러 과제 묶어 보기"),
+        ("groups", "프로젝트: 여러 과제 묶어 보기"),
         ("state", "상태 판정 기준"),
-        ("table-edit", "단계·작업 빠르게 고치기"),
+        ("table-edit", "단계·작업 빠르게 수정"),
         ("reason", "목표일 변경 사유"),
         ("cascade", "연쇄 이동"),
         ("parallel", "동시 진행 단계 · 작업에 맞춘 목표일"),
         ("paste", "CSV 로 한 번에 넣기"),
         ("workdays", "근무일"),
-        ("links", "의존 관계 — 유형과 간격"),
+        ("links", "의존 관계: 유형과 간격"),
         ("float", "여유와 단계 넘는 작업"),
         ("baseline", "계획 일정과 차수"),
         ("risk", "지연 위험 · 정체"),

@@ -515,7 +515,7 @@ public static class Seeder
         var group = new ProjectGroup
         {
             Name = "본사 물류 자동화", OwnerId = kim.Id, TargetDate = cal.NextWorkingDay(D(70)), State = ProjectState.Active,
-            Description = "A제품 물류 자동화 — 동선 검토 결과로 AGV 운영 로직을 정하고 용기 회수 방식을 맞춘다",
+            Description = "A제품 물류 자동화: 동선 검토 결과로 AGV 운영 로직·용기 회수 방식 결정",
             CreatedAt = now, UpdatedAt = now,
         };
         db.ProjectGroups.Add(group);

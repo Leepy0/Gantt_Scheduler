@@ -268,7 +268,7 @@ public class ParallelPasteServiceTests : IClassFixture<TestDb>
             Assert.Equal(3, pv.Works.Count);
             Assert.Equal("현장 실사", pv.Works[1].Predecessor);
             Assert.True(pv.Works[0].NewOwner == false);
-            Assert.Contains("붙여 넣은 단계 4개", pv.Note);
+            Assert.Contains("붙여넣은 단계 4개", pv.Note);
         }
     }
 

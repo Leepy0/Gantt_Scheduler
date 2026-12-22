@@ -39,7 +39,7 @@ var AdminTemplates = (function () {
                           var same = x.current === x.composed;
                           return '<tr><td>' + esc(x.current) + '</td><td>' + esc(x.composed) + ' <span class="chip' + (same ? ' ok' : '') + '">' + (same ? '같음' : '다름') + '</span></td></tr>';
                       }).join('') + '</tbody></table></div>'
-                    : '<p class="hint">이 유형의 과제가 없어 미리 볼 이름이 없음</p>';
+                    : '<p class="hint">이 유형의 과제가 없어 미리 볼 이름 없음</p>';
                 box.insertAdjacentHTML('afterbegin', '<p class="hint">미리보기: 이 유형의 최근 과제에 적용하면 (구분은 지금 이름에서 찾음)</p>');
             } catch (err) {
                 if (my !== seq) return;
@@ -71,7 +71,7 @@ var AdminTemplates = (function () {
         var html = '<div class="column-head"><span>템플릿 묶음 · ' + esc(category.name) + '</span><span class="count">' + list.length + '</span></div>' +
             '<p class="hint">기본 단계 말고도 고를 수 있는 단계·작업 구성. 등록 화면의 \'템플릿\'에 기본 단계와 함께 보임. 기본 단계와 이름이 같은 단계는 종류(검수·입고)·체크리스트를 이어받음</p>' +
             '<div class="column-list">';
-        if (!list.length) html += '<p class="column-empty">등록된 묶음이 없음</p>';
+        if (!list.length) html += '<p class="column-empty">등록된 묶음 없음</p>';
         list.forEach(function (s, i) {
             var extra = ['단계 ' + s.stages, '작업 ' + s.works].join(' · ');
             html += '<div class="node' + (s.active ? '' : ' off') + '" data-set="' + s.id + '">' + (isAdmin && list.length > 1 ? App.dragGrip() : '') +
@@ -144,7 +144,7 @@ var AdminTemplates = (function () {
             html: '<label class="field" data-field="name"><span class="label">이름</span><input name="name" maxlength="100" required value="' + esc(s ? s.name : '') + '" placeholder="예: AGV 증설"' + dis + ' /></label>' +
                 '<label class="field" data-field="body"><span class="label">단계·작업</span><textarea name="body" rows="12" spellcheck="false" class="mono"' + dis + '>' + esc(s ? s.body : '') + '</textarea></label>' +
                 (isAdmin ? '<div class="inline-btns"><button type="button" class="btn small" data-set-starter>' + icon('copy') + '기본 단계로 채우기</button></div>' : '') +
-                '<span class="hint">칸: 단계, 작업명, 시작(근무일), 기간(근무일), 선행 작업, 동시 — 쉼표나 TAB, 한 줄에 하나. 작업명이 비면 단계 줄(기간 = 앞 단계 목표일부터 이 단계 목표일까지의 근무일, 비우면 미정), ' +
+                '<span class="hint">칸: 단계, 작업명, 시작(근무일), 기간(근무일), 선행 작업, 동시. 쉼표나 TAB, 한 줄에 하나. 작업명이 비면 단계 줄(기간 = 앞 단계 목표일부터 이 단계 목표일까지의 근무일, 비우면 미정), ' +
                 '있으면 그 단계의 작업(시작 = 단계 시작일부터 센 근무일). 선행 작업은 같은 단계의 작업명</span>' +
                 (s && isAdmin ? '<label class="check"><input type="checkbox" name="active"' + (s.active ? ' checked' : '') + ' />등록 화면에 보이기</label>' : '') +
                 '<div class="paste-preview" data-set-preview></div>',

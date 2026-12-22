@@ -109,7 +109,7 @@ public class AccessTests : IClassFixture<TestDb>
         using (var s = db.NewScope())
         {
             var warning = await s.Users.LeaveAdminWarningAsync("10.67.0.1");
-            Assert.Contains("관리자 테스터 님", warning);
+            Assert.Contains("관리자 테스터 연결 기기", warning);
             Assert.Contains("admin 명령", warning);
             var ex = await Assert.ThrowsAsync<RuleException>(() => s.Users.RegisterAsync("10.67.0.1", "옆자리", null));
             Assert.Equal("leaveAdmin", ex.Field);

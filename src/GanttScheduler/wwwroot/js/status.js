@@ -40,7 +40,7 @@
         }).join('');
         return '<section class="card setup-card" id="setup"><div class="card-head"><h2>첫 설정 점검표</h2>' +
             '<span class="chip warn">' + icon('alert') + '남은 항목 ' + left + '개</span></div>' +
-            '<p class="muted">처음 설치한 서버에서 해 둘 일. 법인이 없으면 과제를 등록할 수 없고, 공휴일이 없으면 근무일 계산이 주말만 뺌</p>' +
+            '<p class="muted">처음 설치한 서버에서 할 일. 법인 없음: 과제 등록 불가 · 공휴일 없음: 주말만 뺀 근무일 계산</p>' +
             '<ul class="setup-list">' + rows + '</ul></section>';
     }
 
@@ -83,14 +83,14 @@
     function attachmentsCard() {
         var a = report.attachments;
         var h = '<section class="card" id="attachments"><div class="card-head"><h2>첨부 파일</h2><span class="spacer"></span>' +
-            '<button type="button" class="btn small" data-act="clean"' + (a.orphanCount ? '' : ' disabled') + '>' + icon('trash') + '고아 파일 정리</button></div>' +
+            '<button type="button" class="btn small" data-act="clean"' + (a.orphanCount ? '' : ' disabled') + '>' + icon('trash') + '연결 없는 파일 정리</button></div>' +
             '<dl class="dl"><dt>기록</dt><dd class="num">' + a.count + '개 · ' + esc(App.size(a.dbBytes)) + '</dd>' +
             '<dt>디스크</dt><dd class="num">' + a.diskFiles + '개 · ' + esc(App.size(a.diskBytes)) + '</dd>' +
             '<dt>파일 없음</dt><dd class="num">' + a.missingCount + '개</dd>' +
             '<dt>기록 없음</dt><dd class="num">' + a.orphanCount + '개' + (a.orphanCount ? ' · ' + esc(App.size(a.orphanBytes)) : '') + '</dd></dl>';
         if (a.missing.length) h += '<div class="field"><span class="label">파일이 없는 첨부 (과제 번호/저장 이름)</span><pre class="notes">' + esc(a.missing.join('\n')) + (a.missingCount > a.missing.length ? '\n…' : '') + '</pre></div>';
         if (a.orphans.length) h += '<div class="field"><span class="label">기록이 없는 파일</span><pre class="notes">' + esc(a.orphans.join('\n')) + (a.orphanCount > a.orphans.length ? '\n…' : '') + '</pre></div>';
-        h += '<p class="hint">파일이 없는 첨부는 DB 만 복원했거나 저장소를 옮긴 경우에 생김. 막 올라온 파일(10분 이내)은 고아로 보지 않음</p>';
+        h += '<p class="hint">파일이 없는 첨부는 DB 만 복원했거나 저장소를 옮긴 경우에 생김. 막 올라온 파일(10분 이내)은 제외</p>';
         return h + '</section>';
     }
 
@@ -136,15 +136,15 @@
         if (t && !t.disabled) {
             var a = report.attachments;
             App.confirm({
-                title: '고아 파일 정리',
+                title: '연결 없는 파일 정리',
                 message: '첨부 기록이 없는 파일 ' + a.orphanCount + '개(' + App.size(a.orphanBytes) + ')를 삭제. 되돌릴 수 없음',
-                verb: '지우기'
+                verb: '삭제'
             }).then(function (yes) {
                 if (!yes) return;
                 App.post(url + '?handler=CleanOrphans').then(function (r) {
                     report = r.report;
                     render();
-                    App.toast('파일 ' + r.removed + '개(' + r.freed + ')를 삭제함');
+                    App.toast('파일 ' + r.removed + '개(' + r.freed + ') 삭제 완료');
                 }).catch(function (err) { App.toast(err.message, 'error'); });
             });
         }

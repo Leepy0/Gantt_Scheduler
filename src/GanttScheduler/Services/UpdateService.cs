@@ -286,7 +286,7 @@ public class UpdateService
         lock (_gate)
         {
             latest = _state.Latest is { } l && IsNewer(l.Version) ? l
-                : throw new UpdateException("받을 새 버전이 없음", "먼저 '지금 확인' 누르기");
+                : throw new UpdateException("받을 새 버전 없음", "먼저 '지금 확인' 누르기");
             if (_phase != "idle") throw new UpdateException("이미 다른 작업을 하고 있음", "끝난 뒤 다시 시도");
         }
         _ = Task.Run(() => DownloadAsync(latest, by, _lifetime.ApplicationStopping));
@@ -304,7 +304,7 @@ public class UpdateService
             if (_source.Key != null && (!r.Signed || r.Sha256 == null))
                 throw new UpdateException("서명을 확인한 배포 정보가 아님", "'지금 확인'을 다시 눌러 서명된 배포 정보를 받은 뒤 받기 누르기");
             var expected = r.Sha256 ?? await _source.FetchShaAsync(r, ct)
-                ?? throw new UpdateException("배포 정보에 검증용 SHA-256 이 없음", "배포 파일(zip)을 직접 올려 적용");
+                ?? throw new UpdateException("배포 정보에 검증용 SHA-256 없음", "배포 파일(zip)을 직접 올려 적용");
 
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(TimeSpan.FromMinutes(30));
@@ -338,7 +338,7 @@ public class UpdateService
         if (_source.Key != null)
         {
             if (manifest == null)
-                throw new UpdateException("이 서버는 서명된 배포 파일만 받음. 배포 정보와 서명 파일이 없음",
+                throw new UpdateException("이 서버는 서명된 배포 파일만 받음. 배포 정보와 서명 파일 없음",
                     "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 세 파일을 함께 골라 올리기");
             UpdateSource.CheckSignature(_source.Key, manifest, signature);
         }
@@ -477,7 +477,7 @@ public class UpdateService
     {
         lock (_gate)
         {
-            var staged = _state.Staged ?? throw new UpdateException("받아 둔 업데이트가 없음", "먼저 새 버전을 받거나 배포 파일 올리기");
+            var staged = _state.Staged ?? throw new UpdateException("받아 둔 업데이트 없음", "먼저 새 버전을 받거나 배포 파일 올리기");
             // 실행 파일만 보지 않고 패키지 목록의 파일이 모두 있는지 본다 — 일부만 남은 폴더로 바꾸면 새 버전이 시작되지 않는다
             if (UpdateApplier.MissingFile(staged.Dir) is { } missing)
             {
@@ -531,7 +531,7 @@ public class UpdateService
             try
             {
                 if (_state.Staged?.Version != staged.Version)
-                    throw new UpdateException("백업하는 동안 받아 둔 업데이트가 바뀜", "화면을 새로 고친 뒤 다시 적용");
+                    throw new UpdateException("백업하는 동안 받아 둔 업데이트가 바뀜", "화면을 새로고침 후 다시 적용");
                 Launch("apply", staged.Dir, _paths.PreviousDir, staged.Version, staged.Schema, by, entry!.Name);
             }
             catch (Exception ex)
@@ -548,7 +548,7 @@ public class UpdateService
         {
             var prev = _state.Previous;
             if (prev == null || !File.Exists(Path.Combine(prev.Dir, UpdateApplier.EntryDll)))
-                throw new UpdateException("되돌릴 이전 버전이 없음", "이전 버전 배포 파일로 다시 설치해야 함");
+                throw new UpdateException("되돌릴 이전 버전 없음", "이전 버전 배포 파일로 다시 설치해야 함");
             if (prev.Schema != _build.Schema)
                 throw new UpdateException("이 버전에서 DB 구조가 바뀌어 프로그램만 되돌릴 수 없음", "적용 전 DB 백업을 복원한 뒤 이전 버전 배포 파일로 설치");
             Launch("rollback", prev.Dir, _paths.RolledBackDir, prev.Version, prev.Schema, by);
@@ -801,7 +801,7 @@ public class UpdateService
     {
         var d = Diagnostics(recent);
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"과제 스케줄러 업데이트 진단 정보 — {KoreaClock.ToKst(DateTime.UtcNow):yyyy-MM-dd HH:mm:ss} (한국 시간)");
+        sb.AppendLine($"과제 스케줄러 업데이트 진단 정보 · {KoreaClock.ToKst(DateTime.UtcNow):yyyy-MM-dd HH:mm:ss} (한국 시간)");
         sb.AppendLine().AppendLine("== 상태 요약 ==").AppendLine(d.State);
         sb.AppendLine().AppendLine($"== 교체 기록 apply.log (끝 {ApplyLogTail}줄) ==").AppendLine(d.ApplyLog ?? "(없음)");
         sb.AppendLine().AppendLine("== 시작 오류 startup-error.log ==")

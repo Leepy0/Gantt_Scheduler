@@ -15,8 +15,8 @@ public static class AdminCommand
 
     public const string Usage =
         "사용법: GanttScheduler.exe admin <이름> [--ip <주소>]\n" +
-        "  <이름>        관리자로 지정할 사용자 이름 (없으면 새로 만든다)\n" +
-        "  --ip <주소>   이 IP 를 그 사용자에 연결한다 (다른 사용자에 연결돼 있으면 옮긴다)\n" +
+        "  <이름>        관리자로 지정할 사용자 이름 (없으면 새로 만듦)\n" +
+        "  --ip <주소>   이 IP 를 그 사용자에 연결 (다른 사용자에 연결돼 있으면 옮김)\n" +
         "  --contentRoot <폴더> 설정 파일·App_Data 가 있는 폴더 (기본: 지금 폴더에 appsettings.json 이 있으면 그 폴더, 없으면 프로그램 폴더)\n" +
         "  --environment <이름> 설정 환경 (기본: ASPNETCORE_ENVIRONMENT, 없으면 Production)";
 
@@ -111,7 +111,7 @@ public static class AdminCommand
         if (ipAdded) parts.Add($"IP 연결 {ip}" + (movedFrom != null && movedFrom != userName ? $"({movedFrom} 님에게서 옮김)" : ""));
         if (parts.Count > 0)
             log.Add(ipAdded && wasAdmin && !created && !reactivated ? "ip" : "user", () => user.Id,
-                $"admin 명령(서버 콘솔): {userName} — {string.Join(", ", parts)}", wasAdmin ? "관리자" : created ? null : "일반", "관리자");
+                $"admin 명령(서버 콘솔): {userName} · {string.Join(", ", parts)}", wasAdmin ? "관리자" : created ? null : "일반", "관리자");
         await db.SaveChangesAsync();
         return new Result(created, reactivated, wasAdmin, movedFrom, ipAdded);
     }
@@ -149,7 +149,7 @@ public static class AdminCommand
                 if (!File.Exists(path))
                 {
                     Console.WriteLine();
-                    Console.WriteLine("DB 파일이 없음. 서버를 한 번 시작해 DB 를 만든 뒤 다시 실행하거나, --contentRoot 로 서버 폴더 지정");
+                    Console.WriteLine("DB 파일 없음. 서버를 한 번 시작한 뒤 다시 실행하거나, --contentRoot 로 서버 폴더 지정");
                     return 1;
                 }
             }

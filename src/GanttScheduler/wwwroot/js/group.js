@@ -187,11 +187,6 @@
         });
     });
 
-    // 정보 수정 단추: 접힌 수정 칸을 펼치고 그리로 간다
-    var editOpen = document.getElementById('group-edit-open');
-    var editBox = document.getElementById('group-edit');
-    if (editOpen && editBox) editOpen.addEventListener('click', function () { editBox.open = true; });
-
     render(false);
     syncExpandAll();
 

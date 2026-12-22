@@ -63,10 +63,10 @@ public partial class HttpTests
         var body = await conflict.Content.ReadAsStringAsync();
         var text = WebUtility.HtmlDecode(body);      // 화면 글자는 HTML 인코딩되어 나온다
         Assert.Equal(HttpStatusCode.OK, conflict.StatusCode);
-        Assert.Contains("다른 사용자가 이 과제를 먼저 수정함", text);
+        Assert.Contains("다른 사용자가 먼저 수정함", text);
         Assert.Contains("다른 사용자가 바꾼 값: 다른 사람이 바꾼 이름", text);
-        Assert.DoesNotContain("다른 사람이 바꾼 이름 — 그 값으로", text);
-        Assert.Contains("다른 사용자가 바꾼 값: 다른 사람이 쓴 설명 — 그 값으로 바꿈", text);
+        Assert.DoesNotContain("다른 사람이 바꾼 이름 (그 값으로", text);
+        Assert.Contains("다른 사용자가 바꾼 값: 다른 사람이 쓴 설명 (그 값으로 바꿈)", text);
         Assert.Equal("내가 바꾼 이름", Hidden(body, "Form.Title"));
         Assert.Matches(">\\s*다른 사람이 쓴 설명</textarea>", text);
         var latest = Hidden(body, "Form.Version");
@@ -89,7 +89,7 @@ public partial class HttpTests
         var page = await client.GetAsync("/Projects/Detail?id=999999");
         Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);
         var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
-        Assert.Contains("찾는 화면이 없음", html);
+        Assert.Contains("찾는 화면 없음", html);
         Assert.Contains("과제 목록으로 이동", html);
 
         foreach (var handler in new[] { "Data", "Stamp" })

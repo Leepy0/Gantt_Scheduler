@@ -227,7 +227,7 @@
     function render() {
         if (!rows.length) {
             bodyEl.innerHTML = '<tr class="tree-empty"><td colspan="7">' + (categoryId()
-                ? '단계가 없음. 템플릿으로 채우거나 \'단계 추가\' 누르기'
+                ? '단계 없음. 템플릿으로 채우거나 \'단계 추가\' 누르기'
                 : '유형을 고르면 기본 단계로 채움') + '</td></tr>';
             renderStatus();
             return;
@@ -686,7 +686,7 @@
                         list.innerHTML = r.projects.length ? r.projects.map(function (p) {
                             return '<button type="button" class="similar-item" data-source="' + p.id + '"><span class="similar-title">' + esc(p.title) + '</span>' +
                                 '<span class="hint">' + esc(p.category) + ' · ' + esc(p.state) + ' · 착수 ' + esc(p.startDate) + ' · 단계 ' + p.stages + ' · 작업 ' + p.works + '</span></button>';
-                        }).join('') : '<p class="column-empty">찾은 과제가 없음</p>';
+                        }).join('') : '<p class="column-empty">찾은 과제 없음</p>';
                     } catch (err) { sheet.setError(err.message); }
                 }
                 f.elements.q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(search, 300); });
@@ -726,7 +726,7 @@
                     App.busy(e.currentTarget, async function () {
                         try {
                             var r = await App.get(url('PasteSample', q({ categoryId: categoryId(), start: startValue() })));
-                            if (await App.copyText(r.text)) App.toast('샘플 CSV 복사 완료. Excel 에서 고친 뒤 붙여 넣기');
+                            if (await App.copyText(r.text)) App.toast('샘플 CSV 복사 완료. Excel 에서 수정한 뒤 붙여넣기');
                             else { f.elements.text.value = r.text; App.toast('클립보드를 쓸 수 없어 샘플을 입력칸에 넣음'); }
                         } catch (err) { sheet.setError(err.message); }
                     });
@@ -735,7 +735,7 @@
             },
             onSubmit: async function (f) {
                 var text = f.elements.text.value;
-                if (!text.trim()) { var bad = new Error('붙여 넣을 내용 넣기'); bad.field = 'text'; throw bad; }
+                if (!text.trim()) { var bad = new Error('붙여넣을 내용 넣기'); bad.field = 'text'; throw bad; }
                 var r = await App.post(url('PastePreview'), { categoryId: categoryId(), startDate: startValue() || null, text: text });
                 // 읽지 못한 값(날짜 형식 등)은 표로 옮기면 사라지므로, 붙여 넣은 글에서 고치게 한다
                 var issues = [];
@@ -749,7 +749,7 @@
                     var e = new Error('고칠 줄이 있음. ' + msg); e.field = 'text'; throw e;
                 }
                 if (!(await confirmReplace())) return false;
-                setRows(fromPreview(r.preview), '붙여 넣은 표');
+                setRows(fromPreview(r.preview), '붙여넣은 표');
                 pristine = false;
             }
         });

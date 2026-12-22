@@ -260,8 +260,8 @@ public partial class ProjectService
         if (c.DeletedAt != null) throw new RuleException("이미 지운 댓글");
         if (!Rules.CanEditComment(c.UserId, c.At, c.DeletedAt, _me.Id, _clock.UtcNow, _comments.EditHours))
             throw new RuleException(_comments.EditHours > 0
-                ? $"댓글은 남긴 뒤 {_comments.EditHours}시간 안에만 고치거나 지울 수 있음"
-                : "댓글을 고치거나 지울 수 없게 설정되어 있음");
+                ? $"댓글은 남긴 뒤 {_comments.EditHours}시간 안에만 수정·삭제 가능"
+                : "댓글 수정·삭제가 꺼져 있음");
         var p = await _db.LiveProjects.FirstOrDefaultAsync(x => x.Id == c.ProjectId)
             ?? throw new RuleException("과제를 찾을 수 없음. 삭제되었을 수 있음");
         return (p, c);

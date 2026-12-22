@@ -87,7 +87,7 @@ public class PdfExporter
                 SlipCell(wr, 10, w.SlipDays);
             }
         }
-        if (p.Stages.Count == 0) Empty(t, 11, "단계가 없음");
+        if (p.Stages.Count == 0) Empty(t, 11, "단계 없음");
 
         return Render(doc);
     }
@@ -194,7 +194,7 @@ public class PdfExporter
             t.AddColumn(Unit.FromCentimeter(2.8));
             t.AddColumn(Unit.FromCentimeter(15.2));
 
-            if (p.Quiet) Block(t, "변동", new[] { $"{report.PeriodWord} 기록된 변동이 없음" });
+            if (p.Quiet) Block(t, "변동", new[] { $"{report.PeriodWord} 기록된 변동 없음" });
             Block(t, $"{report.PeriodWord} 실적", p.Done.Select(x => $"{x.Text}  ({x.Date:MM-dd})"));
             Block(t, p.ChangeTargets > p.Changes.Count ? $"일정 변경 {p.Changes.Count}건\n(대상 {p.ChangeTargets}건)" : "일정 변경",
                 p.Changes.Select(x => x.Text
@@ -231,7 +231,7 @@ public class PdfExporter
 
         if (report.Projects.Count == 0)
         {
-            var none = sec.AddParagraph("이 기간에 해당하는 과제가 없음");
+            var none = sec.AddParagraph("이 기간에 해당하는 과제 없음");
             none.Format.Font.Color = Muted;
         }
         return Render(doc);

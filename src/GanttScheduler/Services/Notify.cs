@@ -246,7 +246,7 @@ public class DigestService
             {
                 var title = titles.TryGetValue(n.ProjectId, out var t) && t != null ? t : "(삭제된 과제)";
                 var who = n.Activity?.User?.Name;
-                b.AppendLine($"- [{NotifyKinds.Label(n.Kind)}] {title} — {n.Text}" + (who == null ? "" : $" ({who}, {KoreaClock.ToKst(n.CreatedAt):MM-dd HH:mm})"));
+                b.AppendLine($"- [{NotifyKinds.Label(n.Kind)}] {title} · {n.Text}" + (who == null ? "" : $" ({who}, {KoreaClock.ToKst(n.CreatedAt):MM-dd HH:mm})"));
             }
         }
         if (late.Count > 0)
@@ -262,7 +262,7 @@ public class DigestService
         b.AppendLine();
         if (_o.BaseUrl != null) b.AppendLine($"내 할 일: {_o.BaseUrl}My").AppendLine($"알림: {_o.BaseUrl}My/Notifications");
         b.AppendLine($"이 메일은 근무일 {_o.DailyHour}시(한국 시간)에 하루 한 번 보냄. 받는 주소는 관리자가 관리 > 사용자에서 바꿈");
-        var subject = $"[과제 스케줄러] {today:MM-dd} 요약 — 알림 {notes.Count}건" + (late.Count > 0 ? $", 지연 {late.Count}건" : "");
+        var subject = $"[과제 스케줄러] {today:MM-dd} 요약 · 알림 {notes.Count}건" + (late.Count > 0 ? $", 지연 {late.Count}건" : "");
         return new MailItem(email, subject, b.ToString());
     }
 

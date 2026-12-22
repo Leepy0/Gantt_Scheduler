@@ -89,7 +89,7 @@
 
 @if (r.Projects.Count == 0)
 {
-    <section class="card"><p class="empty">이 기간에 해당하는 과제가 없음</p></section>
+    <section class="card"><p class="empty">이 기간에 해당하는 과제 없음</p></section>
 }
 
 @{
@@ -102,17 +102,17 @@
     <section class="card" data-delay-summary>
         <header class="card-head"><h2>지연·위험 요약</h2><span class="count">@summary.Count</span></header>
         <div class="table-scroll">
-            <table class="simple-table">
+            <table class="simple-table stack-table">
                 <thead><tr><th>과제</th><th>단계</th><th>상태</th><th>최근 사유</th><th>담당</th></tr></thead>
                 <tbody>
                     @foreach (var x in summary)
                     {
                         <tr>
                             <td><a asp-page="/Projects/Detail" asp-route-id="@x.ProjectId">@x.Project</a></td>
-                            <td>@(x.Stage ?? "-")</td>
-                            <td><partial name="_StatusChip" model="x.Chip" /></td>
-                            <td class="muted">@(x.Reason ?? "-")</td>
-                            <td>@x.Owner</td>
+                            <td data-label="단계">@(x.Stage ?? "-")</td>
+                            <td data-label="상태"><partial name="_StatusChip" model="x.Chip" /></td>
+                            <td class="muted" data-label="최근 사유">@(x.Reason ?? "-")</td>
+                            <td data-label="담당">@x.Owner</td>
                         </tr>
                     }
                 </tbody>
@@ -140,13 +140,13 @@
     <section class="card" data-missed>
         <header class="card-head"><h2>@r.PeriodWord 미달</h2><span class="count">@missed.Count</span><span class="muted">기간 내 목표 미완료</span></header>
         <div class="table-scroll">
-            <table class="simple-table">
+            <table class="simple-table stack-table">
                 <thead><tr><th>과제</th><th>구분</th><th>단계·작업</th><th>목표</th><th>담당</th></tr></thead>
                 <tbody>
                     @foreach (var m in missed)
                     {
-                        <tr><td><a asp-page="/Projects/Detail" asp-route-id="@m.ProjectId">@m.Project</a></td><td class="muted">@m.Kind</td><td>@m.Title</td>
-                            <td class="num">@m.Due.ToString("MM-dd")</td><td>@(m.Owner ?? "담당 없음")</td></tr>
+                        <tr><td><a asp-page="/Projects/Detail" asp-route-id="@m.ProjectId">@m.Project</a></td><td class="muted" data-label="구분">@m.Kind</td><td data-label="단계·작업">@m.Title</td>
+                            <td class="num" data-label="목표">@m.Due.ToString("MM-dd")</td><td data-label="담당">@(m.Owner ?? "담당 없음")</td></tr>
                     }
                 </tbody>
             </table>
@@ -178,7 +178,7 @@
         </header>
         @if (p.Quiet)
         {
-            <p class="muted">@r.PeriodWord 기록된 변동이 없음</p>
+            <p class="muted">@r.PeriodWord 기록된 변동 없음</p>
         }
         <dl class="dl weekly-dl">
             @if (p.Done.Count > 0)

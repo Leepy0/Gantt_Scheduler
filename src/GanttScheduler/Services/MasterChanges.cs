@@ -25,7 +25,7 @@ public sealed class MasterLog : ISaveHook
     {
         ["location"] = "계층",
         ["category"] = "유형",
-        ["stage"] = "단계 템플릿",
+        ["stage"] = "기본 단계",
         ["check"] = "체크 항목",
         ["templateWork"] = "기본 작업",
         ["equipment"] = "기기",

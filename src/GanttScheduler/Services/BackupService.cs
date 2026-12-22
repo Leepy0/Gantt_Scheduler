@@ -420,7 +420,7 @@ public class BackupService
         if (Target.SqlServer && (msg.Contains("Operating system error", StringComparison.OrdinalIgnoreCase) || msg.Contains("Cannot open backup device", StringComparison.OrdinalIgnoreCase)))
             return $"SQL Server 가 백업 파일을 쓰지 못함. Backup:Path({DbLocation})가 SQL Server 컴퓨터에 있는지, SQL Server 서비스 계정에 쓰기 권한이 있는지 확인. ({msg})";
         if (Target.SqlServer && msg.Contains("permission", StringComparison.OrdinalIgnoreCase))
-            return $"DB 계정에 백업 권한이 없음(db_owner 또는 db_backupoperator 필요). ({msg})";
+            return $"DB 계정에 백업 권한 없음(db_owner 또는 db_backupoperator 필요). ({msg})";
         if (ex is UnauthorizedAccessException or IOException)
             return $"백업 폴더({Options.FilesPath})에 쓰지 못함. 서버 계정의 쓰기 권한과 디스크 여유 확인. ({msg})";
         return msg;

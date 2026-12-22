@@ -155,7 +155,7 @@ public class UpdateSource
         // 시험(handler 를 넣은 경우)은 이 서버의 실제 설정을 읽지 않는다
         Route = handler == null ? UpdateRoute.ForServer(proxy, new Uri("https://github.com/"))
             : proxy != null ? new UpdateRoute(proxy.ToWebProxy(), "설정 Update:Proxy " + proxy.Describe, false)
-            : new UpdateRoute(null, "없음 — 직접 연결", true);
+            : new UpdateRoute(null, "없음(직접 연결)", true);
         handler ??= new HttpClientHandler
         {
             UseProxy = true,
@@ -253,7 +253,7 @@ public class UpdateSource
     public static void CheckSignature(UpdateKey key, byte[] manifest, byte[]? signature)
     {
         if (signature == null || signature.Length == 0)
-            throw new UpdateException($"배포 정보에 서명({SignatureName})이 없음",
+            throw new UpdateException($"배포 정보에 서명({SignatureName}) 없음",
                 "이 서버는 서명된 배포 파일만 받음. 릴리스의 GanttScheduler.json 과 GanttScheduler.json.sig 를 함께 두었는지 확인");
         if (!key.Verify(manifest, signature))
             throw new UpdateException("배포 정보의 서명이 맞지 않음. 정식 배포 파일이 아니거나 내용이 바뀜",
@@ -296,7 +296,7 @@ public class UpdateSource
     // 서명을 확인하는 빌드: 버전만 알아낸 경우에도 그 릴리스의 서명된 매니페스트가 있어야 받는다
     private async Task<ReleaseInfo?> SignedOf(string version, CancellationToken ct) =>
         await ManifestAsync(ManifestLocation(version), ct)
-        ?? throw new UpdateException($"v{version} 릴리스에 서명된 배포 정보({ManifestName})가 없음", "정식 배포 워크플로로 만든 릴리스인지 확인");
+        ?? throw new UpdateException($"v{version} 릴리스에 서명된 배포 정보({ManifestName}) 없음", "정식 배포 워크플로로 만든 릴리스인지 확인");
 
     // 패키지를 target 으로 받는다 (진행률 0~100)
     public async Task DownloadAsync(ReleaseInfo r, string target, Action<int> progress, CancellationToken ct)
@@ -305,7 +305,7 @@ public class UpdateSource
         {
             var path = Path.Combine(_source, r.File);
             if (!File.Exists(path))
-                throw new UpdateException($"업데이트 폴더에 {r.File} 파일이 없음", "GanttScheduler.json 과 같은 폴더에 배포 파일(zip) 넣기");
+                throw new UpdateException($"업데이트 폴더에 {r.File} 파일 없음", "GanttScheduler.json 과 같은 폴더에 배포 파일(zip) 넣기");
             await using var src = File.OpenRead(path);
             await CopyAsync(src, target, src.Length, progress, ct);
             return;
@@ -317,7 +317,7 @@ public class UpdateSource
             idle.CancelAfter(IdleTimeout);
             using var res = await Send(AssetUrl(r, r.File), HttpCompletionOption.ResponseHeadersRead, idle.Token);
             if (res.StatusCode == HttpStatusCode.NotFound)
-                throw new UpdateException($"릴리스 v{r.Version} 에 배포 파일 {r.File} 이 없음", "릴리스 화면에서 파일이 올라가 있는지 확인");
+                throw new UpdateException($"릴리스 v{r.Version} 에 배포 파일 {r.File} 없음", "릴리스 화면에서 파일이 올라가 있는지 확인");
             await using var body = await res.Content.ReadAsStreamAsync(idle.Token);
             await CopyAsync(body, target, res.Content.Headers.ContentLength ?? r.Size, progress, idle.Token, () => idle.CancelAfter(IdleTimeout));
         }

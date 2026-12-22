@@ -96,7 +96,7 @@ public sealed class JsonDatabaseService
         long expanded = manifestEntry.Length;
         foreach (var table in manifest.Tables)
         {
-            var entry = zip.GetEntry(table.File) ?? throw new RuleException($"JSON 백업에 테이블 파일이 없음: {table.Name}");
+            var entry = zip.GetEntry(table.File) ?? throw new RuleException($"JSON 백업에 테이블 파일 없음: {table.Name}");
             expanded = checked(expanded + entry.Length);
             if (expanded > MaxArchiveBytes) throw new RuleException("압축을 푼 JSON 백업이 허용 크기를 초과");
         }

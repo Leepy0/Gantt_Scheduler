@@ -295,7 +295,7 @@ public class UserAdminTests : IClassFixture<TestDb>
         {
             var change = await s.Db.MasterChanges.Where(c => c.EntityId == fromId && c.Kind == "user").OrderByDescending(c => c.Id).FirstAsync();
             Assert.DoesNotContain("없음)", change.Text);
-            Assert.Contains("넘기지 않음 — 과제 1 · 작업 1 남음", change.Text);
+            Assert.Contains("넘기지 않음: 과제 1 · 작업 1 남음", change.Text);
         }
     }
 
@@ -381,7 +381,7 @@ public class UserAdminTests : IClassFixture<TestDb>
             {
                 "법인 추가: 이력 법인", "법인 '이력 법인' 수정: 해상 운송 소요일", "유형 추가: 이력 유형", "유형 순서 위로: 이력 유형", "유형 사용 중지: 이력 유형",
                 "공휴일 추가: 2031-03-03 이력 휴일", "공휴일 삭제: 2031-03-03 이력 휴일", "공휴일 붙여넣기: 2건 추가",
-                "관리자 지정: 이력 사용자", "IP 연결: 이력 사용자 — 10.66.1.2", "IP 연결 해제: 이력 사용자 — 10.66.1.2",
+                "관리자 지정: 이력 사용자", "IP 연결: 이력 사용자 · 10.66.1.2", "IP 연결 해제: 이력 사용자 · 10.66.1.2",
             };
             foreach (var text in expected) Assert.Contains(rows, r => r.Text == text);
             Assert.All(rows, r => Assert.Equal(s.Me.Id, r.UserId));
@@ -423,7 +423,7 @@ public class UserAdminTests : IClassFixture<TestDb>
             Assert.Equal(reg.UserId, reg.EntityId);
             // 같은 사람이 다른 PC 에서 등록 → IP 연결
             await s.Users.RegisterAsync("10.55.0.8", "이력 등록자", null);
-            Assert.True(await s.Db.MasterChanges.AnyAsync(c => c.Kind == "ip" && c.Text == "IP 연결(이름 등록 화면): 이력 등록자 — 10.55.0.8"));
+            Assert.True(await s.Db.MasterChanges.AnyAsync(c => c.Kind == "ip" && c.Text == "IP 연결(이름 등록 화면): 이력 등록자 · 10.55.0.8"));
         }
         var (_, stageId) = await NewProjectAsync("이력 담당 과제", "테스터");
         await AddWorkAsync(stageId, "새 담당 작업", "이력 새담당");
@@ -599,7 +599,7 @@ public class UserAdminTests : IClassFixture<TestDb>
             Assert.Equal(new[] { "10.22.0.2" }, await s.Db.UserAddresses.Where(a => a.UserId == uid).Select(a => a.Ip).ToListAsync());
             var row = await s.Db.MasterChanges.SingleAsync(c => c.Kind == "ip" && c.OldValue == "10.22.0.1");
             Assert.Null(row.UserId);
-            Assert.StartsWith("IP 연결 정리: 보존 사용자 — 10.22.0.1", row.Text);
+            Assert.StartsWith("IP 연결 정리: 보존 사용자 · 10.22.0.1", row.Text);
         }
         var opts = AccessOptions.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Access:AddressKeepDays"] = "90" }).Build());
         Assert.Equal(90, opts.AddressKeepDays);

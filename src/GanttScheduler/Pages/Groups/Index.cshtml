@@ -9,10 +9,10 @@
     <h1>프로젝트</h1>
     <span class="count">@Model.Rows.Count</span>
     <span class="spacer"></span>
-    <a class="btn" asp-page="/Projects/Index"><svg class="ic"><use href="#i-list" /></svg>과제 목록</a>
+    <a class="btn hide-sm" asp-page="/Projects/Index"><svg class="ic"><use href="#i-list" /></svg>과제 목록</a>
     <button type="button" class="btn primary" id="group-new-open" data-dialog="group-new"><svg class="ic"><use href="#i-plus" /></svg>새 프로젝트</button>
 </div>
-<p class="muted group-intro">여러 과제를 하나의 목표(완료일)로 묶어 일정을 함께 봄. 예: 물류 자동화 = 시뮬레이션 · 용기 · AGV · AMR 과제</p>
+<p class="muted group-intro">여러 과제를 한 목표로 묶어 일정 관리</p>
 
 @if (Model.Rows.Count == 0)
 {

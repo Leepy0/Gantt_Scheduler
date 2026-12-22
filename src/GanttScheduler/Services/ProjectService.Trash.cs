@@ -54,7 +54,7 @@ public partial class ProjectService
         p.DeletedAt = null;
         p.DeletedById = null;
         p.DeleteReason = null;
-        p.Activities.Add(NewActivity(ActivityType.ProjectRestored, $"과제 복원 (휴지통에서 되살림 — {when} 삭제)"));
+        p.Activities.Add(NewActivity(ActivityType.ProjectRestored, $"과제 복원 (휴지통에서 되살림, {when} 삭제)"));
         p.Version++;
         Touch(p);
         await _db.SaveChangesAsync();

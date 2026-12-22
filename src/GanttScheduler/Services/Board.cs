@@ -71,14 +71,14 @@ public class BoardService
         var alerts = new List<BoardAlert>();
         foreach (var v in dash.Delayed)
         {
-            var reason = notes.TryGetValue(v.Id, out var n) ? $"{n.Text} — {n.User}"
+            var reason = notes.TryGetValue(v.Id, out var n) ? $"{n.Text} · {n.User}"
                 : v.DelayedStage != null ? $"'{v.DelayedStage}' 단계 목표일이 {v.DelayDays}일 지남" : "목표일이 지남";
             alerts.Add(new BoardAlert(v.Id, v.Title, v.Corporation, v.Owner, true, $"D+{v.DelayDays}", reason));
         }
         foreach (var v in riskViews)
         {
             var why = string.Join(" · ", v.Risks.Select(r => r.Text));
-            var reason = notes.TryGetValue(v.Id, out var n) ? $"{why} — {n.Text}" : why;
+            var reason = notes.TryGetValue(v.Id, out var n) ? $"{why} · {n.Text}" : why;
             alerts.Add(new BoardAlert(v.Id, v.Title, v.Corporation, v.Owner, false, v.RiskDays > 0 ? $"예상 +{v.RiskDays}일" : "위험", reason));
         }
 

@@ -49,7 +49,7 @@ public partial class HttpTests
         Assert.Contains("이번 주 변경", html);
         Assert.Contains(": 종료 12/10 → 12/12", html);
         // 바꿀 때 남긴 사유(분류 · 내용)가 항목 뒤에 붙는다
-        Assert.Contains($"종료 12/10 → 12/12<span class=\"eg-reason\"> — 사유: {reasonShown}</span>", html);
+        Assert.Contains($"종료 12/10 → 12/12<span class=\"eg-reason\"> · 사유: {reasonShown}</span>", html);
         // 이번 주 변경은 접힌 채(open 없음)로 내려가고 제목 줄에 건수가 보인다 — 펼침은 embed.js 가 기억한 값으로 연다
         Assert.Contains("<details class=\"eg-changes\" data-eg-changes>", html);
         Assert.Matches(@"eg-count num"">\d+건", html);

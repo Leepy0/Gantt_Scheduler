@@ -424,7 +424,7 @@
                     note.setAttribute('data-conflict-note', key);
                     if (field) host.appendChild(note); else errorEl.insertAdjacentElement('afterend', note);
                 }
-                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' — 그 값으로 바꿈' : '') + '</span>';
+                note.innerHTML = App.icon('alert') + '<span>다른 사용자가 바꾼 값: ' + App.esc(text) + (applied ? ' (그 값으로 바꿈)' : '') + '</span>';
             },
             clearConflictNotes: function () {
                 form.querySelectorAll('[data-conflict-note]').forEach(function (n) { n.remove(); });
@@ -577,7 +577,7 @@
         hint.className = 'hint';
         hint.id = 'name-hint-' + (++hintSeq);
         hint.setAttribute('data-name-hint', '');
-        hint.textContent = '목록에 없는 이름 — 새 담당자로 등록됨';
+        hint.textContent = '목록에 없는 이름, 새 담당자로 등록';
         input.insertAdjacentElement('afterend', hint);
         input.setAttribute('aria-describedby', hint.id);
         function sync() {
@@ -610,8 +610,8 @@
             el.className = 'notice' + (kind === 'offline' ? ' alarm' : '');
             el.setAttribute('role', kind === 'offline' ? 'alert' : 'status');
             if (kind === 'new') {
-                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용됨. 새로 고치면 반영됨</span>' +
-                    '<button type="button" class="btn small">새로 고침</button>';
+                el.innerHTML = App.icon('refresh') + '<span>새 버전(v' + App.esc(version) + ')이 적용됨. 새로고침하면 반영</span>' +
+                    '<button type="button" class="btn small">새로고침</button>';
                 el.querySelector('button').addEventListener('click', function () { location.reload(); });
             } else if (kind === 'updating') {
                 el.innerHTML = '<span class="spinner"></span><span>서버를 업데이트하는 중. 끝나면 자동으로 다시 연결됨</span>';
@@ -714,6 +714,36 @@
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }, true);
+
+    // ── 가로로 넘치는 줄(탭·단계 진행) ───────────────────────────────
+    // 고른 칸이 화면 밖이면 그 칸이 보이게 줄만 민다. scrollIntoView 는 페이지까지 세로로 밀어 쓰지 않는다
+    App.showInRow = function (row, el) {
+        if (!row || !el || row.scrollWidth <= row.clientWidth) return;
+        var r = row.getBoundingClientRect(), e = el.getBoundingClientRect();
+        row.scrollLeft += e.left - r.left - (r.width - e.width) / 2;
+    };
+    document.querySelectorAll('.tabs.scroll, .state-tabs').forEach(function (row) {
+        App.showInRow(row, row.querySelector('.on'));
+        row.addEventListener('click', function (e) { App.showInRow(row, e.target.closest('button, a, label')); });
+    });
+
+    // ── '더 보기' 묶음(.more): 좁은 화면에서만 접힌다. 바깥을 누르거나 Esc 면 닫는다 ──
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('.more-btn');
+        document.querySelectorAll('.more.open').forEach(function (m) {
+            if (btn && m.contains(btn)) return;
+            m.classList.remove('open');
+            m.querySelector('.more-btn').setAttribute('aria-expanded', 'false');
+        });
+        if (btn) btn.setAttribute('aria-expanded', btn.closest('.more').classList.toggle('open') ? 'true' : 'false');
+    });
+    document.addEventListener('keydown', function (e) {
+        var open = e.key === 'Escape' && document.querySelector('.more.open');
+        if (!open) return;
+        open.classList.remove('open');
+        open.querySelector('.more-btn').setAttribute('aria-expanded', 'false');
+        open.querySelector('.more-btn').focus();
+    });
 
     // ── 화면에 그려 둔 대화상자(서버 폼) ─────────────────────────────
     // [data-dialog="id"] 단추가 <dialog id> 를 연다. 폼은 서버가 그리고 그대로 보낸다(새로 고침 없이 오류를 보이려고 JS 로 다시 만들지 않는다).

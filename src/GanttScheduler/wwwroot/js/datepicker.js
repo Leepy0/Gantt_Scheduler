@@ -202,13 +202,13 @@
                     return '<button type="button" class="dp-chip" data-dp-quick="' + p[0] + '"' + (st.a ? '' : ' disabled') + ' title="시작일부터. 끝이 쉬는 날이면 직전 근무일">' + p[1] + '</button>';
                 }).join('') +
                 '<span class="dp-sp"></span>' +
-                (st.pair.start.required || st.pair.end.required ? '' : '<button type="button" class="btn small" data-dp="clear">지움</button>') +
+                (st.pair.start.required || st.pair.end.required ? '' : '<button type="button" class="btn small" data-dp="clear">비우기</button>') +
                 '<button type="button" class="btn small primary" data-dp="apply"' + (st.a && st.b ? '' : ' disabled') + '>적용</button></div>';
         }
         var v = st.el.value;
         return '<div class="dp-foot">' +
             '<button type="button" class="btn small" data-dp="today">오늘</button>' +
-            (st.el.required ? '' : '<button type="button" class="btn small" data-dp="clear">지움</button>') +
+            (st.el.required ? '' : '<button type="button" class="btn small" data-dp="clear">비우기</button>') +
             '<span class="dp-sp"></span><span class="dp-info">' + (valid(v) ? esc(md(v) + ' · ' + wk(v)) : '') + '</span></div>';
     }
 

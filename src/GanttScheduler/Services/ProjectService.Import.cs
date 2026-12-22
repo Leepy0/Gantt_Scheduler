@@ -83,7 +83,7 @@ public partial class ProjectService
         var (preview, built) = await AnalyzeImportAsync(book, fileName ?? "");
         if (preview.Issues.Count > 0)
             throw new RuleException($"문제가 {preview.Issues.Count}건 있어 아무것도 가져오지 않음. 미리보기에서 고칠 곳 확인");
-        if (built.Count == 0) throw new RuleException("가져올 과제가 없음. '과제' 시트에 한 줄 이상 입력");
+        if (built.Count == 0) throw new RuleException("가져올 과제 없음. '과제' 시트에 한 줄 이상 입력");
         if (preview.NewUsers.Count > 0 && !confirmNewUsers)
             throw new RuleException($"새로 만들 담당자 {preview.NewUsers.Count}명({string.Join(", ", preview.NewUsers)}) 확인", "confirmNewUsers");
 
@@ -110,7 +110,7 @@ public partial class ProjectService
         var ps = book.Projects;
         if (ps == null)
         {
-            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "'과제' 시트가 없음. 이 화면에서 내려받은 양식에 입력"));
+            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "'과제' 시트 없음. 이 화면에서 내려받은 양식에 입력"));
             return empty;
         }
         var pcol = Columns(ps, ImportColumns.Project, new[] { ImportColumns.Title, ImportColumns.Category, ImportColumns.Corporation, ImportColumns.StartDate }, issues);
@@ -246,7 +246,7 @@ public partial class ProjectService
 
         issues.Sort((a, b) => a.Sheet == b.Sheet ? a.Row.CompareTo(b.Row) : a.Sheet == ImportColumns.ProjectSheet ? -1 : 1);
         if (projectRows.Count == 0 && issues.Count == 0)
-            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "가져올 과제가 없음. '과제' 시트에 한 줄 이상 입력"));
+            issues.Add(new(ImportColumns.ProjectSheet, 0, null, "가져올 과제 없음. '과제' 시트에 한 줄 이상 입력"));
         return (new ImportPreview(projectRows, workRows, issues, newUsers.ToList()), built);
     }
 
@@ -261,7 +261,7 @@ public partial class ProjectService
             if (name != null && !map.ContainsKey(name)) map[name] = i;
         }
         foreach (var name in required.Where(n => !map.ContainsKey(n)))
-            issues.Add(new(sheet.Name, 1, name, $"'{sheet.Name}' 시트에 '{name}' 열이 없음. 양식의 머리글(1행)을 지우거나 바꾸지 말 것"));
+            issues.Add(new(sheet.Name, 1, name, $"'{sheet.Name}' 시트에 '{name}' 열 없음. 양식의 머리글(1행) 삭제·변경 금지"));
         return map;
     }
 
@@ -303,7 +303,7 @@ public partial class ProjectService
         foreach (var part in text.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var cut = part.IndexOfAny(new[] { '=', ':' });
-            if (cut <= 0) { problems.Add($"'{part}' — '단계명=날짜' 형식으로 입력 (여러 단계는 ; 로 나눔)"); continue; }
+            if (cut <= 0) { problems.Add($"'{part}': '단계명=날짜' 형식으로 입력 (여러 단계는 ; 로 나눔)"); continue; }
             var name = part[..cut].Trim();
             var dateText = part[(cut + 1)..].Trim();
             var t = category.StageTemplates.FirstOrDefault(x => Same(x.Name, name));

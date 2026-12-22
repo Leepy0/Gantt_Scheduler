@@ -91,7 +91,7 @@
             setError(li, null);
             if (!r.work) {
                 // 내 할 일에서 빠짐(완료 등) — 잠깐 알리고 행을 뺀다
-                App.toast('"' + w.title + '" 작업을 완료');
+                App.toast('"' + w.title + '" 작업 완료');
                 li.remove();
                 recount();
                 return;
@@ -103,7 +103,7 @@
             void li.offsetWidth;       // 저장 표시(잠깐 색)를 다시 보이게
             li.classList.add('saved');
             recount();
-            App.toast(moved ? '저장 완료. 묶음을 옮김' : '저장 완료');
+            App.toast(moved ? '저장 완료. 묶음 이동' : '저장 완료');
         } catch (err) {
             if (err.status === 409 && err.data && err.data.work) {
                 // 다른 사람이 먼저 고침 — 최신 값으로 다시 그리고(입력한 진행 내용은 남긴다) 다시 누르게 한다

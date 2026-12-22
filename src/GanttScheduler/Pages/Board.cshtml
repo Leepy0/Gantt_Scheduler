@@ -63,7 +63,7 @@
                 <header><h2 id="board-alerts-h">지연·위험 과제</h2><span class="board-count num">@(d.Alerts.Count)건</span><span class="spacer"></span><span class="board-page num" data-page-no></span></header>
                 @if (d.Alerts.Count == 0)
                 {
-                    <p class="board-empty"><svg class="ic"><use href="#i-check" /></svg>지연되었거나 지연 위험 신호가 있는 과제가 없음</p>
+                    <p class="board-empty"><svg class="ic"><use href="#i-check" /></svg>지연되었거나 지연 위험 신호가 있는 과제 없음</p>
                 }
                 else
                 {
@@ -87,7 +87,7 @@
                     <header><h2 id="board-week-h">이번 주 목표 단계</h2><span class="board-count num">@(d.Week.Count)건</span><span class="spacer"></span><span class="board-page num" data-page-no></span></header>
                     @if (d.Week.Count == 0)
                     {
-                        <p class="board-empty">@(Rules.SoonDays)일 안에 목표일이 있는 단계가 없음</p>
+                        <p class="board-empty">@(Rules.SoonDays)일 안에 목표일이 있는 단계 없음</p>
                     }
                     else
                     {
@@ -108,7 +108,7 @@
                     <header><h2 id="board-corp-h">법인별 현황</h2><span class="spacer"></span><span class="board-page num" data-page-no></span></header>
                     @if (d.Corps.Count == 0)
                     {
-                        <p class="board-empty">진행 중인 과제가 없음</p>
+                        <p class="board-empty">진행 중인 과제 없음</p>
                     }
                     else
                     {

@@ -11,13 +11,13 @@
     <h1>과제</h1>
     <span class="count">@Model.Rows.Count</span>
     <span class="spacer"></span>
-    <a class="btn" asp-page="/Projects/Index" asp-page-handler="Excel" asp-all-route-data="excelRoute" title="Excel 내보내기">
+    <a class="btn" asp-page="/Projects/Index" asp-page-handler="Excel" asp-all-route-data="excelRoute" title="Excel 내보내기" aria-label="Excel 내보내기">
         <svg class="ic"><use href="#i-download" /></svg><span class="hide-sm">Excel</span>
     </a>
-    <a class="btn" asp-page="/Groups/Index" id="btn-groups" title="여러 과제를 묶은 프로젝트">
-        <svg class="ic"><use href="#i-gantt" /></svg><span class="hide-sm">프로젝트</span>
+    <a class="btn hide-sm" asp-page="/Groups/Index" id="btn-groups" title="여러 과제를 묶은 프로젝트">
+        <svg class="ic"><use href="#i-gantt" /></svg>프로젝트
     </a>
-    <a class="btn" asp-page="/Projects/Import" id="btn-import" title="Excel 로 과제 가져오기">
+    <a class="btn" asp-page="/Projects/Import" id="btn-import" title="Excel 로 과제 가져오기" aria-label="Excel 로 과제 가져오기">
         <svg class="ic"><use href="#i-upload" /></svg><span class="hide-sm">가져오기</span>
     </a>
     <a class="btn primary" asp-page="/Projects/Edit"><svg class="ic"><use href="#i-plus" /></svg>과제 등록</a>
@@ -101,7 +101,7 @@
 {
     <section class="card">
         <p class="empty">
-            @(Model.ClosedYear is int emptyYear ? $"{emptyYear}년에 끝난 과제 중 조건에 맞는 것이 없음" : "조건에 맞는 과제가 없음")
+            @(Model.ClosedYear is int emptyYear ? $"{emptyYear}년에 끝난 과제 중 조건에 맞는 것 없음" : "조건에 맞는 과제 없음")
             <a asp-page="/Projects/Index" asp-route-state="all">전체 보기</a> · <a asp-page="/Projects/Edit">과제 등록</a> · <a href="@Url.Content("~/Help#state")" data-help="state">상태 판정 기준</a>
         </p>
     </section>
@@ -127,7 +127,7 @@ else
                 @* 관심 과제 별은 행 링크 밖에 둔다(링크 안의 단추는 쓸 수 없다) — collab.js 가 누름을 처리한다 *@
                 <div class="prow">
                 <button type="button" class="btn icon small watch" data-watch="@p.Id" data-title="@p.Title" aria-pressed="@(watched ? "true" : "false")"
-                        aria-label="@(watched ? "관심 과제에서 빼기" : "관심 과제로 두기") — @p.Title" title="@(watched ? "관심 과제에서 빼기" : "관심 과제로 두기")"><svg class="ic"><use href="#i-star" /></svg></button>
+                        aria-label="@(watched ? "관심 과제에서 빼기" : "관심 과제로 두기"): @p.Title" title="@(watched ? "관심 과제에서 빼기" : "관심 과제로 두기")"><svg class="ic"><use href="#i-star" /></svg></button>
                 <a class="ptable-row" role="row" asp-page="/Projects/Detail" asp-route-id="@p.Id">
                     <span class="c-title" role="cell">
                         <span class="row-title">@p.Title</span>

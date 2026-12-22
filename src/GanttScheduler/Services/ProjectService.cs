@@ -427,12 +427,12 @@ public partial class ProjectService
         }
         foreach (var w in created)
         {
-            Rules.ValidateDate(w.PlanStart, p.StartDate, $"템플릿 작업 '{w.Title}' 의 목표 시작일", "templateWorks");
-            Rules.ValidateDate(w.PlanEnd, p.StartDate, $"템플릿 작업 '{w.Title}' 의 목표 종료일", "templateWorks");
+            Rules.ValidateDate(w.PlanStart, p.StartDate, $"기본 작업 '{w.Title}' 의 목표 시작일", "templateWorks");
+            Rules.ValidateDate(w.PlanEnd, p.StartDate, $"기본 작업 '{w.Title}' 의 목표 종료일", "templateWorks");
         }
         foreach (var s in stages)
             foreach (var w in s.Works)
-                p.Activities.Add(NewActivity(ActivityType.WorkAdded, $"[{s.Name}] 작업 추가: {w.Title} (유형 템플릿)", batch: batch));
+                p.Activities.Add(NewActivity(ActivityType.WorkAdded, $"[{s.Name}] 작업 추가: {w.Title} (기본 작업)", batch: batch));
     }
 
     public async Task UpdateAsync(int id, ProjectInput input)
@@ -692,7 +692,7 @@ public partial class ProjectService
         if (Rules.FirstOutOfRange(p, start) is { } outside)
             throw new RuleException($"원본 일정을 옮기면 {Fmt(outside)} 이(가) 허용 범위를 벗어남. 착수일을 다시 확인", "startDate");
 
-        p.Activities.Add(NewActivity(ActivityType.Cloned, $"과제 등록 (복제 원본: {src.Title})" + (fixes.Count > 0 ? $" — 의존 관계에 맞춰 작업 {fixes.Count}건 일정 조정" : "")));
+        p.Activities.Add(NewActivity(ActivityType.Cloned, $"과제 등록 (복제 원본: {src.Title})" + (fixes.Count > 0 ? $", 의존 관계에 맞춰 작업 {fixes.Count}건 일정 조정" : "")));
         _db.Projects.Add(p);
         await _db.SaveChangesAsync();
         return p.Id;
@@ -747,7 +747,7 @@ public partial class ProjectService
             var parallel = (input.Parallel ?? s.Parallel) && Rules.Ordered(p).First() != s;
             if (s.Parallel != parallel)
             {
-                p.Activities.Add(NewActivity(ActivityType.Edited, $"[{s.Name}] {(parallel ? "앞 단계와 동시 진행으로 바꿈" : "동시 진행 해제 — 앞 단계 뒤에 진행")}", stageId: s.Id));
+                p.Activities.Add(NewActivity(ActivityType.Edited, $"[{s.Name}] {(parallel ? "앞 단계와 동시 진행으로 바꿈" : "동시 진행 해제(앞 단계 뒤에 진행)")}", stageId: s.Id));
                 s.Parallel = parallel;
                 changed = true;
             }
@@ -757,7 +757,7 @@ public partial class ProjectService
             var auto = input.AutoTarget ?? s.AutoTarget;
             if (s.AutoTarget != auto)
             {
-                p.Activities.Add(NewActivity(ActivityType.Edited, $"[{s.Name}] 목표일을 작업 일정에 {(auto ? "맞춤 (자동)" : "맞추지 않음 — 직접 정함")}", stageId: s.Id));
+                p.Activities.Add(NewActivity(ActivityType.Edited, $"[{s.Name}] 목표일을 작업 일정에 {(auto ? "맞춤 (자동)" : "맞추지 않음 (직접 지정)")}", stageId: s.Id));
                 s.AutoTarget = auto;
                 changed = true;
             }

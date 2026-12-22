@@ -61,7 +61,7 @@ public partial class ProjectService
     public async Task<WorksPreview> PreviewWorksAsync(PreviewWorksInput input)
     {
         var rows = ParseWorkText(input.Text);
-        if (rows.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 한 줄에 작업 하나씩", "text");
+        if (rows.Count == 0) throw new RuleException("붙여넣을 내용 입력. 한 줄에 작업 하나씩", "text");
         if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있음", "text");
         var p = await RequireByStageAsync(input.StageId);
         var stage = p.Stages.First(s => s.Id == input.StageId);
@@ -76,7 +76,7 @@ public partial class ProjectService
     public async Task<int> AddWorksAsync(AddWorksInput input)
     {
         var rows = input.Rows ?? new();
-        if (rows.Count == 0) throw new RuleException("추가할 작업이 없음", "rows");
+        if (rows.Count == 0) throw new RuleException("추가할 작업 없음", "rows");
         if (rows.Count > MaxPasteWorks) throw new RuleException($"한 번에 {MaxPasteWorks}줄까지 넣을 수 있음", "rows");
         var p = await RequireByStageAsync(input.StageId);
         var stage = p.Stages.First(s => s.Id == input.StageId);

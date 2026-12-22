@@ -184,7 +184,7 @@ public class UpdateModel : PageModel
             else if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) manifest ??= f;
             else throw new UpdateException($"올릴 수 없는 파일: {name}", "릴리스의 zip, GanttScheduler.json, GanttScheduler.json.sig 만 올리기");
         }
-        if (zip == null) throw new UpdateException("zip 파일이 없음", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올리기");
+        if (zip == null) throw new UpdateException("zip 파일 없음", "릴리스의 GanttScheduler-win-x64.zip 을 그대로 올리기");
         await using var stream = zip.OpenReadStream();
         await _updates.UploadAsync(stream, _me.Name, HttpContext.RequestAborted, await BytesAsync(manifest), await BytesAsync(signature));
         await RecordAsync("update", $"배포 파일 올리기: {zip.FileName}", null, _updates.Status().Staged?.Version);

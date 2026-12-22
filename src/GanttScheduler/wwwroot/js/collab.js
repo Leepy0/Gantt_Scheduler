@@ -17,7 +17,7 @@
         bellCount.textContent = n > 99 ? '99+' : String(n);
         bellCount.hidden = n === 0;
         bell.classList.toggle('on', n > 0);
-        var label = n > 0 ? '알림 — 읽지 않은 ' + n + '건' : '알림';
+        var label = n > 0 ? '알림, 읽지 않은 ' + n + '건' : '알림';
         bell.setAttribute('aria-label', label);
         bell.title = label;
         try { sessionStorage.setItem('gs.unread', String(n)); } catch (e) { /* 저장소를 못 쓰면 다음에 다시 묻는다 */ }
@@ -40,7 +40,7 @@
     function setWatch(btn, on) {
         var label = on ? '관심 과제에서 빼기' : '관심 과제로 두기';
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.setAttribute('aria-label', label + (btn.dataset.title ? ' — ' + btn.dataset.title : ''));
+        btn.setAttribute('aria-label', label + (btn.dataset.title ? ': ' + btn.dataset.title : ''));
         btn.title = label;
     }
 
@@ -55,7 +55,7 @@
             try {
                 var r = await App.post(App.url('/Projects/Detail?handler=Watch'), { projectId: +btn.dataset.watch, on: on });
                 document.querySelectorAll('[data-watch="' + btn.dataset.watch + '"]').forEach(function (b) { setWatch(b, r.watched); });
-                App.toast(r.watched ? '관심 과제로 지정' : '관심 과제에서 해제');
+                App.toast(r.watched ? '관심 과제 지정 완료' : '관심 과제 해제 완료');
             } catch (err) { App.toast(err.message, 'error'); }
         });
     });

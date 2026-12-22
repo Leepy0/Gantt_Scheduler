@@ -106,7 +106,7 @@ public sealed class JsonErrorMiddleware
             ctx.Response.Headers.CacheControl = "no-store";
             var error = status >= 500 ? ErrorNumber.Message(id)
                 : status == StatusCodes.Status413PayloadTooLarge ? $"보낸 내용이 서버의 요청 크기 한도를 넘음. (오류 번호 {id})"
-                : $"요청을 처리하지 못함({status}). 화면을 새로 고친 뒤 다시 시도. (오류 번호 {id})";
+                : $"요청을 처리하지 못함({status}). 화면을 새로고침 후 다시 시도. (오류 번호 {id})";
             await ctx.Response.WriteAsJsonAsync(new { ok = false, error, errorId = id });
         }
     }

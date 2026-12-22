@@ -45,7 +45,7 @@
         var html = '<div class="field" data-field="text"><span class="label">붙여넣기</span>' +
             '<textarea name="text" rows="7" spellcheck="false" placeholder="작업명&#9;담당&#9;목표 시작&#9;목표 종료&#9;선행 작업명&#10;현장 실사&#9;김물류&#9;2026-10-12&#9;2026-10-14&#10;사양 검토&#9;김물류&#9;10/15&#9;10/21&#9;현장 실사" aria-describedby="paste-hint"></textarea>' +
             '<span class="hint" id="paste-hint">Excel 열 복사: 작업명 · 담당 · 목표 시작 · 목표 종료 · 선행 작업명(선택). 한 줄에 하나. ' +
-            '날짜: 2026-10-12 · 2026.10.12 · 10/12. 종료를 비우면 하루. 선행은 작업 이름.</span></div>' +
+            '날짜: 2026-10-12 · 2026.10.12 · 10/12. 종료를 비우면 하루. 선행은 작업 이름</span></div>' +
             '<div class="inline-btns"><button type="button" class="btn small" data-paste-check>' + icon('search') + '확인</button></div>' +
             '<div data-paste-preview class="paste-preview"></div>';
 

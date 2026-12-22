@@ -145,7 +145,7 @@ public class AccessHttpTests
         Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
         Assert.Equal("/Welcome?returnUrl=%2FProjects", page.Headers.Location!.OriginalString);
         var confirm = await (await c.GetAsync("/Welcome?returnUrl=%2FProjects")).Content.ReadAsStringAsync();
-        Assert.Contains("오래된사람 님이 맞습니까?", WebUtility.HtmlDecode(confirm));
+        Assert.Contains("사용자 확인: 오래된사람", WebUtility.HtmlDecode(confirm));
 
         // 화면이 부르는 JSON 은 401 로 알린다
         var api = new HttpRequestMessage(HttpMethod.Get, "/Admin?handler=Data&kind=location");
@@ -186,7 +186,7 @@ public class AccessHttpTests
         // 'OOO 님이 맞습니까?' 에 '맞음' 대신 다시 연결하는 방법을 안내한다
         var confirm = await (await c.GetAsync("/Welcome?returnUrl=%2FProjects")).Content.ReadAsStringAsync();
         var text = WebUtility.HtmlDecode(confirm);
-        Assert.Contains("테스터 님이 맞습니까?", text);
+        Assert.Contains("사용자 확인: 테스터", text);
         Assert.Contains("id=\"admin-relink\"", text);
         Assert.Contains("admin 테스터 --ip 10.9.3.1", text);
         Assert.DoesNotContain("confirm-yes", text);
@@ -203,7 +203,7 @@ public class AccessHttpTests
         // 본인이 아니면 내 이름으로: 관리자 기기를 옮기는 결과를 보여 주고, 확인란 없이는 옮기지 않는다
         var switchPage = WebUtility.HtmlDecode(await (await c.GetAsync("/Welcome?switch=1")).Content.ReadAsStringAsync());
         Assert.Contains("id=\"leave-admin\"", switchPage);
-        Assert.Contains("다시 관리자로 돌아올 수 없음", switchPage);
+        Assert.Contains("관리자 복귀 불가", switchPage);
         var refused = await PostWelcomeAsync(c, "넘겨받은사람", switchUser: true);
         Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
         Assert.Contains("확인란 선택", WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()));
@@ -232,7 +232,7 @@ public class AccessHttpTests
         var remote = Client(f, "10.9.1.1");
         await PostWelcomeAsync(remote, "원격첫사람");
         var admin = WebUtility.HtmlDecode(await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
-        Assert.Contains("관리자가 아직 없음", admin);
+        Assert.Contains("관리자 없음", admin);
         Assert.Contains("조회 전용", admin);
         Assert.Contains("--ip 10.9.1.1", admin);
         Assert.Contains("http://localhost/", admin);      // 서버 이름·IP 가 아니라 localhost 로 접속해야 서버 자신으로 본다
@@ -245,7 +245,7 @@ public class AccessHttpTests
             Assert.True((await s.Db.Users.SingleAsync(u => u.Name == "서버담당자")).IsAdmin);
             Assert.False((await s.Db.Users.SingleAsync(u => u.Name == "원격첫사람")).IsAdmin);
         }
-        Assert.DoesNotContain("관리자가 아직 없음", await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain("관리자 없음", await (await remote.GetAsync("/Admin")).Content.ReadAsStringAsync());
     }
 
     [Fact]

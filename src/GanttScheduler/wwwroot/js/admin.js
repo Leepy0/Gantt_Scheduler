@@ -101,7 +101,7 @@
         html += '</div>';
         var gaps = h.years.filter(h.missing);
         if (gaps.length) {
-            html += '<p class="form-warn" data-holiday-missing>' + icon('alert') + '<span>' + gaps.join('·') + '년 공휴일이 없음. 그 해 일정의 근무일 계산(일정 이동·지연 일수)이 주말만 빼고 셈' +
+            html += '<p class="form-warn" data-holiday-missing>' + icon('alert') + '<span>' + gaps.join('·') + '년 공휴일 없음. 그 해 일정의 근무일 계산(일정 이동·지연 일수)이 주말만 빼고 셈' +
                 (isAdmin ? ' 정부 발표(월력요항)를 \'여러 날 붙여넣기\'로 한 번에 넣을 수 있음' : '') + '</span></p>';
         }
         if (holidayNotice) html += '<p class="form-note" data-holiday-notice>' + icon('calendar') + '<span>' + esc(holidayNotice) + '</span></p>';
@@ -169,7 +169,7 @@
         var preview = null, previewedText = null, timer = null, seq = 0, columns = null;
         var html = '<div class="field" data-field="text"><span class="label">CSV 붙여넣기</span>' +
             '<textarea name="text" rows="8" spellcheck="false" placeholder="첫 줄에 머리글을 두어도 됨. 샘플을 복사해 고쳐 사용" aria-describedby="csv-hint"></textarea>' +
-            '<span class="hint" id="csv-hint" data-csv-hint>칸은 쉼표나 TAB 으로 나누고 한 줄에 하나씩. 이미 있는 이름은 건너뛰고 고치지 않음</span></div>' +
+            '<span class="hint" id="csv-hint" data-csv-hint>칸은 쉼표나 TAB 으로 나누고 한 줄에 하나씩. 이미 있는 이름은 건너뜀</span></div>' +
             '<div class="inline-btns"><button type="button" class="btn small" data-csv-check>' + icon('search') + '확인</button>' +
             '<button type="button" class="btn small" data-csv-sample>' + icon('copy') + '샘플 CSV 복사</button>' +
             '<a class="btn small" data-csv-download href="' + url('PasteSample') + '&kind=' + k + '&download=true" download>' + icon('download') + '샘플 CSV 파일</a></div>' +
@@ -187,7 +187,7 @@
                 // 칸 이름은 서버가 정한다(종류별) — 샘플 요청으로 함께 받아 안내에 쓴다
                 App.get(url('PasteSample') + '&kind=' + k).then(function (r) {
                     columns = r.columns;
-                    hint.textContent = '칸 순서: ' + r.columns.join(' · ') + '. 쉼표나 TAB 으로 나누고 한 줄에 하나씩. 이미 있는 이름은 건너뛰고 고치지 않음';
+                    hint.textContent = '칸 순서: ' + r.columns.join(' · ') + '. 쉼표나 TAB 으로 나누고 한 줄에 하나씩. 이미 있는 이름은 건너뜀';
                 }, function () { /* 안내만 없다 */ });
                 function setSubmit() {
                     var n = preview && previewedText === form.elements.text.value && !preview.errors ? preview.added : 0;
@@ -222,7 +222,7 @@
                     App.busy(e.currentTarget, async function () {
                         try {
                             var r = await App.get(url('PasteSample') + '&kind=' + k);
-                            if (await App.copyText(r.text)) App.toast('샘플 CSV 복사 완료. 붙여넣기 칸이나 Excel 에 붙여 넣어 고쳐 사용');
+                            if (await App.copyText(r.text)) App.toast('샘플 CSV 복사 완료. 붙여넣기 칸이나 Excel 에서 수정해 사용');
                             else {
                                 // 복사가 막힌 환경(http 등): 칸에 바로 넣어 보여 준다
                                 form.elements.text.value = r.text;
@@ -248,7 +248,7 @@
                     bad.field = 'text';
                     throw bad;
                 }
-                if (!preview.added) { App.toast('추가할 항목이 없음(모두 이미 있음)'); return; }
+                if (!preview.added) { App.toast('추가할 항목 없음(모두 이미 있음)'); return; }
                 var r = await App.post(url('Paste'), { kind: k, text: form.elements.text.value, apply: true });
                 if (r.nodes) nodes = r.nodes;
                 holidayNotice = k === 'holiday' ? (r.notice || null) : null;
@@ -263,7 +263,7 @@
         var html = kind === 'holiday' ? holidayBarHtml() : '';
         // 관리자: 종류별 CSV 일괄 입력 (공휴일 탭은 연도 띠에 '여러 날 붙여넣기'가 따로 있다)
         if (isAdmin && kind !== 'holiday') html += '<div class="admin-tools"><button type="button" class="btn small" data-csv>' + icon('upload') + 'CSV 붙여넣기</button>' +
-            '<span class="hint">여러 항목을 한 번에 넣음. 샘플을 복사해 Excel 에서 채운 뒤 붙여 넣기</span></div>';
+            '<span class="hint">샘플을 복사해 Excel 에서 채운 뒤 붙여넣기</span></div>';
         html += '<div class="columns">';
         var parentId = null;
         for (var level = 1; level <= c.levels.length; level++) {
@@ -278,7 +278,7 @@
                 (kind === 'location' && level === 2 ? '<span class="hint" data-common-groups title="추가·이름·순서·사용 중지·삭제가 모든 법인에 함께 적용">모든 법인 공통</span>' : '') +
                 '</div><div class="column-list">';
             if (!list.length) {
-                html += '<p class="column-empty">' + (level > 1 && parentId == null ? '상위 항목을 먼저 선택' : '등록된 항목이 없음') + '</p>';
+                html += '<p class="column-empty">' + (level > 1 && parentId == null ? '상위 항목을 먼저 선택' : '등록된 항목 없음') + '</p>';
             }
             list.forEach(function (n, i) {
                 var extra = extraText(n);
@@ -300,7 +300,7 @@
                 html += '<form class="add-row" data-add="' + level + '">' +
                     (kind === 'holiday' ? '<input type="date" name="date" required aria-label="날짜" />' : '') +
                     '<input name="name" maxlength="' + maxLen(level) + '" required placeholder="' + c.levels[level - 1] + ' 이름" aria-label="' + c.levels[level - 1] + ' 이름" />' +
-                    '<button type="submit" class="btn">' + icon('plus') + '<span class="hide-sm">추가</span></button></form>';
+                    '<button type="submit" class="btn" aria-label="추가">' + icon('plus') + '<span class="hide-sm">추가</span></button></form>';
             }
             html += '</div>';
             parentId = selected[level];
@@ -331,7 +331,7 @@
         var list = stage ? templateWorksOf(stage.id) : [];
         var html = '<div class="column" data-template-works><div class="column-head"><span>기본 작업</span><span class="count">' + list.length + '</span></div><div class="column-list">';
         if (!stage) html += '<p class="column-empty">기본 단계를 먼저 선택</p>';
-        else if (!list.length) html += '<p class="column-empty">등록된 기본 작업이 없음</p>';
+        else if (!list.length) html += '<p class="column-empty">등록된 기본 작업 없음</p>';
         list.forEach(function (n, i) {
             var sortable = isAdmin && list.length > 1;
             html += '<div class="node"' + (sortable ? ' data-mv="4:' + n.id + '"' : '') + '>' + (sortable ? App.dragGrip() : '') +
@@ -348,7 +348,7 @@
         if (isAdmin && stage) {
             html += '<form class="add-row" data-tw-quick="' + stage.id + '">' +
                 '<input name="name" maxlength="' + maxLen(4) + '" required placeholder="기본 작업 이름" aria-label="기본 작업 이름" />' +
-                '<button type="submit" class="btn">' + icon('plus') + '<span class="hide-sm">추가</span></button></form>';
+                '<button type="submit" class="btn" aria-label="추가">' + icon('plus') + '<span class="hide-sm">추가</span></button></form>';
         }
         return html + '</div>';
     }
@@ -472,9 +472,9 @@
         if (kind === 'location' && level === 1) {
             html += field('country', '국가', '<input name="country" maxlength="' + (fieldLimits.country || '') + '" value="' + esc(n.country || '') + '" />') +
                 field('shortName', '약칭 <span class="opt">선택</span>', '<input name="shortName" maxlength="' + maxLen(1) + '" value="' + esc(n.shortName || '') + '" placeholder="예: 본사" />') +
-                '<span class="hint">과제명 규칙의 {법인} 자리에 이름 대신 씀. 비우면 이름을 씀</span>' +
+                '<span class="hint">과제명 규칙의 {법인} 자리에 사용. 비우면 이름 사용</span>' +
                 field('oceanLeadDays', '해상 운송 소요일', '<input name="oceanLeadDays" type="number" min="0" max="365" inputmode="numeric" value="' + (n.oceanLeadDays || 0) + '" />') +
-                '<span class="hint">입고 단계의 추천일(검수일 + 소요일) 계산에 사용함. 국내는 0</span>';
+                '<span class="hint">입고 단계의 추천일(검수일 + 소요일) 계산에 사용. 국내는 0</span>';
         }
         if (kind === 'category' && level === 1) {
             html += field('subKind', '내역 입력', '<select name="subKind">' + options(CATEGORY_KINDS, n.kind) + '</select>') +
@@ -485,14 +485,14 @@
                 field('defaultWorkDays', '기본 기간(근무일) <span class="opt">선택</span>',
                     '<input name="defaultWorkDays" type="number" min="0" max="999" step="1" inputmode="numeric" value="' + (n.defaultWorkDays != null ? n.defaultWorkDays : '') + '"' +
                     (isAdmin ? '' : ' disabled') + ' />') +
-                '<span class="hint">앞 단계 목표일(첫 단계는 착수일)부터 이 단계 목표일까지의 근무일. 과제 등록 화면의 목표일 초안에 씀. 비워 두면 초안을 비움</span>' +
-                '<label class="check"><input type="checkbox" name="parallel"' + (n.parallel ? ' checked' : '') + (isAdmin ? '' : ' disabled') + ' />앞 단계와 동시 진행 (선후 관계 없음 — 초안·간격을 앞 단계와 같은 기준일에서 셈)</label>' +
+                '<span class="hint">앞 단계 목표일(첫 단계는 착수일)부터의 근무일. 등록 시 목표일 초안에 사용, 비우면 미정</span>' +
+                '<label class="check"><input type="checkbox" name="parallel"' + (n.parallel ? ' checked' : '') + (isAdmin ? '' : ' disabled') + ' />앞 단계와 동시 진행 (선후 관계 없음, 같은 기준일에서 계산)</label>' +
                 // 참고값: 같은 유형·같은 이름 단계의 과거 리드타임(완료 과제, 서버가 표본이 충분할 때만 준다)
                 (n.lead
                     ? '<div class="form-note" data-lead-hint>' + icon('chart') + '<span>완료 과제 ' + n.lead.count + '건의 평균 <b>' + n.lead.avgWorkDays + '근무일</b>' +
                       ' <span class="muted">(앞 단계 완료일부터 이 단계 완료일까지)</span></span>' +
                       (isAdmin ? '<button type="button" class="btn small" data-apply-lead="' + Math.round(n.lead.avgWorkDays) + '">평균 적용</button>' : '') + '</div>'
-                    : '<span class="hint" data-lead-hint>완료된 과제가 쌓이면 이 단계의 과거 평균 기간을 함께 보여 줌</span>');
+                    : '<span class="hint" data-lead-hint>완료 과제가 있으면 평균 기간 표시</span>');
         }
         if (kind === 'holiday') html += field('date', '날짜', '<input name="date" type="date" required value="' + n.date + '" />');
         if (kind === 'user') {
@@ -543,7 +543,7 @@
                         // 원하는 상태를 실어 보낸다 — 서버는 뒤집지 않고 그 값으로 맞춘다(두 번 눌러도·오래된 화면에서 눌러도 반대로 되지 않게)
                         var r = await change('Toggle', { kind: kind, level: level, id: id, dir: 0, active: isRemovable ? null : !n.active });
                         sheet.close();
-                        if (!r.notice) App.toast(isRemovable ? '삭제 완료' : (n.active ? '사용 중지함. 기존 과제에는 그대로 표시됨' : '다시 사용함'));
+                        if (!r.notice) App.toast(isRemovable ? '삭제 완료' : (n.active ? '사용 중지 완료. 기존 과제에는 그대로 표시' : '다시 사용 완료'));
                     } catch (err) { sheet.setError(err.message, err.field); }
                 }
             },
@@ -584,7 +584,7 @@
                         try {
                             await App.post(url('TestMail'), { email: form.elements.email.value });
                             sheet.setError(null);
-                            App.toast(form.elements.email.value.trim() + ' 로 시험 메일을 보냄');
+                            App.toast(form.elements.email.value.trim() + ' 로 시험 메일 전송 완료');
                         } catch (err) { sheet.setError(err.message, err.field); }
                     });
                 });

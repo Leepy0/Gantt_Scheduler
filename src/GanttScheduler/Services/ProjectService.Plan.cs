@@ -278,7 +278,7 @@ public partial class ProjectService
                 r.WorkId == m.Work.Id && (r.Version == null || r.Version == m.Work.Version) && r.PlanStart == m.NewStart && r.PlanEnd == m.NewEnd));
             if (!same) throw new ConflictException(p.Id);
         }
-        if (moves.Count == 0) throw new RuleException("예측과 다른 미착수 작업이 없어 옮길 작업이 없음");
+        if (moves.Count == 0) throw new RuleException("옮길 작업 없음(예측과 다른 미착수 작업 없음)");
 
         var plan = new PlanBatch();
         foreach (var m in moves) plan.Move(m.Work, m.NewStart, m.NewEnd, "재계획", reason);

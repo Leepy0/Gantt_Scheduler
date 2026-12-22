@@ -117,7 +117,7 @@ public partial class ProjectService
             w.Input.Predecessor?.Trim(), w.WorkDays, w.Issues, w.Input.PredecessorStage?.Trim())).ToList();
         var errors = stageViews.Count(s => !s.Ok) + workViews.Count(w => !w.Ok);
         var inherited = plans.Count(x => x.Template != null);
-        var note = $"유형 '{category.Name}' 의 기본 단계 대신 붙여 넣은 단계 {plans.Count}개로 등록함"
+        var note = $"유형 '{category.Name}' 의 기본 단계 대신 붙여넣은 단계 {plans.Count}개로 등록함"
             + (inherited > 0 ? $" (기본 단계와 이름이 같은 {inherited}개는 종류·체크리스트를 이어받음)" : "");
         return new ProjectPastePreview(stageViews, workViews, errors,
             workViews.Where(w => w.NewOwner).Select(w => w.Owner!).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList(), note);
@@ -201,7 +201,7 @@ public partial class ProjectService
     private async Task<(List<PasteStagePlan> Stages, List<WorkRowPlan> Works)> BuildPastedStagesAsync(Project p, Category category, string? text, bool apply)
     {
         var lines = ParsePasteLines(text);
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용이 없음. 한 줄에 단계나 작업 하나씩", "pasteText");
+        if (lines.Count == 0) throw new RuleException("붙여넣을 내용 없음. 한 줄에 단계나 작업 하나씩", "pasteText");
         var today = _clock.Today;
         var templates = category.StageTemplates.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToList();
         var plans = new List<PasteStagePlan>();

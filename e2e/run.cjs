@@ -392,7 +392,7 @@ function patchPanes(anyPage) {
         assert(card.includes('사용자 바꾸기') && card.includes('평영'), '지금 사용자가 표시되지 않음: ' + card);
         assert(card.includes('동명이인'), '기존 이름 연결 안내가 없음');
         // 관리자에 연결된 기기를 다른 이름으로 옮기면 돌아올 수 없다는 안내와 확인란
-        assert(card.includes('다시 관리자로 돌아올 수 없음'), '관리자 기기 안내가 없음: ' + card);
+        assert(card.includes('관리자 복귀 불가'), '관리자 기기 안내가 없음: ' + card);
         assert(!(await page.isChecked('#leave-admin input[name=LeaveAdmin]')), '확인란이 기본으로 켜져 있음');
         await shot(page, 'd01b-switch-user');
         // 취소하면 원래 화면으로
@@ -1138,7 +1138,7 @@ function patchPanes(anyPage) {
 
         const res = await page.goto(BASE + '/Projects/Detail?id=999999');
         assert(res.status() === 404, '없는 과제가 404 가 아님: ' + res.status());
-        assert((await page.locator('main').innerText()).includes('찾는 화면이 없음'), '404 안내 문구가 없음');
+        assert((await page.locator('main').innerText()).includes('찾는 화면 없음'), '404 안내 문구가 없음');
         await shot(page, 'd36-not-found');
     });
 
@@ -1440,7 +1440,7 @@ function patchPanes(anyPage) {
         await page.fill('input[name="Form.Vendor"]', '대성물류');
         await page.click('#edit-form button[type=submit]');
         await page.waitForSelector('#edit-form .form-error');
-        assert((await page.locator('#edit-form .form-error').innerText()).includes('다른 사용자가 이 과제를 먼저 수정함'), '충돌 안내가 아님');
+        assert((await page.locator('#edit-form .form-error').innerText()).includes('다른 사용자가 먼저 수정함'), '충돌 안내가 아님');
         const note = await page.locator('#edit-form [data-field=description] [data-conflict-note]').innerText();
         assert(note.includes('다른 화면에서 쓴 설명') && note.includes('그 값으로 바꿈'), '바뀐 값 안내가 아님: ' + note);
         assert((await page.inputValue('textarea[name="Form.Description"]')) === '다른 화면에서 쓴 설명', '손대지 않은 설명이 최신 값이 아님');
@@ -2244,7 +2244,13 @@ function patchPanes(anyPage) {
         assert((await page.locator('.columns').innerText()).includes('삼일절'), '붙여 넣은 공휴일이 목록에 없음');
 
         // 진행 과제 일정 안의 날을 저장하면 영향 안내, 지우면 다시 안내 (일정은 원래대로)
-        const day = kstToday(3);
+        // 이미 등록된 공휴일(예: 12-25)과 겹치면 저장이 거절되므로 겹치지 않는 첫 날을 고른다
+        const taken = [];
+        for (const yy of [year, year + 1])
+            taken.push(...(await (await page.request.get(BASE + '/api/holidays?year=' + yy)).json()).holidays.map((h) => h.date));
+        let ahead = 3;
+        while (taken.includes(kstToday(ahead))) ahead++;
+        const day = kstToday(ahead);
         const form = page.locator('form[data-add="1"]');
         await form.locator('input[name=date]').fill(day);
         await form.locator('input[name=name]').fill('e2e 임시 공휴일');
@@ -2892,9 +2898,9 @@ function patchPanes(anyPage) {
     await step('단계 순서 — 정렬(시작순·종료순)과 끌어 놓기, 단계 시트는 정보·일정·진행, 새 단계는 작업 일정에 맞춤이 기본', async () => {
         await openProject(page, '본사 A제품 3라인 AGV 도입');
         await page.click('#add-stage');
-        await page.waitForSelector(SHEET + ' [data-pane-tab]');
-        assert((await page.evaluate(() => Array.from(document.querySelectorAll('dialog.sheet[open] [data-pane-tab]')).map((b) => b.textContent.trim()).join('|'))) === '정보|일정',
-            '새 단계 탭이 정보|일정이 아님');
+        await page.waitForSelector(SHEET + ' input[name=name]');
+        assert(await page.locator(SHEET + ' [data-pane-tab]').count() === 0 && await page.locator(SHEET + ' input[name=targetDate]').isVisible(),
+            '새 단계는 이름과 목표일을 한 화면에 보여야 함');
         assert(await page.locator(SHEET + ' input[name=autoTarget]').isChecked(), '새 단계의 작업 일정에 맞춤이 기본으로 켜져 있지 않음');
         await closeSheet(page);
 
@@ -3284,7 +3290,7 @@ function patchPanes(anyPage) {
         await m.goto(BASE + '/');
         await m.waitForSelector('.kpis');
         assert(await m.locator('.bottom-nav').isVisible(), '하단 탭이 보이지 않음');
-        assert((await m.locator('.bottom-nav a').count()) === 5, '하단 탭이 5개가 아님');
+        assert((await m.locator('.bottom-nav a').count()) === 6, '하단 탭이 6개가 아님');
         assert((await m.locator('.bottom-nav a[aria-current=page]').innerText()).includes('대시보드'), '하단 탭에 지금 화면 표시(aria-current)가 없음');
         await noOverflow('대시보드');
         await shot(m, 'm01-dashboard');
@@ -3656,6 +3662,8 @@ function patchPanes(anyPage) {
         await noOverflow('관리 기본 작업');
         await shot(m, 'm21-admin-template-works', false);
         await openProject(m, PASTE);
+        assert(await m.locator('#btn-clone').isHidden(), '모바일에서 덜 쓰는 단추가 접혀 있지 않음');
+        await m.click('#btn-more');
         await m.click('#btn-clone');
         await m.waitForSelector(SHEET + ' [data-location-picker] select');
         await noOverflow('복제 시트');

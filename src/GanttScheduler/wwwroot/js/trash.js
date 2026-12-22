@@ -32,7 +32,7 @@
         await App.busy(btn, async function () {
             try {
                 await App.post(url('Purge'), { id: +btn.dataset.purge, version: +btn.dataset.version });
-                App.toast('과제를 영구 삭제 완료');
+                App.toast('과제 영구 삭제 완료');
                 window.location.reload();
             } catch (err) { App.toast(err.message, 'error'); }
         });

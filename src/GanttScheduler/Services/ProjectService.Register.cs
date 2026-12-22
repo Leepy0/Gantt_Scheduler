@@ -153,7 +153,7 @@ public partial class ProjectService
             templates = parsed.Stages;
         }
         else templates = category.StageTemplates.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToList();
-        if (templates.Count == 0) throw new RuleException("이 유형에는 기본 단계가 없음. 단계를 직접 넣기");
+        if (templates.Count == 0) throw new RuleException("이 유형에는 기본 단계 없음. 단계를 직접 넣기");
 
         int? lead = null;
         if (locationId is int loc && loc > 0) lead = (await LocationsAsync()).CorporationOf(loc)?.OceanLeadDays;

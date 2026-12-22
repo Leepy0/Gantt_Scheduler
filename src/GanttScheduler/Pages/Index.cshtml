@@ -63,8 +63,8 @@
     else
     {
         <section class="card setup-guide" id="first-project" role="note">
-            <h2><svg class="ic"><use href="#i-flag" /></svg>아직 등록된 과제가 없음</h2>
-            <p>과제를 등록하면 유형에 맞는 단계가 만들어지고, 단계 목표일과 작업을 정하면 이 화면에 진행·지연이 모여 보임. 여러 과제를 한 번에 올리려면 과제 목록의 '가져오기'(Excel)를 씀</p>
+            <h2><svg class="ic"><use href="#i-flag" /></svg>등록된 과제 없음</h2>
+            <p>과제 등록 시 유형별 단계 자동 생성. 여러 건은 과제 목록 &gt; 가져오기(Excel)</p>
             <div class="btns">
                 <a class="btn primary" asp-page="/Projects/Edit"><svg class="ic"><use href="#i-plus" /></svg>과제 등록</a>
                 <a class="btn" asp-page="/Help" asp-fragment="concepts"><svg class="ic"><use href="#i-help" /></svg>과제 · 단계 · 작업이란</a>
@@ -93,7 +93,7 @@
     <a class="kpi" data-kpi="done" asp-page="/Projects/Index" asp-route-state="done" asp-route-doneYear="@d.Today.Year" asp-route-mine="@mine" asp-route-org="@Model.Org" asp-route-category="@Model.Category" asp-route-corp="@Model.Corp">
         <span class="kpi-label">올해 완료</span>
         <span class="kpi-value">@d.Kpi.DoneThisYear</span>
-        <span class="kpi-sub">@d.Today.Year 년</span>
+        <span class="kpi-sub">@(d.Today.Year)년</span>
     </a>
     @* 조기 경보: 지연 전 위험(Rules.RiskReasons)·정체(Rules.StaleDays 일 변경 없음). 두 숫자가 각각 목록의 위험·정체 탭으로 간다 *@
     <div class="kpi @(d.Kpi.Risk > 0 ? "warn" : "")" data-kpi="risk">
@@ -112,7 +112,7 @@
         <header class="card-head"><h2>지연 과제</h2><span class="count">@d.Delayed.Count</span><partial name="_HelpQ" model='"state"' /></header>
         @if (d.Delayed.Count == 0)
         {
-            <p class="empty"><svg class="ic"><use href="#i-check" /></svg>지연 중인 과제가 없음</p>
+            <p class="empty"><svg class="ic"><use href="#i-check" /></svg>지연 중인 과제 없음</p>
         }
         else
         {
@@ -124,7 +124,7 @@
                             <span class="row-main">
                                 <span class="row-title">@p.Title</span>
                                 <span class="row-sub">@p.Corporation · @p.DelayedStage 단계 · @p.Owner@if (Model.NewCounts.GetValueOrDefault(p.Id) is > 0 and var n) {<text> · </text><span class="new-count">새 활동 @n</span>}</span>
-                                @if (notes.TryGetValue(p.Id, out var dn)) {<span class="row-sub row-note" title="@dn.Text">@dn.Text — @dn.User</span>}
+                                @if (notes.TryGetValue(p.Id, out var dn)) {<span class="row-sub row-note" title="@dn.Text">@dn.Text · @dn.User</span>}
                             </span>
                             <partial name="_StatusChip" model="p.Chip" />
                         </a>
@@ -138,7 +138,7 @@
         <header class="card-head"><h2>지연 위험</h2><span class="count">@risk.Count</span><span class="muted">지연 징후 과제</span><partial name="_HelpQ" model='"risk"' /></header>
         @if (risk.Count == 0)
         {
-            <p class="empty"><svg class="ic"><use href="#i-check" /></svg>지연 위험 신호가 있는 과제가 없음</p>
+            <p class="empty"><svg class="ic"><use href="#i-check" /></svg>지연 위험 신호가 있는 과제 없음</p>
         }
         else
         {
@@ -150,7 +150,7 @@
                             <span class="row-main">
                                 <span class="row-title">@p.Title</span>
                                 <span class="row-sub risk-reasons">@string.Join(" · ", p.Risks.Select(r => r.Text))</span>
-                                @if (notes.TryGetValue(p.Id, out var rn)) {<span class="row-sub row-note" title="@rn.Text">@rn.Text — @rn.User</span>}
+                                @if (notes.TryGetValue(p.Id, out var rn)) {<span class="row-sub row-note" title="@rn.Text">@rn.Text · @rn.User</span>}
                             </span>
                             @if (p.RiskDays > 0)
                             {
@@ -174,10 +174,10 @@
 
 <div class="dash-upcoming">
     <section class="card">
-        <header class="card-head"><h2>다가오는 일정</h2><span class="muted">@Dashboard.UpcomingDays 일 이내</span></header>
+        <header class="card-head"><h2>다가오는 일정</h2><span class="muted">@(Dashboard.UpcomingDays)일 이내</span></header>
         @if (d.Upcoming.Count == 0)
         {
-            <p class="empty">예정된 단계 목표일이 없음</p>
+            <p class="empty">예정된 단계 목표일 없음</p>
         }
         else
         {
@@ -235,11 +235,11 @@
     @if (d.TimelineTotal == 0)
     {
         @* 기준 정보가 없으면 등록 화면이 막다른 길이라 등록 링크 대신 위의 첫 설정 안내를 따르게 한다 *@
-        <p class="empty">진행 중인 과제가 없음.@if (!Model.NeedsSetup) {<text> <a asp-page="/Projects/Edit">과제 등록</a></text>}</p>
+        <p class="empty">진행 중인 과제 없음.@if (!Model.NeedsSetup) {<text> <a asp-page="/Projects/Edit">과제 등록</a></text>}</p>
     }
     else if (d.Timeline.Count == 0)
     {
-        <p class="empty" id="gantt-empty"><svg class="ic"><use href="#i-check" /></svg>@(q.ScopeKey == "delayed" ? "지연 과제가 없음" : "지연·지연 위험이나 " + Dashboard.FocusDays + "일 안 목표가 있는 과제가 없음")
+        <p class="empty" id="gantt-empty"><svg class="ic"><use href="#i-check" /></svg>@(q.ScopeKey == "delayed" ? "지연 과제 없음" : "지연·지연 위험이나 " + Dashboard.FocusDays + "일 안 목표가 있는 과제 없음")
             <a asp-page="/Index" asp-all-route-data='Model.Route(scope: "all")'>전체 보기</a></p>
     }
     else
@@ -248,9 +248,9 @@
         <div id="gantt" class="gantt-host tall"></div>
         <div class="legend">
             <span><i class="lg plan"></i>목표</span>
-            <span><i class="lg done"></i>실행(완료)</span>
-            <span><i class="lg cur"></i>실행(진행 중)</span>
-            <span><i class="lg over"></i>목표 초과 완료</span>
+            <span><i class="lg done"></i>실적(완료)</span>
+            <span><i class="lg cur"></i>실적(진행 중)</span>
+            <span><i class="lg over"></i>초과 완료</span>
             <span><i class="lg late"></i>지연</span>
         </div>
     }
@@ -273,7 +273,7 @@
                     <span class="bar-num">@s.Total</span>
                 </a>
             }
-            @if (d.ByCategory.Count == 0) {<p class="empty">과제가 없음</p>}
+            @if (d.ByCategory.Count == 0) {<p class="empty">과제 없음</p>}
         </div>
         <div class="legend">
             <span><i class="lg on"></i>진행</span><span><i class="lg late"></i>지연</span><span><i class="lg done2"></i>올해 완료</span><span><i class="lg paused"></i>보류</span><span data-bars-scope>진행·보류 과제와 올해 끝난 과제만 셈</span>
@@ -301,7 +301,7 @@
                     <span class="bar-num">@s.Total</span>
                 </a>
             }
-            @if (d.ByCorporation.Count == 0) {<p class="empty">과제가 없음</p>}
+            @if (d.ByCorporation.Count == 0) {<p class="empty">과제 없음</p>}
         </div>
     </section>
 </div>

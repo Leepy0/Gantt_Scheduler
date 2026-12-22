@@ -233,7 +233,7 @@ public class InputServiceTests : IClassFixture<TestDb>
         using var s = _db.NewScope();
         var added = await s.Db.Activities.AsNoTracking().Where(a => a.ProjectId == id && a.Type == ActivityType.WorkAdded).ToListAsync();
         Assert.Equal(4, added.Count);
-        Assert.All(added, a => Assert.Contains("유형 템플릿", a.Text));
+        Assert.All(added, a => Assert.Contains("기본 작업", a.Text));
     }
 
     [Fact]
@@ -635,11 +635,11 @@ public class InputServiceTests : IClassFixture<TestDb>
     {
         using var s = _db.NewScope();
         var none = await s.Projects.PreviewImportAsync(new ImportBook(null, null));
-        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트가 없음"));
+        Assert.Contains(none.Issues, i => i.Message.Contains("'과제' 시트 없음"));
         var noCol = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", new() { "과제명", "유형" }, new()), null));
         Assert.Contains(noCol.Issues, i => i.Column == "법인");
         var empty = await s.Projects.PreviewImportAsync(new ImportBook(new ImportSheet("과제", ProjectService.ImportColumns.Project.ToList(), new() { new(2, new() { "", "" }) }), null));
-        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제가 없음"));
+        Assert.Contains(empty.Issues, i => i.Message.Contains("가져올 과제 없음"));
         Assert.Throws<RuleException>(() => new ProjectImporter().Read(new MemoryStream(new byte[] { 1, 2, 3 })));
     }
 }

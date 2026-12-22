@@ -50,7 +50,7 @@
                     var r = await App.post(url('ReadAll'), {});
                     document.querySelectorAll('#notes > li.unread').forEach(markRead);
                     setCount(0);
-                    App.toast(r.read > 0 ? r.read + '건을 읽음으로 바꿈' : '읽지 않은 알림이 없음');
+                    App.toast(r.read > 0 ? r.read + '건 읽음 처리 완료' : '읽지 않은 알림 없음');
                 } catch (err) { App.toast(err.message, 'error'); }
             }).then(syncAll);
         });

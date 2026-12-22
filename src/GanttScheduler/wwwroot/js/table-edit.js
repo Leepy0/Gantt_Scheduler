@@ -126,7 +126,7 @@
                     actions(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-key="' + r.key + '">' +
-                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 — Enter: 아래에 새 작업" aria-label="작업명" maxlength="200" /></div>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 (Enter: 아래에 새 작업)" aria-label="작업명" maxlength="200" /></div>' +
                     (r.started ? '<span class="tree-calc">진행 ' + r.progress + '%</span>' : '') + '</td>' +
                     '<td><input data-f="owner"' + cls(r, i, 'owner') + ' value="' + esc(r.owner) + '" list="dl-users" placeholder="담당" aria-label="담당" maxlength="50" autocomplete="off" /></td>' +
                     '<td><input type="date" data-f="start" data-range-start="plan"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
@@ -188,6 +188,8 @@
 
     function renderBar() {
         var n = changeCount();
+        // 바꾼 것이 없으면 저장 바가 표를 가리지 않게 숨긴다
+        els.bar.hidden = !n && !(summary && summary.errorCount) && !saving;
         var html = '<span class="chip' + (n ? ' accent' : '') + '" data-table-count>변경 ' + n + '건</span>';
         if (summary && summary.errorCount) html += '<span class="chip alarm" data-table-errors>' + icon('alert') + '문제 ' + summary.errorCount + '줄</span>';
         if (summary && summary.pushed && summary.pushed.length)
@@ -540,6 +542,7 @@
             '<button type="button" class="btn ghost" data-table-reset>되돌리기</button>' +
             '<button type="button" class="btn primary" data-table-save>' + icon('check') + '저장</button></div></div>';
         els = {
+            bar: host.querySelector('[data-table-bar]'),
             body: host.querySelector('[data-table-body]'), gantt: host.querySelector('[data-table-gantt]'), ganttBox: host.querySelector('[data-table-gantt-box]'),
             status: host.querySelector('[data-table-status]'), reason: host.querySelector('[data-table-reason]'), reasonText: host.querySelector('[data-reason-text]'),
             reasonCode: host.querySelector('[data-reason-code]'), save: host.querySelector('[data-table-save]'), reset: host.querySelector('[data-table-reset]')

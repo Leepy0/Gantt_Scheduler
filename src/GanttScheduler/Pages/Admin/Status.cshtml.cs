@@ -57,7 +57,7 @@ public class StatusModel : PageModel
         _log.Flush(TimeSpan.FromSeconds(2));
         var day = _clock.Today;
         var path = _log.PathOf(day);
-        var text = "(오늘 기록된 로그가 없음)";
+        var text = "(오늘 기록된 로그 없음)";
         if (System.IO.File.Exists(path))
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

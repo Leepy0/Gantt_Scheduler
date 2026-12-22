@@ -102,9 +102,9 @@ public class NotifyTests : IClassFixture<TestDb>
             Assert.Equal(0, run!.Failed);
             Assert.True(run.Sent >= 1);
             var mail = Assert.Single(channel.Sent, m => m.To == "kim@example.com");
-            Assert.StartsWith("[과제 스케줄러] 10-12 요약 — 알림 1건", mail.Subject);
+            Assert.StartsWith("[과제 스케줄러] 10-12 요약 · 알림 1건", mail.Subject);
             Assert.Contains("[읽지 않은 알림 1건]", mail.Body);
-            Assert.Contains("[내 과제] 본사 A제품 3라인 AGV 도입 — 댓글: 검수 서류 확인 부탁드립니다 (테스터,", mail.Body);
+            Assert.Contains("[내 과제] 본사 A제품 3라인 AGV 도입 · 댓글: 검수 서류 확인 부탁드립니다 (테스터,", mail.Body);
             Assert.Contains("작업", mail.Body);
             Assert.Contains("http://gantt.local/My/Notifications", mail.Body);
             using (var s = _db.NewScope())
@@ -176,7 +176,7 @@ public class NotifyTests : IClassFixture<TestDb>
             _db.Clock.UtcNow = Kst(10, 15, 8, 0);
             _db.Clock.Today = new DateOnly(2026, 10, 15);
             await worker.TickAsync(CancellationToken.None);
-            Assert.Contains(channel.Sent, m => m.To == "fail@example.com" && m.Body.Contains("[관심 과제] 메일 실패 과제 — 댓글: 용기 시안 공유 (이자동,"));
+            Assert.Contains(channel.Sent, m => m.To == "fail@example.com" && m.Body.Contains("[관심 과제] 메일 실패 과제 · 댓글: 용기 시안 공유 (이자동,"));
         }
         finally
         {

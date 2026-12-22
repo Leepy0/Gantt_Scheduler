@@ -21,6 +21,7 @@ public class EmbedTests
     [InlineData(ActivityType.WorkEdited, "[시운전] 담당 → 이자동, 메모", null, null, "시운전: 담당 → 이자동")]
     [InlineData(ActivityType.WorkEdited, "[시운전] 단계 완료로 닫음: 실적 종료 2026-12-08", null, null, "시운전: 완료")]
     [InlineData(ActivityType.WorkAdded, "[검수] 작업 추가: 주행 시험 (유형 템플릿)", null, null, "주행 시험: 작업 추가")]
+    [InlineData(ActivityType.WorkAdded, "[검수] 작업 추가: 주행 시험 (기본 작업)", null, null, "주행 시험: 작업 추가")]
     [InlineData(ActivityType.StageAdded, "단계 추가: 교육 (앞 단계와 동시 진행)", null, null, "교육: 단계 추가")]
     [InlineData(ActivityType.StateChanged, "상태 변경: 진행 → 보류", null, null, "상태 변경: 진행 → 보류")]
     public void 활동을_주간_업무_한_줄로_줄인다(ActivityType type, string text, string? oldValue, string? newValue, string expected) =>

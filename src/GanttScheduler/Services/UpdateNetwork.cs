@@ -34,7 +34,7 @@ public sealed record UpdateRoute(IWebProxy? Proxy, string Describe, bool Direct)
         if (ProxyOf(system, probe) is { } sys) return new(null, $"시스템 프록시 {sys.Scheme}://{sys.Authority}", false);
         if (WinHttpProxy.Parse(winHttpSettings) is { } win)
             return new(win.ToWebProxy(), $"서버 공용 WinHTTP 프록시 {win.Address.Scheme}://{win.Address.Authority} (netsh winhttp, Windows 로그인 인증)", false);
-        return new(null, "없음 — 직접 연결", true);
+        return new(null, "없음(직접 연결)", true);
     }
 
     public static UpdateRoute ForServer(UpdateProxy? configured, Uri probe)
@@ -125,7 +125,7 @@ public sealed record WinHttpProxy(Uri Address, string[] Bypass)
 // 확인·받기 실패를 사람이 고칠 수 있는 말로 바꾼다. 모두 "연결 실패" 한 줄로 뭉뚱그리면 DNS·프록시·인증서 중 무엇인지 알 수 없다
 public static class UpdateFailure
 {
-    private const string Upload = " 안 되면 배포 파일(zip)을 직접 올려 적용할 수 있음";
+    private const string Upload = ". 안 되면 배포 파일(zip)을 직접 올려 적용";
 
     public static (string Message, string Fix) Explain(Exception ex, string host, UpdateRoute route)
     {

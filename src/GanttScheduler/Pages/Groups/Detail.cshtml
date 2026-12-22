@@ -18,7 +18,7 @@
     <button type="button" class="btn primary" id="members-open" data-dialog="members-dlg"><svg class="ic"><use href="#i-plus" /></svg>과제 넣기·빼기</button>
     @* 주간 업무 사이트 등에 넣을 프로젝트 간트 임베드 주소(embed-share.js — 과제 상세와 같은 복사 창) *@
     <button type="button" class="btn" id="embed-btn" data-embed-group="@g.Id" title="다른 사이트에 넣을 임베드 주소 복사"><svg class="ic"><use href="#i-link" /></svg><span class="hide-sm">임베드 주소</span></button>
-    <a class="btn" href="#group-edit" id="group-edit-open"><svg class="ic"><use href="#i-edit" /></svg>정보 수정</a>
+    <button type="button" class="btn" id="group-edit-open" data-dialog="group-edit"><svg class="ic"><use href="#i-edit" /></svg>정보 수정</button>
 </div>
 @if (!string.IsNullOrEmpty(g.Description)) { <p class="muted group-intro">@g.Description</p> }
 @if (Model.Error != null)
@@ -29,8 +29,8 @@
 <section class="kpis wide group-kpis">
     <div class="kpi"><span class="kpi-label">과제</span><span class="kpi-value">@s.Total</span>
         <span class="kpi-sub">진행 @s.Active · 완료 @s.Done@(s.Hold > 0 ? $" · 보류 {s.Hold}" : "")@(s.Dropped > 0 ? $" · 중단 {s.Dropped}" : "")</span></div>
-    <div class="kpi @(s.Delayed > 0 ? "alarm" : s.AtRisk > 0 ? "warn" : "")"><span class="kpi-label">지연</span><span class="kpi-value">@s.Delayed</span>
-        <span class="kpi-sub">지연 위험 @s.AtRisk</span></div>
+    <div class="kpi @(s.Delayed > 0 ? "alarm" : "")"><span class="kpi-label">지연</span><span class="kpi-value">@s.Delayed</span>
+        <span class="kpi-sub @(s.AtRisk > 0 ? "t-warn" : "")">지연 위험 @s.AtRisk</span></div>
     <div class="kpi"><span class="kpi-label">진행률</span><span class="kpi-value">@s.Progress%</span><span class="kpi-sub">과제 기간 가중</span></div>
     <div class="kpi"><span class="kpi-label">예상 종료</span><span class="kpi-value">@(s.Expected?.ToString("MM-dd") ?? "미정")</span>
         <span class="kpi-sub">@(s.ExpectedBy ?? "일정 없음")</span></div>
@@ -60,9 +60,9 @@
         <div id="gantt" class="gantt-host tall"></div>
         <div class="legend">
             <span><i class="lg plan"></i>목표</span>
-            <span><i class="lg done"></i>실행(완료)</span>
-            <span><i class="lg cur"></i>실행(진행 중)</span>
-            <span><i class="lg over"></i>목표 초과 완료</span>
+            <span><i class="lg done"></i>실적(완료)</span>
+            <span><i class="lg cur"></i>실적(진행 중)</span>
+            <span><i class="lg over"></i>초과 완료</span>
             <span><i class="lg late"></i>지연</span>
             <span><i class="lg link"></i>과제 간 단계 연결</span>
             <span><i class="lg goal"></i>완료 목표</span>
@@ -72,7 +72,7 @@
             <ul class="group-links" id="group-links">
                 @foreach (var l in g.Links)
                 {
-                    <li class="@(l.Violated ? "alarm" : "")">@if (l.Violated) {<svg class="ic"><use href="#i-alert" /></svg>}@l.Text@(l.Violated ? " — 후행 단계 목표일이 선행보다 앞섬" : "")</li>
+                    <li class="@(l.Violated ? "alarm" : "")">@if (l.Violated) {<svg class="ic"><use href="#i-alert" /></svg>}@l.Text@(l.Violated ? " (후행 단계 목표일이 선행보다 앞섬)" : "")</li>
                 }
             </ul>
         }
@@ -84,7 +84,7 @@
     @if (g.Members.Count > 0)
     {
         <div class="table-scroll">
-            <table class="simple-table group-table">
+            <table class="simple-table stack-table group-table">
                 <thead><tr><th>과제</th><th>법인 · 유형</th><th>담당</th><th>상태</th><th class="r">진행률</th><th>예상 종료</th><th class="r">여유</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var m in g.Members)
@@ -92,15 +92,15 @@
                         <tr data-member="@m.Id">
                             <td><a asp-page="/Projects/Detail" asp-route-id="@m.Id">@m.Title</a></td>
                             <td class="muted">@m.Corporation · @m.Category</td>
-                            <td>@m.Owner</td>
-                            <td>@(m.DelayDays > 0 ? $"지연 D+{m.DelayDays}" : m.StateLabel)@(m.CurrentStage != null && m.State == "active" ? $" · {m.CurrentStage}" : "")</td>
-                            <td class="r">@m.Progress%</td>
-                            <td>@(m.Expected?.ToString("yyyy-MM-dd") ?? "-")</td>
-                            <td class="r @(m.Slack < 0 ? "alarm" : "")">@Slack(m.Slack)</td>
+                            <td data-label="담당">@m.Owner</td>
+                            <td data-label="상태">@(m.DelayDays > 0 ? $"지연 D+{m.DelayDays}" : m.StateLabel)@(m.CurrentStage != null && m.State == "active" ? $" · {m.CurrentStage}" : "")</td>
+                            <td class="r" data-label="진행률">@m.Progress%</td>
+                            <td class="num" data-label="예상 종료">@(m.Expected?.ToString("yyyy-MM-dd") ?? "-")</td>
+                            <td class="r @(m.Slack < 0 ? "alarm" : "")" data-label="여유">@Slack(m.Slack)</td>
                             <td class="r">
                                 <form method="post" asp-page-handler="Remove" asp-route-id="@g.Id">
                                     <input type="hidden" name="ProjectId" value="@m.Id" /><input type="hidden" name="ProjectVersion" value="@m.Version" />
-                                    <button type="submit" class="btn small ghost" data-remove="@m.Id" title="프로젝트에서 빼기 — 과제는 그대로 남음">빼기</button>
+                                    <button type="submit" class="btn small ghost" data-remove="@m.Id" title="프로젝트에서 빼기(과제는 그대로 남음)">빼기</button>
                                 </form>
                             </td>
                         </tr>
@@ -148,9 +148,16 @@
     </form>
 </dialog>
 
-<details class="card group-edit" id="group-edit" open="@Model.EditOpen">
-    <summary><h2>프로젝트 정보 수정</h2></summary>
-    <form method="post" asp-page-handler="Edit" asp-route-id="@g.Id" class="form">
+@* 정보 수정: 화면 맨 아래 접힌 칸은 찾기 어려워 다른 입력처럼 대화상자로 연다. 저장 오류로 다시 그린 화면이면 바로 연다 *@
+<dialog class="sheet page-dialog" id="group-edit" aria-labelledby="group-edit-title" data-open-now="@(Model.EditOpen ? "1" : null)">
+    <form method="post" asp-page-handler="Edit" asp-route-id="@g.Id" class="sheet-form">
+        <div class="sheet-head"><h2 id="group-edit-title">프로젝트 정보 수정</h2>
+            <button type="button" class="btn icon ghost" data-close aria-label="닫기"><svg class="ic"><use href="#i-x" /></svg></button></div>
+        <div class="sheet-body form">
+        @if (Model.EditOpen && Model.Error != null)
+        {
+            <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
+        }
         <input type="hidden" name="Version" value="@g.Version" />
         <div class="field-row">
             <label class="field"><span class="label">프로젝트 이름</span>
@@ -171,18 +178,24 @@
         </div>
         <label class="field"><span class="label">설명 <span class="opt">선택</span></span>
             <textarea name="Description" maxlength="@Limits.Description" rows="2">@g.Description</textarea></label>
-        <div class="form-actions-row">
+        </div>
+        <div class="sheet-foot">
+            @if (g.CanDelete)
+            {
+                <button type="submit" form="group-delete-form" class="btn danger" id="group-delete" data-confirm="프로젝트 '@g.Name' 삭제. 묶인 과제는 그대로 남고 묶음만 풀림">프로젝트 삭제</button>
+            }
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-close>취소</button>
             <button type="submit" class="btn primary">저장</button>
         </div>
     </form>
     @if (g.CanDelete)
     {
-        <form method="post" asp-page-handler="Delete" asp-route-id="@g.Id" class="group-delete">
+        <form method="post" asp-page-handler="Delete" asp-route-id="@g.Id" id="group-delete-form">
             <input type="hidden" name="Version" value="@g.Version" />
-            <button type="submit" class="btn danger" id="group-delete" data-confirm="프로젝트 '@g.Name'을(를) 삭제? 묶인 과제는 그대로 남고 묶음만 풀림">프로젝트 삭제</button>
         </form>
     }
-</details>
+</dialog>
 <datalist id="group-users">@foreach (var u in Model.Users) { <option value="@u"></option> }</datalist>
 
 <script id="page-data" type="application/json">@Html.Raw(Model.DataJson)</script>

@@ -276,7 +276,7 @@ public class ExcelExporter
         var lg = lastRow + 2;
         (string Text, XLColor Color)[] legend =
         {
-            ("목표", Plan), ("실적(완료)", Accent), ("실적(진행 중)", AccentMid), ("목표 초과 완료", WarnMid), ("지연", Alarm),
+            ("목표", Plan), ("실적(완료)", Accent), ("실적(진행 중)", AccentMid), ("초과 완료", WarnMid), ("지연", Alarm),
         };
         for (var i = 0; i < legend.Length; i++)
         {
@@ -456,17 +456,17 @@ public class ExcelExporter
         guide.Column(2).Width = 100;
         var lines = new (string Key, string Text)[]
         {
-            ("과제 시트", "한 줄에 과제 하나. 1행 머리글은 지우거나 바꾸지 금지. 과제명·유형·법인·착수일은 꼭 기록"),
+            ("과제 시트", "한 줄에 과제 하나. 1행 머리글 삭제·변경 금지. 과제명·유형·법인·착수일 필수"),
             ("유형", "'목록' 시트의 유형 이름 (칸을 누르면 고를 수 있음)"),
             ("법인 · 위치", "법인 이름과, 그 아래 위치를 '제품군>라인>층' 처럼 > 로 이어 기록. 위치를 비우면 법인 전체"),
             ("담당", "사용자 이름. 비우면 올린 사람. 목록에 없는 이름은 가져올 때 '새로 만들 담당자'로 확인을 받음"),
             ("착수일 · 날짜", "2026-10-12, 2026.10.12, 2026/10/12, 10/12(올해) 모두 됨. 날짜 서식 칸이면 그대로 읽음"),
             ("단계 목표일", "'단계명=날짜; 단계명=날짜' 처럼 한 칸에 기록. 예) 검토=2026-11-02; 품의=2026-11-16. 적지 않은 단계는 목표일 미정"),
             ("작업 시트", "선택. 과제명(과제 시트와 같게)·단계명·작업명·담당·목표 시작·목표 종료·선행 작업명. 종료를 비우면 하루짜리 작업"),
-            ("선행 작업명", "같은 과제의 작업 이름(끝나면 시작). 여러 개는 ; 로 나눔. 선행이 끝나기 전에 시작하면 오류로 알려 줌"),
-            ("템플릿 작업", "작업 시트에 그 과제의 줄이 없으면 유형의 템플릿 작업을 만듦. 줄이 있으면 그 줄만으로 만듦"),
-            ("가져오기", "올리면 먼저 미리보기로 행·열마다 문제를 보여 줌. 문제가 하나라도 있으면 아무것도 등록하지 않음. " +
-                         $"한 번에 과제 {ProjectService.MaxImportProjects}줄, 작업 {ProjectService.MaxImportWorks}줄까지."),
+            ("선행 작업명", "같은 과제의 작업 이름(끝나면 시작). 여러 개는 ; 로 나눔. 선행이 끝나기 전에 시작하면 오류"),
+            ("기본 작업", "작업 시트에 그 과제의 줄이 없으면 유형의 기본 작업 생성. 줄이 있으면 그 줄만 생성"),
+            ("가져오기", "올리면 행·열별 문제를 미리보기로 표시. 문제가 하나라도 있으면 등록 안 함. " +
+                         $"한 번에 과제 {ProjectService.MaxImportProjects}줄, 작업 {ProjectService.MaxImportWorks}줄까지"),
         };
         guide.Cell(1, 1).Value = "과제 가져오기 양식";
         guide.Cell(1, 1).Style.Font.Bold = true;
@@ -526,7 +526,7 @@ public class ExcelExporter
         if (report.ActiveDelta != null)
         {
             row++;
-            ws.Cell(row, 1).Value = $"괄호는 {report.PrevWord} (직전 기간 끝의 스냅샷 기준)";
+            ws.Cell(row, 1).Value = $"괄호는 {report.PrevWord} (직전 기간 끝의 일별 기록 기준)";
             ws.Cell(row, 1).Style.Font.FontColor = Muted;
         }
         foreach (var (col, width) in new[] { (1, 30.0), (2, 14.0), (3, 14.0), (4, 40.0), (5, 12.0), (6, 12.0) }) ws.Column(col).Width = width;
@@ -636,7 +636,7 @@ public class ExcelExporter
     {
         if (lastRow <= headRow)
         {
-            ws.Cell(headRow + 1, 1).Value = "내용이 없음";
+            ws.Cell(headRow + 1, 1).Value = "내용 없음";
             ws.Cell(headRow + 1, 1).Style.Font.FontColor = Muted;
             return;
         }

@@ -10,17 +10,19 @@
         <div class="brand-lg">과제 스케줄러</div>
         @if (Model.Mode == WelcomeMode.Confirm)
         {
-            <h1>@Model.CurrentName 님이 맞습니까?</h1>
-            <p class="muted">@(Model.ReconfirmDays)일 넘게 접속하지 않아 확인함. 이 기기(@Model.Ip)</p>
+            <h1>사용자 확인: @Model.CurrentName</h1>
+            <p class="muted">@(Model.ReconfirmDays)일 넘게 접속 없음 · 이 기기 @Model.Ip</p>
             @if (Model.AdminMustRelink)
             {
                 @* IP 를 넘겨받은 사람이 '맞음' 한 번으로 관리자 권한을 얻지 않도록, 관리자 계정은 다시 연결을 받아야 한다 *@
                 <div class="form-note" id="admin-relink" role="status">
                     <svg class="ic"><use href="#i-alert" /></svg>
                     <div><strong>관리자 계정은 이 화면에서 다시 확인할 수 없음</strong>
-                        본인이라면 다른 관리자에게 관리 &gt; 사용자에서 이 IP(@Model.Ip)를 다시 연결해 달라고 하거나,
-                        서버에서 <code>GanttScheduler.exe admin @(Model.CurrentName.Contains(' ') ? $"\"{Model.CurrentName}\"" : Model.CurrentName) --ip @Model.Ip</code> 실행
-                        본인이 아니면 아래에서 내 이름 입력</div>
+                        <ul class="help-list">
+                            <li>본인: 다른 관리자가 관리 &gt; 사용자에서 이 IP(@Model.Ip) 연결</li>
+                            <li>또는 서버에서 <code>GanttScheduler.exe admin @(Model.CurrentName.Contains(' ') ? $"\"{Model.CurrentName}\"" : Model.CurrentName) --ip @Model.Ip</code> 실행</li>
+                            <li>본인이 아니면 아래에서 내 이름 입력</li>
+                        </ul></div>
                 </div>
                 @if (Model.Error != null)
                 {
@@ -37,7 +39,7 @@
                         <p class="form-error" role="alert"><svg class="ic"><use href="#i-alert" /></svg>@Model.Error</p>
                     }
                     <button type="submit" class="btn primary block" id="confirm-yes">맞음</button>
-                    <a class="btn block" id="confirm-no" asp-page="/Welcome" asp-route-switch="1" asp-route-returnUrl="@Model.ReturnUrl">아님 — 내 이름 입력</a>
+                    <a class="btn block" id="confirm-no" asp-page="/Welcome" asp-route-switch="1" asp-route-returnUrl="@Model.ReturnUrl">아님 · 내 이름 입력</a>
                 </form>
             }
         }

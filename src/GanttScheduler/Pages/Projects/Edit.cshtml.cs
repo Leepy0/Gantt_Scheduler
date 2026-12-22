@@ -259,7 +259,7 @@ public class EditModel : PageModel
             .FirstOrDefaultAsync(x => x.Id == id);
         if (latest == null)
         {
-            Error = "다른 사용자가 이 과제 삭제 완료. 저장할 수 없음";
+            Error = "다른 사용자가 삭제한 과제. 저장 불가";
             return;
         }
 
@@ -281,7 +281,7 @@ public class EditModel : PageModel
             };
             var untouched = before != null && before.TryGetValue(key, out var opened) && mine.TryGetValue(key, out var mineValue) && mineValue == opened;
             if (untouched) Adopt(key, latest);
-            Changed[key] = untouched ? shown + " — 그 값으로 바꿈" : shown;
+            Changed[key] = untouched ? shown + " (그 값으로 바꿈)" : shown;
         }
 
         // 다시 저장할 때는 지금 버전으로 보낸다. 모델 상태에 남은 옛 값이 숨은 입력에 다시 그려지지 않게 지운다
@@ -290,8 +290,8 @@ public class EditModel : PageModel
         ModelState.Remove("Form.Version");
         ModelState.Remove("Form.Base");
         Error = Changed.Count > 0
-            ? "다른 사용자가 이 과제를 먼저 수정함. 손대지 않은 항목은 그 사람이 바꾼 값으로 맞췄고, 둘 다 바꾼 항목은 지금 입력한 값을 두고 그 사람의 값을 옆에 표시함. 확인한 뒤 다시 저장"
-            : "다른 사용자가 이 과제를 먼저 수정함(이 화면에 없는 항목). 입력한 내용은 그대로 있으니 다시 저장하면 지금 화면의 내용으로 저장됨";
+            ? "다른 사용자가 먼저 수정함. 둘 다 바꾼 항목은 내 입력 유지, 상대 값은 옆에 표시. 확인 후 다시 저장"
+            : "다른 사용자가 먼저 수정함(이 화면에 없는 항목). 내 입력 유지. 다시 저장하면 반영";
     }
 
     // 지금 입력한 값 — Snapshot 과 같은 모양으로 (서비스가 저장할 때처럼 앞뒤 공백을 지우고 빈 행은 뺀다)

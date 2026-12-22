@@ -41,7 +41,7 @@
             </header>
             @if (d.Rows.Count == 0)
             {
-                <p class="embed-empty">등록된 단계·작업이 없음</p>
+                <p class="embed-empty">등록된 단계·작업 없음</p>
             }
             else
             {
@@ -99,7 +99,7 @@
                 <summary><h2 id="eg-changes-h">이번 주 변경 <span class="eg-count num">@(changeCount)건</span> <span class="muted num">@d.WeekFrom.ToString("MM/dd") ~ @d.WeekTo.ToString("MM/dd")</span></h2></summary>
                 @if (d.Changes.Count == 0)
                 {
-                    <p class="muted">이번 주에 바뀐 일정·진행이 없음</p>
+                    <p class="muted">이번 주에 바뀐 일정·진행 없음</p>
                 }
                 else
                 {
@@ -110,7 +110,7 @@
                             @foreach (var line in g.Lines)
                             {
                                 <li>@line.Text@if (line.Reason != null)
-                                {<span class="eg-reason"> — 사유: @line.Reason</span>}</li>
+                                {<span class="eg-reason"> · 사유: @line.Reason</span>}</li>
                             }
                         </ul>
                     }

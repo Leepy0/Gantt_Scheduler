@@ -87,7 +87,7 @@ public partial class MasterService
         Notice = null;
         var columns = PasteColumns(input.Kind);
         var lines = ReadCsv(input.Text, columns);
-        if (lines.Count == 0) throw new RuleException("붙여 넣을 내용 입력. 첫 줄은 머리글(" + string.Join(", ", columns) + ")이어도 됨", "text");
+        if (lines.Count == 0) throw new RuleException("붙여넣을 내용 입력. 첫 줄은 머리글(" + string.Join(", ", columns) + ")이어도 됨", "text");
         if (lines.Count > MaxCsvLines) throw new RuleException($"한 번에 {MaxCsvLines}줄까지 넣을 수 있음(지금 {lines.Count}줄)", "text");
 
         var rows = new List<MasterPasteRow>();

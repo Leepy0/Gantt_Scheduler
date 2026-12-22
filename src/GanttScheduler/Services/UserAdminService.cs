@@ -190,7 +190,7 @@ public class UserAdminService
         var parts = new[] { touched.Count > 0 ? $"과제 {touched.Count}" : null, projectCount > 0 ? $"담당 과제 {projectCount}" : null,
             workCount > 0 ? $"작업 {workCount}" : null, $"옮긴 기록 {rows}" }.Where(x => x != null).ToList();
         var summary = rows == 0 ? "옮긴 기록 없음" : string.Join(" · ", parts);
-        _changes.Add("user", t, $"{text} ({summary})" + (reason == null ? "" : $" — {reason}"), from.Name, into.Name);
+        _changes.Add("user", t, $"{text} ({summary})" + (reason == null ? "" : $" · {reason}"), from.Name, into.Name);
         _db.Users.Remove(from);
         await SaveAsync();
         return new UserMoveResult(projectCount, workCount, rows, $"{from.Name} 님을 {into.Name} 님으로 합침. ({summary})");
@@ -253,12 +253,12 @@ public class UserAdminService
         // 넘긴 것만 적는다 (과제 0 · 작업 3 이 아니라 '작업 3건')
         var summary = string.Join(" · ", new[] { projects.Count > 0 ? $"과제 {projects.Count}건" : null, works.Count > 0 ? $"작업 {works.Count}건" : null }
             .Where(x => x != null));
-        var leftText = left.Projects + left.Works == 0 ? null : $"넘기지 않음 — 과제 {left.Projects} · 작업 {left.Works} 남음";
+        var leftText = left.Projects + left.Works == 0 ? null : $"넘기지 않음: 과제 {left.Projects} · 작업 {left.Works} 남음";
         var text = to == null || projects.Count + works.Count == 0
             ? $"사용 중지: {from.Name} ({leftText ?? "맡은 진행 과제·작업 없음"})"
             : $"담당 이관 후 사용 중지: {from.Name} → {to.Name} ({summary}{(leftText == null ? "" : $", {leftText}")})";
         if (wasActive || projects.Count + works.Count > 0)
-            _changes.Add("user", from.Id, text + (reason == null ? "" : $" — {reason}"), wasActive ? "사용" : "사용 중지", to?.Name);
+            _changes.Add("user", from.Id, text + (reason == null ? "" : $" · {reason}"), wasActive ? "사용" : "사용 중지", to?.Name);
         await SaveAsync();
         return new UserMoveResult(projects.Count, works.Count, projects.Count + works.Count,
             projects.Count + works.Count == 0 ? $"{from.Name} 님을 사용 중지함" : $"{summary}의 담당을 {to!.Name} 님에게 넘기고 {from.Name} 님을 사용 중지함");
@@ -355,7 +355,7 @@ public class UserAdminService
         foreach (var a in old)
         {
             _db.UserAddresses.Remove(a);
-            _changes.Add("ip", a.UserId, $"IP 연결 정리: {a.User?.Name} — {a.Ip} ({keepDays}일 넘게 접속 없음, 마지막 {KoreaClock.KstDate(a.LastSeenAt):yyyy-MM-dd})",
+            _changes.Add("ip", a.UserId, $"IP 연결 정리: {a.User?.Name} · {a.Ip} ({keepDays}일 넘게 접속 없음, 마지막 {KoreaClock.KstDate(a.LastSeenAt):yyyy-MM-dd})",
                 a.Ip, null);
         }
         if (old.Count > 0) await _db.SaveChangesAsync();
@@ -373,7 +373,7 @@ public class UserAdminService
         catch (DbUpdateConcurrencyException)
         {
             // 그 사이 누가 과제·작업을 고쳤다 — 아무것도 바뀌지 않았으니 다시 하면 된다
-            throw new RuleException("그 사이 다른 사람이 과제나 작업을 고침. 다시 시도");
+            throw new RuleException("그 사이 다른 사람이 과제나 작업을 수정함. 다시 시도");
         }
     }
 
