@@ -59,7 +59,8 @@ window.Gantt = (function () {
         start -= (D.dow(start) + 6) % 7;               // 월요일로 맞춤
         var end = max + 21;                            // 뒤쪽은 드래그로 밀 공간을 넉넉히
 
-        var leftW = parseInt(getComputedStyle(host).getPropertyValue('--g-left'), 10) || 300;
+        var leftW = parseInt(getComputedStyle(host).getPropertyValue('--g-left'), 10);
+        if (isNaN(leftW)) leftW = 300;               // 0 은 이름 열 없음(표 오른쪽에 붙인 간트)
         var avail = Math.max(0, (opts.fit || host.clientWidth) - leftW);
         if (opts.fit && avail > 0) ppd = Math.min(ppd, Math.max(0.5, avail / (end - start + 1)));
         var days = Math.max(end - start + 1, Math.ceil(avail / ppd));
@@ -435,5 +436,34 @@ window.Gantt = (function () {
         return bars;
     }
 
-    return { render: render, stageBars: stageBars };
+    // 표 오른쪽에 붙이는 간트(과제 등록·표 편집): 표와 이름 줄이 겹치지 않게 막대만 그리고, 줄 높이를 표의 줄에 맞춘다.
+    // body: 표 tbody, box: 간트 상자(표와 같은 .plan-split 안), attr: 줄을 찾는 data 속성, rows: 표와 같은 차례의 간트 행(data[attr] = 줄 값).
+    // 좁아서 옆에 놓을 수 없으면 이름 열이 있는 간트를 표 아래에 둔다
+    var BESIDE_MIN = 1140;
+    function besideTable(body, box, host, attr, opts) {
+        var beside = box.parentNode.clientWidth >= BESIDE_MIN;
+        box.classList.toggle('beside', beside);
+        if (beside) {
+            var trs = opts.rows.map(function (r) { return body.querySelector('tr[data-' + attr + '="' + r.data[attr] + '"]'); });
+            if (trs.every(Boolean)) {
+                var tops = trs.map(function (tr) { return Math.round(tr.getBoundingClientRect().top); });
+                tops.push(Math.round(body.getBoundingClientRect().bottom));
+                opts.rows.forEach(function (r, i) {
+                    // 문제 안내 줄이 딸린 줄은 그만큼 높다 — 막대는 표의 입력 줄 가운데에 둔다
+                    var shift = Math.round((trs[i].getBoundingClientRect().height - r.height) / 2);
+                    r.height = tops[i + 1] - tops[i];
+                    r.bars.forEach(function (b) { b.top += shift; });
+                });
+            }
+            // 처음부터 끝까지 한눈에: 전체 기간을 폭에 맞춘다. 너무 촘촘해 막대를 끌 수 없으면 월 배율로 두고 옆으로 민다
+            var min = D.num(opts.today), max = min;
+            opts.rows.forEach(function (r) { r.bars.forEach(function (b) { min = Math.min(min, D.num(b.from)); max = Math.max(max, D.num(b.to)); }); });
+            var ppd = host.clientWidth / (max - min + 36);
+            opts.zoom = ppd >= 5 ? 'week' : 'month';
+            if (ppd >= 1.5) opts.fit = host.clientWidth;
+        }
+        return render(host, opts);
+    }
+
+    return { render: render, stageBars: stageBars, besideTable: besideTable };
 })();

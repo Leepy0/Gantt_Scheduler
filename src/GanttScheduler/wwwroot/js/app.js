@@ -855,6 +855,22 @@
     //   단계 줄을 끌면 딸린 작업과 함께 다른 단계 묶음의 앞·뒤로, 작업 줄을 끌면 한 줄만 — 단계 줄 아래에 놓으면 그 단계의 첫 작업,
     //   단계 줄 위에 놓으면 앞 단계의 마지막 작업이 된다. 첫 줄은 늘 단계여야 하므로 맨 위 단계 줄 위에는 작업을 놓지 않는다
     //   o: { attr: 'id'|'key', rows(): 목록, keyOf(r), moved(r): 옮긴 뒤 다시 그리기 }
+    // 단계·작업 표(과제 등록·표 편집) 공통: 단계 줄의 '작업' 추가 단추, 사용법 창, 폭이 바뀌면 옆 간트 다시 맞추기
+    App.treeAddWork = function () {
+        return '<button type="button" class="btn small ghost tree-add-work" data-act="add-work" title="이 단계 끝에 작업 추가">' + App.icon('plus') + '작업</button>';
+    };
+    App.treeKeys = function (list) {
+        App.sheet({ title: '표 사용법', html: '<dl class="tree-keys-list">' + list.map(function (x) { return '<dt>' + App.esc(x[0]) + '</dt><dd>' + App.esc(x[1]) + '</dd>'; }).join('') + '</dl>' });
+    };
+    App.onResize = function (el, fn) {
+        var width = el.clientWidth;
+        new ResizeObserver(function () {
+            if (!el.clientWidth || el.clientWidth === width) return;
+            width = el.clientWidth;
+            requestAnimationFrame(fn);
+        }).observe(el);
+    };
+
     App.treeDragSort = function (body, o) {
         function idx(key) { return o.rows().findIndex(function (r) { return String(o.keyOf(r)) === String(key); }); }
         function blockEnd(rows, i) { var e = i + 1; while (e < rows.length && rows[e].k === 'w') e++; return e; }

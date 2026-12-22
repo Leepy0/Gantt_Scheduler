@@ -101,11 +101,10 @@
     function stageHint(r) {
         var c = calc[r.key] || {};
         if (r.end) return '';
-        return '<span class="tree-calc">' + (c.target ? '작업 기준 ' + md(c.target) : '미정') + '</span>';
+        return '<span class="tree-calc tree-auto">' + (c.target ? '작업 기준 ' + md(c.target) : '미정') + '</span>';
     }
     function actions(r, i) {
         return '<td class="tree-act">' +
-            (r.k === 's' ? '<button type="button" class="btn icon small ghost" data-act="add-work" aria-label="작업 추가" title="작업 추가">' + icon('plus') + '</button>' : '') +
             '<button type="button" class="btn icon small ghost" data-act="remove" aria-label="삭제" title="삭제">' + icon('x') + '</button></td>';
     }
 
@@ -117,17 +116,17 @@
             var bad = c.issues && c.issues.length ? ' row-bad' : '';
             if (r.k === 's') {
                 html += '<tr class="tree-stage' + bad + '" data-key="' + r.key + '">' +
-                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" /></div>' +
-                    (r.done ? '<span class="tree-calc">' + icon('check') + '완료 단계</span>' : '') + '</td>' +
-                    '<td class="muted">—</td><td class="muted">—</td>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" />' +
+                    (r.done ? '<span class="tree-tag ok">' + icon('check') + '완료</span>' : '') + '</div></td>' +
+                    '<td>' + App.treeAddWork() + '</td><td></td>' +
                     '<td><input type="date" data-f="end"' + cls(r, i, 'end') + ' value="' + esc(r.end) + '" aria-label="단계 목표일" title="비우면 작업 일정에 맞춤" />' + stageHint(r) + '</td>' +
                     '<td class="num tree-calc" data-gap>' + gapHtml(c) + '</td>' +
                     '<td>' + (stageIndexOfFirst() !== i ? '<label class="check tree-par"><input type="checkbox" data-f="par"' + (r.par ? ' checked' : '') + ' />앞 단계와 동시</label>' : '') + '</td>' +
                     actions(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-key="' + r.key + '">' +
-                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 (Enter: 아래에 새 작업)" aria-label="작업명" maxlength="200" /></div>' +
-                    (r.started ? '<span class="tree-calc">진행 ' + r.progress + '%</span>' : '') + '</td>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name"' + cls(r, i, 'name') + ' value="' + esc(r.name) + '" placeholder="작업명 (Enter: 아래에 새 작업)" aria-label="작업명" maxlength="200" />' +
+                    (r.started ? '<span class="tree-tag" title="진행률">' + r.progress + '%</span>' : '') + '</div></td>' +
                     '<td><input data-f="owner"' + cls(r, i, 'owner') + ' value="' + esc(r.owner) + '" list="dl-users" placeholder="담당" aria-label="담당" maxlength="50" autocomplete="off" /></td>' +
                     '<td><input type="date" data-f="start" data-range-start="plan"' + cls(r, i, 'start') + ' value="' + esc(r.start || '') + '" aria-label="목표 시작" /></td>' +
                     '<td><input type="date" data-f="end" data-range-end="plan"' + cls(r, i, 'end') + ' value="' + esc(r.end || '') + '" aria-label="목표 종료" /></td>' +
@@ -136,12 +135,6 @@
                     actions(r, i) + '</tr>';
             }
             html += issuesHtml(r);
-            // 단계 묶음 끝: 이름만 적어 작업을 더하는 줄
-            var next = rows[i + 1];
-            if (!next || next.k === 's') {
-                var sk = stageKeyAt(i);
-                html += '<tr class="tree-add"><td colspan="7"><button type="button" class="btn small ghost" data-add-end="' + sk + '">' + icon('plus') + '작업 추가</button></td></tr>';
-            }
         });
         if (!rows.length) html = '<tr class="tree-empty"><td colspan="7">단계 없음. \'단계 추가\' 누르기</td></tr>';
         els.body.innerHTML = html;
@@ -229,7 +222,7 @@
         });
         els.ganttBox.hidden = !g.some(function (x) { return x.bars.length; });
         if (els.ganttBox.hidden) return;
-        Gantt.render(els.gantt, {
+        Gantt.besideTable(els.body, els.ganttBox, els.gantt, 'key', {
             rows: g, today: App.today, zoom: 'week', corner: '단계 · 작업', keepScroll: true,
             onRowClick: function (x) { focus(x.data.key); },
             onBarDrag: function (x, bar, range) {
@@ -408,13 +401,11 @@
             }
         });
         els.body.addEventListener('click', function (e) {
-            var add = e.target.closest('[data-add-end]');
-            if (add) { addWorkEnd(add.dataset.addEnd); return; }
             var b = e.target.closest('[data-act]');
             if (!b) return;
             var key = b.closest('tr[data-key]').dataset.key, act = b.dataset.act;
             if (act === 'remove') remove(key);
-            else if (act === 'add-work') addWorkAt(indexOf(key) + 1, null);
+            else if (act === 'add-work') addWorkEnd(key);
         });
         els.body.addEventListener('keydown', function (e) {
             var tr = e.target.closest('tr[data-key]');
@@ -530,11 +521,11 @@
     function mount(host) {
         host.innerHTML =
             '<div class="card table-edit">' +
-            '<div class="table-edit-head"><span class="hint">Enter: 아래에 새 작업(앞 작업 뒤로 이어짐) · 이름만 적으면 일정 자동 · 손잡이 끌기·Alt+↑↓: 순서 · 여러 줄 붙여넣기 = 작업 여러 개 · 진행 입력은 간트·목록에서</span></div>' +
-            '<div class="table-wrap"><table class="tree-table"><thead><tr><th>단계 / 작업</th><th>담당</th><th>시작</th><th>목표 종료</th><th class="num">근무일</th><th>선행 · 동시</th><th></th></tr></thead>' +
+            '<div class="plan-split"><div class="table-wrap"><table class="tree-table"><thead><tr><th class="tree-name">단계 / 작업 ' +
+            '<button type="button" class="btn small ghost tree-keys" data-tree-keys>' + icon('help') + '사용법</button></th>' +
+            '<th class="c-owner">담당</th><th class="c-date">시작</th><th class="c-date">목표 종료</th><th class="c-days num">근무일</th><th class="c-pred">선행 · 동시</th><th class="tree-act"><span class="sr-only">편집</span></th></tr></thead>' +
             '<tbody data-table-body></tbody></table></div>' +
-            '<div class="tree-gantt" data-table-gantt-box hidden><div class="tree-gantt-head"><span class="label">간트 미리보기</span>' +
-            '<span class="hint">점선: 연 때 일정 · 파랑: 바꾼 일정 · 막대 끌기: 날짜 변경</span></div><div class="gantt-host" data-table-gantt></div></div>' +
+            '<div class="tree-gantt" data-table-gantt-box hidden><div class="gantt-host" data-table-gantt></div></div></div>' +
             '<div class="table-savebar" data-table-bar><div class="table-savebar-status" data-table-status aria-live="polite"></div>' +
             '<span class="table-reason" data-table-reason hidden><input data-reason-text maxlength="500" placeholder="변경 사유 (계획 일정 확정 후 필수, 1번만)" aria-label="변경 사유" />' +
             (ctx.reasons && ctx.reasons.length ? '<select data-reason-code aria-label="사유 분류"><option value="">분류 선택</option>' + ctx.reasons.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' : '') +
@@ -548,6 +539,12 @@
             reasonCode: host.querySelector('[data-reason-code]'), save: host.querySelector('[data-table-save]'), reset: host.querySelector('[data-table-reset]')
         };
         bindTable();
+        host.querySelector('[data-tree-keys]').addEventListener('click', function () {
+            App.treeKeys([['Enter', '아래에 새 작업, 앞 작업 뒤로 이어짐'], ['작업명만 입력', '일정 자동 제안'], ['손잡이 끌기 · Alt+↑↓', '순서 이동'],
+                ['여러 줄 붙여넣기', '작업 여러 개 추가'], ['Ctrl+Delete', '줄 삭제'], ['간트 막대 끌기', '날짜 변경'], ['간트 색', '점선은 고치기 전, 파랑은 고친 일정'],
+                ['진행 입력', '간트·목록 보기에서']]);
+        });
+        App.onResize(host, renderGantt);
         els.save.addEventListener('click', save);
         els.reset.addEventListener('click', async function () {
             if (await App.confirm({ title: '되돌리기', message: '고친 내용 ' + changeCount() + '건 버림', verb: '되돌리기' })) reset();

@@ -43,9 +43,7 @@
         var s = lastSuggestion;
         var html = '';
         if (auto) {
-            html = '<span class="title-mode">' + icon('bolt') + '기본 정보로 자동 완성</span>' +
-                (s ? '<span class="muted">규칙 ' + esc(s.rule) + '</span>' : '') +
-                '<span class="muted">입력칸에서 바로 고칠 수 있음</span>';
+            html = '<span class="title-mode"' + (s ? ' title="규칙 ' + esc(s.rule) + '"' : '') + '>' + icon('bolt') + '기본 정보로 자동 완성</span>';
         } else {
             html = '<span class="title-mode manual">' + icon('edit') + '직접 고친 이름</span>' +
                 (s && s.title && s.title !== titleInput.value ? '<button type="button" class="btn small ghost" data-title-reset>규칙대로: ' + esc(s.title) + '</button>' : '');
@@ -220,7 +218,6 @@
 
     function actionsHtml(r, i) {
         return '<td class="tree-act">' +
-            (r.k === 's' ? '<button type="button" class="btn icon small ghost" data-act="add-work" aria-label="작업 추가" title="작업 추가">' + icon('plus') + '</button>' : '') +
             '<button type="button" class="btn icon small ghost" data-act="remove" aria-label="삭제" title="삭제">' + icon('x') + '</button></td>';
     }
 
@@ -239,12 +236,12 @@
             if (r.k === 's') {
                 var placeholder = c.auto ? '작업 기준' : '미정';
                 html += '<tr class="tree-stage' + bad + '" data-id="' + r.id + '">' +
-                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name" value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" /></div></td>' +
-                    '<td class="muted">—</td><td class="muted">—</td>' +
+                    '<td class="tree-name"><div class="tree-name-in">' + App.dragGrip() + '<input data-f="name" value="' + esc(r.name) + '" placeholder="단계명" aria-label="단계명" maxlength="50" />' + pastHtml(r) + '</div></td>' +
+                    '<td>' + App.treeAddWork() + '</td><td></td>' +
                     '<td><input type="date" data-f="end" value="' + esc(r.end) + '" aria-label="단계 목표일" title="비우면 ' + placeholder + '" />' +
-                    (!r.end && c.target ? '<span class="tree-calc" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : (!r.end ? '<span class="tree-calc">' + placeholder + '</span>' : '')) + '</td>' +
+                    (!r.end && c.target ? '<span class="tree-calc tree-auto" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : (!r.end ? '<span class="tree-calc tree-auto">' + placeholder + '</span>' : '')) + '</td>' +
                     '<td class="num tree-calc">' + (c.gap != null ? (c.gap < 0 ? '<span class="warn">' + c.gap + '</span>' : '+' + c.gap) : '') + '</td>' +
-                    '<td>' + (i > 0 ? '<label class="check tree-par"><input type="checkbox" data-f="par"' + (r.par ? ' checked' : '') + ' />앞 단계와 동시</label>' : '') + pastHtml(r) + '</td>' +
+                    '<td>' + (i > 0 ? '<label class="check tree-par"><input type="checkbox" data-f="par"' + (r.par ? ' checked' : '') + ' />앞 단계와 동시</label>' : '') + '</td>' +
                     actionsHtml(r, i) + '</tr>';
             } else {
                 html += '<tr class="tree-work' + bad + '" data-id="' + r.id + '">' +
@@ -260,6 +257,7 @@
         });
         bodyEl.innerHTML = html;
         renderStatus();
+        renderGantt();
     }
 
     // 등록하면 목표일로 완료될 지난 단계(서버 미리보기의 past — '지난 단계 완료 처리'가 켜져 있을 때)
@@ -352,7 +350,7 @@
         var any = grows.some(function (g) { return g.bars.length; });
         ganttBox.hidden = !any;
         if (!any) return;
-        Gantt.render(ganttHost, {
+        Gantt.besideTable(bodyEl, ganttBox, ganttHost, 'id', {
             rows: grows, today: App.today, zoom: 'week', corner: '단계 · 작업', keepScroll: true,
             onRowClick: function (g) { focusRow(g.data.id); },
             onBarDrag: function (g, bar, range) {
@@ -380,6 +378,8 @@
         if (summary && summary.newOwners && summary.newOwners.length)
             html += '<span class="hint" data-tree-new-owners>목록에 없는 담당 ' + esc(summary.newOwners.join(', ')) + ' 은(는) 새 사용자로 등록됨</span>';
         statusEl.innerHTML = html;
+        // 지난 단계가 있을 때만 완료 처리 여부를 묻는다
+        if (completePast) completePast.closest('label').hidden = !rows.some(function (r) { return calc[r.id] && calc[r.id].past; });
     }
 
     // 고친 값만 바꿔 그린다 — 다시 그리면 입력 중인 칸의 커서가 사라진다
@@ -401,11 +401,11 @@
                 var endCell = cells[3];
                 var hint = endCell.querySelector('.tree-calc');
                 if (hint) hint.remove();
-                if (!r.end) endCell.insertAdjacentHTML('beforeend', c.target ? '<span class="tree-calc" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : '<span class="tree-calc">' + (c.auto ? '작업 기준' : '미정') + '</span>');
+                if (!r.end) endCell.insertAdjacentHTML('beforeend', c.target ? '<span class="tree-calc tree-auto" data-auto-target>작업 기준 ' + esc(c.target.slice(5)) + '</span>' : '<span class="tree-calc tree-auto">' + (c.auto ? '작업 기준' : '미정') + '</span>');
                 cells[4].innerHTML = c.gap != null ? (c.gap < 0 ? '<span class="warn">' + c.gap + '</span>' : '+' + c.gap) : '';
-                var oldPast = cells[5].querySelector('[data-past]');
+                var oldPast = cells[0].querySelector('[data-past]');
                 if (oldPast) oldPast.remove();
-                cells[5].insertAdjacentHTML('beforeend', pastHtml(r));
+                cells[0].querySelector('.tree-name-in').insertAdjacentHTML('beforeend', pastHtml(r));
             }
         });
         renderStatus();
@@ -612,6 +612,13 @@
             toggleKind(id, 's');
         }
     });
+
+    document.querySelector('[data-tree-keys]').addEventListener('click', function () {
+        App.treeKeys([['Enter', '아래에 새 줄'], ['Alt+→ · Alt+←', '작업으로 · 단계로 바꾸기'], ['손잡이 끌기 · Alt+↑↓', '순서 이동'], ['여러 줄 붙여넣기', '표로 가져오기'],
+            ['단계 목표일 비움', '작업 일정에 맞춤, 작업이 없으면 미정'], ['작업 담당 비움', '과제 담당'],
+            ['작업 막대 끌기', '시작·종료 이동'], ['단계 막대 오른쪽 끝 끌기', '목표일 변경']]);
+    });
+    App.onResize(ganttBox.parentNode, renderGantt);
 
     document.getElementById('tree-add-stage').addEventListener('click', function () {
         var s = newStage();
