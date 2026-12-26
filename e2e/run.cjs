@@ -354,6 +354,10 @@ function patchPanes(anyPage) {
         assert((await page.locator('#gantt .g-row').count()) >= 5, '간트 행이 5개 미만');
         assert((await page.locator('.kpi.alarm .kpi-value').innerText()).trim() === '2', '지연 KPI 가 2 가 아님');
         assert((await page.locator('.top .me').getAttribute('title')).includes('운영기술그룹 · 자동화파트'), '소속이 저장되지 않음');
+        // 일정이 첫 화면에 들어온다: 간트는 스크롤 없이 보이고 확인할 과제는 그 오른쪽 같은 높이에
+        const g = await page.locator('.dash-gantt').boundingBox();
+        const side = await page.locator('.dash-side').boundingBox();
+        assert(g.y < 300 && Math.abs(g.y - side.y) <= 1 && side.x >= g.x + g.width, '일정·확인할 과제 배치가 다름: ' + JSON.stringify({ g, side }));
         await shot(page, 'd01-dashboard');
     });
 
@@ -2792,7 +2796,7 @@ function patchPanes(anyPage) {
         assert(!/reset=/.test(page.url()), '조건 해제 뒤 주소에 쿼리가 남음: ' + page.url());
         const riskRows = await page.locator('#risk-card .rows li').count();
         const riskKpi = +(await page.locator('[data-kpi-risk]').innerText()).replace(/\D/g, '');
-        assert(riskRows >= 1 && riskRows === Math.min(riskKpi, 8), `위험 카드 ${riskRows}건, KPI ${riskKpi}`);
+        assert(riskRows >= 1 && riskRows === Math.min(riskKpi, 5), `위험 카드 ${riskRows}건, KPI ${riskKpi}`);
         assert((await page.locator('#risk-card .chip.warn').count()) === riskRows, '위험 칩이 노랑(warn)이 아님');
         assert((await page.locator('#risk-card .risk-reasons').first().innerText()).length > 0, '위험 이유가 없음');
         await shot(page, 'd55-dashboard-risk');

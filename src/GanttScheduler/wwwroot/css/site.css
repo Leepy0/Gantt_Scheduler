@@ -1303,16 +1303,11 @@ a.bar-row:hover { text-decoration: none; background: var(--surface-2); }
     .trash-log td[data-label]::before { content: attr(data-label) " "; color: var(--text-3); font-size: var(--fs-xs); }
 }
 /* ── 조기 경보·대시보드/목록 정리·빠른 갱신 ─────────────────────────── */
-/* 지연 위험 KPI: 두 숫자(위험·정체)가 각각 목록 탭으로 간다. 노랑은 임박·위험 전용 */
+/* 노랑은 임박·위험 전용 */
 .kpi.warn { box-shadow: var(--shadow-1), inset 0 0 0 1px var(--warn-mid); }
-.kpi.warn .kpi-label { color: var(--warn); }
-.kpi-pair { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-.kpi-pair a { display: inline-flex; align-items: baseline; gap: 4px; min-height: var(--tap); color: var(--text); }
-.kpi.warn .kpi-pair a[data-kpi-risk] { color: var(--warn); }
-.kpi-pair-label { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.kpi.warn .kpi-label, .kpi.warn .kpi-value { color: var(--warn); }
 .row-note { font-style: normal; color: var(--text-2); }
 .risk-reasons { color: var(--warn); }
-.dash-filters { margin-top: -8px; }
 .sort-pick { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
 .sort-pick select { width: auto; min-width: 128px; }
 /* 목록 머리글 정렬 링크 */
@@ -1866,10 +1861,42 @@ span.dp-title:hover { background: none; }
 .dp-chip:hover { background: var(--surface-2); }
 .dp-chip:disabled { color: var(--line-strong); cursor: not-allowed; }
 
-/* 다가오는 일정: 넓은 화면에서는 두 줄로 나눠 아래 간트가 덜 밀리게 한다 */
-@media (min-width: 1024px) {
-    .dash-upcoming .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-    .dash-upcoming .rows > li:nth-child(2) { border-top: 0; }
+/* ── 대시보드: 숫자 띠 한 줄 → 일정(왼쪽)과 확인할 과제(오른쪽) → 유형·법인 현황 ──
+   일정이 첫 화면에 들어오도록 위쪽을 낮게 둔다 */
+.dash-filters select { min-width: 112px; }
+.dash-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); overflow: hidden; }
+.dash-kpis .kpi { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 8px; padding: 12px 20px; background: none; border-radius: 0; box-shadow: none; }
+.dash-kpis .kpi + .kpi { border-left: 1px solid var(--line); }
+.dash-kpis .kpi-label { grid-column: 1 / -1; align-self: center; font-size: var(--fs-xs); }
+.dash-kpis .kpi-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-kpis a.kpi:hover { background: var(--surface-2); box-shadow: none; }
+.dash-kpis .kpi:focus-visible { outline-offset: -2px; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.dash-gantt .sort-pick select { min-height: 32px; height: 32px; padding-top: 0; padding-bottom: 0; font-size: var(--fs-xs); }
+/* 머리·숫자 띠·카드 머리·범례를 뺀 높이 — 과제가 많아도 범례까지 한 화면에 */
+.dash-gantt .gantt-host.tall .g-scroll { max-height: max(360px, calc(100vh - 352px)); }
+.dash-side { display: grid; gap: 16px 32px; }
+.dash-side > section { display: flex; flex-direction: column; min-width: 0; }
+.dash-side .card-head { margin-bottom: 0; }
+.dash-side .row-link { min-height: 52px; }
+/* 위험 이유는 이 칸의 핵심이라 잘리지 않게 두 줄까지 */
+.dash-side .risk-reasons { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; }
+.side-empty { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--text-3); }
+.side-empty .ic { color: var(--ok); }
+@media (min-width: 768px) and (max-width: 1199px) {
+    .dash-side { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 1200px) {
+    /* 확인할 과제는 두 행에 걸친다: 간트가 짧으면 유형·법인 현황이 바로 아래로 올라온다 */
+    .dash-grid { grid-template-columns: minmax(0, 1fr) 344px; grid-template-rows: auto 1fr; }
+    .dash-side { grid-column: 2; grid-row: 1 / span 2; }
+    .dash-side > section + section { padding-top: 16px; border-top: 1px solid var(--line); }
+}
+@media (max-width: 767px) {
+    .dash-filters { flex: 1 1 100%; }
+    .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-side { order: -1; }
+    .dash-gantt .gantt-host.tall .g-scroll { max-height: 70dvh; }
 }
 /* 가로로 미는 표에서 단계 이름·머리글이 한 글자씩 꺾이지 않게 */
 .lead-table th, .lead-table td:first-child { white-space: nowrap; }
